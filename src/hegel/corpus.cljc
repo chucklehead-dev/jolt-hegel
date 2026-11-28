@@ -216,7 +216,7 @@
     {:nodes (+ nodes more-nodes) :text next-text}))
 
 (defn seal
-  "Seal an already materialized payload into a schema-v1 envelope."
+  "Seal an already materialized payload into its versioned envelope."
   [payload]
   (validate-payload! payload)
   (let [payload-text (portable-edn/encode payload payload-limits
@@ -238,26 +238,38 @@
   [text]
   (portable-edn/decode text envelope-limits edn-invalid! validate-envelope!))
 
+(defn- checked-digest! [envelope]
+  (validate-envelope! envelope)
+  (let [actual (digest/sha256 (:payload envelope))]
+    (when-not (= (:sha256 envelope) actual)
+      (invalid! [:sha256] :payload-digest-mismatch))
+    actual))
+
+(defn- checked-payload! [envelope]
+  (let [payload (portable-edn/decode (:payload envelope) payload-limits
+                                     edn-invalid! validate-payload!)]
+    (when-not (= (= 2 (:schema-version envelope)) (contains? payload :stateful-step-count))
+      (invalid! [:schema-version] :payload-version-mismatch))
+    payload))
+
+(defn proposed-pin
+  "Build a candidate pin for review during promotion of a trusted producer's output."
+  [envelope]
+  (let [sha (checked-digest! envelope)
+        payload (checked-payload! envelope)]
+    (assoc (select-keys payload [:provenance :count :valid-case-policy]) :sha256 sha)))
+
 (defn consume!
   "Return corpus payload only after independent pin, digest, and fields agree."
   [expected envelope]
   (validate-expected! expected)
-  (validate-envelope! envelope)
-  (let [payload-text (:payload envelope)
-        actual-sha (digest/sha256 payload-text)]
-    (when-not (= (:sha256 envelope) actual-sha)
-      (invalid! [:sha256] :payload-digest-mismatch))
-    (when-not (= (:sha256 expected) actual-sha)
-      (invalid! [:sha256] :expected-digest-mismatch))
-    (let [payload (portable-edn/decode payload-text payload-limits
-                                       edn-invalid! validate-payload!)]
-      (when-not (= (= 2 (:schema-version envelope)) (contains? payload :stateful-step-count))
-        (invalid! [:schema-version] :payload-version-mismatch))
-      (when-not (= (:provenance expected) (:provenance payload))
-        (invalid! [:provenance] :expected-provenance-mismatch))
-      (when-not (= (:count expected) (:count payload))
-        (invalid! [:count] :expected-count-mismatch))
-      (when-not (= (:valid-case-policy expected)
-                   (:valid-case-policy payload))
-        (invalid! [:valid-case-policy] :expected-valid-case-policy-mismatch))
-      payload)))
+  (when-not (= (:sha256 expected) (checked-digest! envelope))
+    (invalid! [:sha256] :expected-digest-mismatch))
+  (let [payload (checked-payload! envelope)]
+    (when-not (= (:provenance expected) (:provenance payload))
+      (invalid! [:provenance] :expected-provenance-mismatch))
+    (when-not (= (:count expected) (:count payload))
+      (invalid! [:count] :expected-count-mismatch))
+    (when-not (= (:valid-case-policy expected) (:valid-case-policy payload))
+      (invalid! [:valid-case-policy] :expected-valid-case-policy-mismatch))
+    payload))

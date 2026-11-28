@@ -117,6 +117,23 @@ version branch plus cross-version controls and migration documentation; there is
 no heuristic fallback. Updating a fixture's version, policy or provenance must
 update the independent consumer pin in the same reviewed integration slice.
 
+## Prepare a candidate for review
+
+This CLI was added after v0.8.0. From a JVM Clojure project pinned to a commit
+containing it, give the promotion
+command a trusted producer's candidate and two new output paths:
+
+```bash
+clojure -M:hegel -m hegel.corpus.promote candidate.edn fixtures/history.edn fixtures/proposed-pin.edn
+```
+
+The parent directories must exist. Promotion checks the embedded digest,
+schema and complete payload, then writes the corpus and a proposed pin.
+Both destinations are create-only. Review the values and compare the proposed
+digest, count and provenance against your producer run before committing
+the pin in consumer configuration. Future consumer runs pass the reviewed
+pin to `corpus/consume!`. No native engine is needed for promotion.
+
 ## Bounded offline consumption
 
 The `hegel.corpus` schema/consumer namespace does not require

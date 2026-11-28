@@ -476,6 +476,39 @@
     (is (= {:matched? true :indexes [0 3 4]} (match events)))
     (is (not (journal/covers-by? {:events events} scenario (constantly [nil nil]))))))
 
+(defn- subsequences-with-indexes [events]
+  (reduce (fn [choices i]
+            (into choices (map #(conj % i) choices)))
+          [[]] (range (count events))))
+
+(deftest correlated-matcher-agrees-with-exhaustive-subsequences
+  (let [keys [[:p 1] [:q 1] [:p nil]]
+        alphabet (for [k keys, outcome [:ok :stale]] {:key k :outcome outcome})
+        extend-histories (fn [histories] (for [events histories, e alphabet] (conj events e)))
+        histories (mapcat identity (take 5 (iterate extend-histories [[]])))
+        scenarios [[:ok :stale] [:ok :ok :stale] [:stale :ok]]]
+    (doseq [events histories]
+      (let [choices (for [indexes (subsequences-with-indexes events)
+                          :let [selected (mapv events indexes)
+                                ks (map :key selected)]
+                          :when (or (empty? ks)
+                                    (and (every? some? (first ks)) (apply = ks)))]
+                      [indexes (mapv :outcome selected)])]
+        (doseq [scenario scenarios]
+          (let [patterns (mapv #(hash-map :outcome %) scenario)
+                matches (for [[indexes outcomes] choices
+                              :when (and (<= (count outcomes) (count scenario))
+                                         (= outcomes (subvec scenario 0 (count outcomes))))]
+                          indexes)
+                longest (apply max (map count matches))
+                result (history/match-scenario {:events events} patterns :key)]
+            ;; Either entity is a valid witness when they tie.
+            (is (and (= longest (count (:indexes result)))
+                     (some #{(:indexes result)} matches)
+                     (= (= longest (count scenario)) (:matched? result))
+                     (= (get patterns longest) (:next-pattern result)))
+                (pr-str [events patterns result]))))))))
+
 (deftest history-ends-before-terminal-comparison
   (doseq [helper-id [:primary :other]]
     (let [seen (atom nil)

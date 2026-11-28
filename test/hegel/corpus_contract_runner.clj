@@ -8,7 +8,10 @@
 (defn run-checks! []
   (let [namespaces (cond-> ['hegel.corpus-digest-test 'hegel.corpus-test]
                      (= :jolt (host/runtime))
-                     (conj 'hegel.corpus-digest-jolt-test))]
+                     (conj 'hegel.corpus-digest-jolt-test)
+                     (= :jvm (host/runtime))
+                     (conj 'hegel.corpus-promotion-test))]
+    (when (= :jvm (host/runtime)) (require 'hegel.corpus-promotion-test))
     (when (= :jolt (host/runtime)) (require 'hegel.corpus-digest-jolt-test))
     (let [{:keys [fail error]} (apply t/run-tests namespaces)]
       (when (pos? (+ fail error))

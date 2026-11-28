@@ -6,6 +6,9 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+- Prepare a trusted candidate corpus and proposed consumer pin in two new files
+  with the JVM CLI `hegel.corpus.promote`. [Usage](docs/MATERIALIZED_CORPORA.md#prepare-a-candidate-for-review)
+
 ## [0.8.0] - 2026-11-28
 
 - Terminal comparisons keep the primary machine's journal when they run
