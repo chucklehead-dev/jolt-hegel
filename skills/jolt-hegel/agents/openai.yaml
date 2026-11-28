@@ -1,4 +1,4 @@
 interface:
   display_name: "jolt-hegel"
   short_description: "Write, shrink, and replay property tests"
-  default_prompt: "Use $jolt-hegel to add and run a bounded property or stateful model test on this project's selected host. Check the returned verdict, inspect retained failures, and preserve a reproducible regression artifact."
+  default_prompt: "Use $jolt-hegel to add and run a bounded property or stateful model test on this project's selected host. Check the consumer’s version pin and coverage verdict. Use a replay bundle for a confirmed failure or a materialized history for a passing command sequence."

@@ -191,10 +191,10 @@ ordinary run is a negative control rather than evidence of an observed stall.
 
 The same watched child also reaches a real host-body failure after both workers
 enter, preserves the original throwable, publishes cooperative peer
-cancellation, forbids a second native pull, and joins before cleanup. The
-stable public runner still rejects that non-replayable concurrent failure with
-`:hegel.core/unsupported-concurrent-state-machine`; this is prerequisite
-evidence, not a public concurrent executor or cancellation API.
+cancellation, forbids a second native pull, and joins before cleanup. This
+qualifies worker and resource lifetimes for the development harness. The
+public sequential runner executes one rule at a time. Concurrent executor
+work is tracked in [issue #24](https://github.com/chucklehead-dev/jolt-hegel/issues/24).
 
 `state-machine-next-group!` remains coordinator-only and ordinary. The
 coordinator advances only after both workers join, then releases clones, the

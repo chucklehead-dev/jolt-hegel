@@ -6,11 +6,15 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+## [0.8.0] - 2026-11-28
+
 - Terminal comparisons keep the primary machine's journal when they run
   another machine. Named final checks now use their canonical ID in their
   default failure origin. To replay a recording made with the former default,
   set `:hegel/origin` to `"hegel.stateful/final-check"` in the check's exception.
 
+- Coverage requirements accept the canonical string or keyword rule ID.
+  Duplicate IDs such as `:insert` and `"insert"` in one requirement map are rejected.
 - Count distinct valid cases per rule or named terminal check. Match an
   ordered scenario within one entity and report the matching event indexes.
 - Successful histories carry a version and can be validated without native
@@ -243,6 +247,7 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 - Require FFI-capable Babashka 1.13.220 or later and JDK 22 or later for the
   supported JVM host.
 
+[0.8.0]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.5.0...v0.6.0

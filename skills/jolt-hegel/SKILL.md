@@ -9,10 +9,10 @@ Use jolt-hegel to write property-based and model-based tests on Jolt,
 Babashka, or JVM Clojure. The public API and behavioral contract are shared;
 runtime choice affects installation and native diagnostics, not property code.
 
-The current release is v0.7.0 with libhegel 0.53.2. Current source
+The source release is v0.8.0 with libhegel 0.53.2. Current source
 supports Jolt 0.8.1+ (0.8.31 is primary), FFI-capable Babashka 1.13.220+
 (1.13.230 is primary), and JVM Clojure on JDK 25+ with babashka.ffi 0.1.3.
-The historical v0.5.0 Jolt floor is 0.7.23.
+Check the consumer’s Git pin before using APIs documented for development source.
 
 Check `hegel.version/libhegel-version` and the migration guide before changing
 native dependencies. A saved replay bundle requires the engine and deployment in its manifest.
@@ -96,25 +96,8 @@ initialization. It reports coverage and routes such as `:jolt/direct`,
 unsupported Babashka build is diagnosed before the configured libhegel path is
 checked, so do not treat that error as a missing native dependency.
 
-When diagnosing Jolt scalar FFI writes, preserve the Jolt 0.8 value-before-offset
-argument order. In a mock-only adapter test, invoke `write-value` with an
-actually allocated pointer `p`, type `:int64`, offset `24`, and value `42`, then
-assert that the mocked underlying write records `[p :int64 42 24]`. Keep the
-nonzero offset and value distinct so a swap is obvious; do not use an integer
-sentinel as a pointer. This is a Jolt-adapter diagnostic only; shared property
-code must not branch on it.
-
-Do not replace jolt-hegel's scoped temporary allocation with a fresh Jolt arena
-per wrapper or per FFI call. The landed evaluation measured that strategy as
-substantially slower for the adapter-scale workload. Jolt 0.8.27 includes the
-confined-arena optimization and sibling-fiber publication fix, but an exact
-release remeasurement found a fresh arena about 3.90x raw allocation and a
-100-allocation batch about 2.95x raw (Linux amd64 allocation microbenchmark).
-These are not end-to-end property-testing speedup measurements. Consider arenas
-only for a real lexical batch
-that amortizes one close across many allocations, and require a
-`System/nanoTime` gate with an above-noise-floor workload plus a bounded,
-regression-sensitive negative control before changing ownership.
+For adapter maintenance, see the [FFI backend evaluation](../../docs/FFI_BACKEND_EVALUATION.md)
+and [upstream adoption measurements](../../docs/UPSTREAM_ADOPTION.md).
 
 ## Write reliable properties
 
@@ -130,8 +113,8 @@ regression-sensitive negative control before changing ownership.
   site. Never include generated values in an origin.
 - Check `:passed?` when calling `run-test!`. `hegel.report/counting-runner` and
   `hegel.report/run!` provide a continue-and-count policy for custom suites.
-- Keep expensive diagnostics behind `h/final?`, `h/when-final`, `h/fprn`, or
-  `h/note!`.
+- Compute expensive failure diagnostics inside `h/when-final`. Guard expensive
+  journal summaries with `journal/capturing?` so successful history capture also records them.
 - Preserve the result's string `:seed`; rerun it as a number with
   `(bigint (:seed result))`; uint64 seeds can exceed `parse-long`'s range.
 - Treat every `:flaky? true` result as a failed, untrusted counterexample until
@@ -214,20 +197,13 @@ generator in a baked-only consumer. Run model checks outside fail-open advice.
 
 ## Typed Clojure pilot
 
-The repository now has a bounded, JVM-only development checker at
-`clojure -M:typed-check`, pinned to Typed Clojure 1.3.0. It checks the unchanged
-`text-size` body, but `validate!` is externally annotated `^:no-check`: typed
-call sites enforce its polymorphic limits/callback/result contract while the
-production loop body remains trusted and covered by runtime tests. The checker
-and `typed/` tree are absent from normal consumer paths. Annotation loading,
-actual static checking, compiler hints and runtime validation remain different
-capabilities; do not claim that Jolt or another host runs the JVM checker, and
-do not weaken or remove the valid driver and mutation-specific failing controls
-when extending the pilot.
+For work on the library’s JVM-only checker, run `clojure -M:typed-check`.
+The pilot checks the `text-size` body and the public contract of `validate!`.
+See the [checker scope and pinned version](../../docs/TYPED_CLOJURE.md).
 
 ## Observations and coverage
 
-Current source adds `h/event!` and `h/observe!`; use stable string labels and
+Use `h/event!` and `h/observe!` with stable string labels and
 keep measurements separate from targeting. Read the observation section of
 [references/api.md](references/api.md) before adding `:coverage` requirements.
 Native printed statistics are not structured coverage data, and non-final
@@ -251,6 +227,15 @@ nonempty swarm selection; do not add a competing rule-choice loop.
 Use `hs/pool` when one rule creates handles or identifiers consumed by later
 rules. Pools are scoped to one generated case. Draw with
 `hs/values-reusable` to retain an entry or `hs/values-consumed` to remove it.
+
+For a confirmed failure, use `journal/run!` and extract `journal/fixture`.
+For a passing command sequence, use `journal/history!` inside materialization.
+Guard expensive projections with `journal/capturing?`. Keep a separate
+independent corpus pin when promoting the result. On v0.7.0, use string rule
+IDs in scenario patterns and the declaration’s original key in coverage
+requirements. Newer commits support canonical IDs, per-case minima, named
+terminal comparisons, and same-entity matches. Check the [worked examples
+and version boundaries](../../docs/STATEFUL_EVIDENCE.md).
 
 ## Semantic trace testing
 

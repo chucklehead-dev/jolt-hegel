@@ -1,4 +1,4 @@
-# Upstream adoption for the next release
+# Upstream changes adopted through v0.7.0
 
 This development checkout targets libhegel 0.53.2, Jolt 0.8.31 and Babashka
 1.13.230. These are the v0.7.0 release pins. The

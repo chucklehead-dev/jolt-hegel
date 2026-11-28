@@ -6,8 +6,8 @@ by the [Hegel](https://hegel.dev/) generation and shrinking engine.
 Examples are good at confirming cases you already thought of. A Hegel property
 describes a larger truth: values are generated across the input domain, a
 failure is reduced to a small counterexample, and the final case is replayed
-before the result is reported. The seed in every result makes the run
-repeatable.
+before the result is reported. Use the reported seed to rerun generation with the same settings.
+To replay the minimized failure directly, save a [replay bundle](docs/REPLAY_BUNDLES.md).
 
 jolt-hegel exposes one Clojure API on all three hosts. It calls the same
 libhegel 0.53.2 C ABI directly through `jolt.ffi` or the upstream
@@ -27,7 +27,7 @@ For parser inputs, [define grammars as Clojure data](docs/GRAMMARS.md) with
 
 ## Development and release versions
 
-This table describes the v0.7.0 release and the current checkout. For a Git dependency, use the
+This table describes v0.8.0. For a Git dependency, use the
 installer from the same commit as the library.
 
 | Host | Contract | Continuously tested targets |
@@ -38,10 +38,12 @@ installer from the same commit as the library.
 | jank | Experimental focused suite | Linux x86_64 and macOS arm64 |
 | ClojureCLR 1.12.6 on .NET 8 | Experimental focused suite | Linux x86_64, Windows x86_64, macOS arm64 |
 
-The current release is `v0.7.0`. It adds portable successful command histories, ordered scenario matching,
-and coverage for terminal checks and eligible rule selections. It targets libhegel 0.53.2. See [stateful coverage and journals](docs/STATEFUL_EVIDENCE.md). Consumer Git dependencies should pin the
-tag's full peeled commit SHA, not the tag-object SHA or a moving branch
-reference.
+Version `0.7.0` introduced successful command histories,
+ordered rule/outcome matching, and aggregate final-check coverage.
+Version `0.8.0` adds distinct-case and named-check minima,
+correlated scenario matching, engine-free history validation, and explicit
+materialization round budgets. Choose the API for the commit in your project.
+[Stateful examples and version guide](docs/STATEFUL_EVIDENCE.md)
 
 Releases follow Semantic Versioning. While the project is pre-1.0, SemVer
 itself places no compatibility requirement on `0.y.z` releases; jolt-hegel
@@ -265,10 +267,11 @@ length, and a random nonempty swarm subset for each case.
 (deftest stack-agrees-with-a-vector-model
   (with {:test-cases 200
          :stateful-step-count 50
+         :stateful-coverage {:rules {:pop {:min-applied 1}}}
          :database ""
          :verbosity :quiet}
     []
-    (let [stack (atom [])]
+    (let [stack (atom (list))]
       (hs/run!
        {:initial-state {:model [] :sut stack}
         :rules
@@ -286,7 +289,7 @@ length, and a random nonempty swarm subset for each case.
             (update state :model pop)))]
         :invariants
         [(hs/invariant :model-matches-sut
-                       #(= (:model %) @(:sut %)))]}))))
+                       #(= (rseq (:model %)) (seq @(:sut %))))]}))))
 ```
 
 A false precondition or `h/assume!` inside a rule skips that attempted rule.
@@ -302,12 +305,10 @@ might exercise only create/read operations, another create/update/delete, and
 another the full rule set. This explores feature interactions without requiring
 you to hand-author each subset or a second rule-choice loop.
 
-libhegel also defines nondeterministic concurrent state machines. They are not
-exposed by `hs/run!`: declaring concurrency above one disables shrinking,
-replay, targeting, persistence, and flakiness checks upstream, while the
-current Clojure API deliberately models each rule as a deterministic
-`state -> state` transition. A future concurrent API will use a distinct
-shared-state and join-point contract rather than silently weakening this one.
+The stack test requires a successful pop so a run that only pushes cannot
+pass. For a database example, see the [SQLite consumer](test/sqlite-consumer/README.md).
+`hs/run!` executes rules sequentially. Work on a concurrent executor is
+tracked in [issue #24](https://github.com/chucklehead-dev/jolt-hegel/issues/24).
 
 ### Reusing generated resources with pools
 
@@ -469,7 +470,7 @@ can be used by each host:
    :extra-deps
    {io.github.chucklehead-dev/jolt-hegel
     {:git/url "https://github.com/chucklehead-dev/jolt-hegel.git"
-     :git/sha "<jolt-hegel-commit-sha>"}
+     :git/sha "a93824953f9d3850cbd70aed4f8002acb5de780d"}
     ;; JVM Clojure only; omit for Jolt and Babashka.
     org.babashka/ffi {:mvn/version "0.1.3"}
     ;; Only needed when requiring hegel.malli:
@@ -483,12 +484,11 @@ top-level `:deps` of `bb.edn` (or otherwise place it on Babashka's classpath):
 {:deps
  {io.github.chucklehead-dev/jolt-hegel
   {:git/url "https://github.com/chucklehead-dev/jolt-hegel.git"
-   :git/sha "<jolt-hegel-commit-sha>"}}}
+   :git/sha "a93824953f9d3850cbd70aed4f8002acb5de780d"}}}
 ```
 
-Replace the placeholder with the full peeled commit behind the intended
-release tag. Do not leave the placeholder, a tag name, or a moving branch in
-consumer configuration.
+Both snippets pin the published v0.7.0 commit. To use a development feature,
+substitute the full commit SHA that contains it.
 
 Keep the consumer’s `:hegel` alias free of `:main-opts`. A test alias that supplies a main entry point can send the installer arguments to that runner. Replace `project.property-runner` with your own runner namespace:
 

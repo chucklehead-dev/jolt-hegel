@@ -15,8 +15,9 @@ in `ARCHITECTURE.md`.
   the host clocks and random source.
 
 The resolved seed is supplied to libhegel and returned as a decimal string in
-the result map. This makes every run replayable even though the C ABI does not
-expose a seed chosen internally by the engine.
+the result map. Callers can rerun generation with that seed under the same
+configuration. A [replay bundle](REPLAY_BUNDLES.md) records the native choices
+needed to reproduce a particular minimized failure.
 
 ## Generators are tagged functions
 

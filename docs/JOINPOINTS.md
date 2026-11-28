@@ -1,8 +1,8 @@
 # Compiler-aspect join-point contract
 
-Status: accepted declaration contract for the next release (#23). This does not
-declare that an aspect-enabled compiler is part of the supported Jolt release.
-Normal BB/JVM/Jolt property use never requires compiler aspects or a provider.
+jolt-hegel ships a join-point manifest for use with an aspect-enabled compiler.
+The supported property runtimes run directly without compiler aspects.
+The qualification below identifies the separate compiler pin.
 
 ## Three separate identities
 
