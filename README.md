@@ -470,7 +470,7 @@ can be used by each host:
    :extra-deps
    {io.github.chucklehead-dev/jolt-hegel
     {:git/url "https://github.com/chucklehead-dev/jolt-hegel.git"
-     :git/sha "a93824953f9d3850cbd70aed4f8002acb5de780d"}
+     :git/sha "c63a1e59d5f13eb53f7f5ffd40a270b043b875b2"}
     ;; JVM Clojure only; omit for Jolt and Babashka.
     org.babashka/ffi {:mvn/version "0.1.3"}
     ;; Only needed when requiring hegel.malli:
@@ -484,10 +484,10 @@ top-level `:deps` of `bb.edn` (or otherwise place it on Babashka's classpath):
 {:deps
  {io.github.chucklehead-dev/jolt-hegel
   {:git/url "https://github.com/chucklehead-dev/jolt-hegel.git"
-   :git/sha "a93824953f9d3850cbd70aed4f8002acb5de780d"}}}
+   :git/sha "c63a1e59d5f13eb53f7f5ffd40a270b043b875b2"}}}
 ```
 
-Both snippets pin the published v0.7.0 commit. To use a development feature,
+Both snippets pin the published v0.8.0 commit. To use a development feature,
 substitute the full commit SHA that contains it.
 
 Keep the consumer’s `:hegel` alias free of `:main-opts`. A test alias that supplies a main entry point can send the installer arguments to that runner. Replace `project.property-runner` with your own runner namespace:
