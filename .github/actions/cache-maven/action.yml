@@ -1,0 +1,16 @@
+name: Cache Maven dependencies
+description: Restore the Maven local repository for Clojure CLI and Babashka jobs
+inputs:
+  lane:
+    description: Jobs with the same dependency set share an exact cache
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: ~/.m2/repository
+        key: m2-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/deps.edn', '**/bb.edn', '.github/workflows/ci.yml') }}-${{ inputs.lane }}
+        # Bootstrap from a sibling job with the same manifests on a cold lane.
+        restore-keys: |
+          m2-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/deps.edn', '**/bb.edn', '.github/workflows/ci.yml') }}-

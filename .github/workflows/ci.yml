@@ -71,6 +71,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - uses: ./.github/actions/cache-maven
+        with:
+          lane: ${{ github.job }}
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -89,6 +92,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - uses: ./.github/actions/cache-maven
+        with:
+          lane: ${{ github.job }}
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -113,6 +119,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - uses: ./.github/actions/cache-maven
+        with:
+          lane: ${{ github.job }}
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -258,6 +267,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+
+      - uses: ./.github/actions/cache-maven
+        if: matrix.host == 'jvm' || matrix.host == 'bb'
+        with:
+          lane: runtime-${{ matrix.host }}
 
       - name: Install OpenSSL for Jolt on macOS
         if: matrix.host == 'jolt' && runner.os == 'macOS'
@@ -463,6 +477,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - uses: ./.github/actions/cache-maven
+        with:
+          lane: ${{ github.job }}
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
