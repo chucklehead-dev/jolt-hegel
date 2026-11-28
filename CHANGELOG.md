@@ -6,6 +6,8 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+## [0.9.1] - 2026-11-28
+
 - Named-only final-check requirements now report `:final-checks :passed?` for
   the whole set of named checks. An explicit aggregate minimum keeps its
   existing verdict. [Migration example](docs/STATEFUL_EVIDENCE.md#migrating-an-aggregate-coverage-assertion)
@@ -260,6 +262,7 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 - Require FFI-capable Babashka 1.13.220 or later and JDK 22 or later for the
   supported JVM host.
 
+[0.9.1]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.6.1...v0.7.0
