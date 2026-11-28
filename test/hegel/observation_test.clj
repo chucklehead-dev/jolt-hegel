@@ -466,6 +466,23 @@
     (is (= 1 (get-in named [:ingest :valid-cases])))
     (is (zero? (get-in named [:sharing :valid-cases])))))
 
+(deftest final-check-summary-when-switching-to-named-minima
+  (let [run #(rule-coverage/finish {:passed? true} %
+                                   {:final-checks {:valid-cases 2} :named-checks {"ingest" 2}})
+        checks #(get-in % [:stateful-coverage :final-checks])
+        named {:final-checks {:ingest 2 :sharing 1}}
+        missing (run named)
+        combined (run (assoc named :min-final-checks 2))
+        output (with-out-str (report/run! (report/counting-runner) "coverage" (constantly missing)))]
+    (is (true? (:passed? (checks (run {:final-checks {:ingest 2}})))))
+    (is (false? (:passed? (checks missing))))
+    (is (false? (get-in (checks missing) [:by-id :sharing :passed?])))
+    (is (re-find #"Final check.*sharing" output))
+    (is (not (re-find #"Final check completed in" output)))
+    (is (true? (:passed? (checks combined))))
+    (is (false? (get-in combined [:stateful-coverage :passed?])))
+    (is (not (contains? (checks (run {})) :passed?)))))
+
 (deftest correlated-scenarios-return-event-indexes
   (let [scenario [{:rule :insert} {:outcome :revised} {:outcome :stale}]
         events [{:rule "insert" :id 1} {:outcome :revised :id 2} {:outcome :stale :id 2}
