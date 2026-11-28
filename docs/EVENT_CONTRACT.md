@@ -1,6 +1,6 @@
 # Canonical operation events
 
-The unreleased `hegel.event-contract` API implements the explicit
+The `hegel.event-contract` API checks the
 `hegel.operation-events` revision `1` profile. Supported-host semantics and
 cross-repository evidence are recorded in
 [ADR0007](adr/0007-versioned-operation-events.md).

@@ -1,15 +1,9 @@
 # Seeded materialized corpora
 
-Status: merged in PR86 at `88cc32cc3c39cb445fa16f725ff5f9c1db115858`, with
-the coordinated db pilot merged in aspect-packs PR93. These are source-pinned
-capabilities, not a claim that the historical v0.5.0 release supplies these APIs.
-Supported-host CI and independent reviews are recorded below; experimental
-hosts and unmeasured generation costs retain their explicit limitations.
-
-The purpose is to generate successful plain-data examples once and check those
-same examples in environments without libhegel or network access. This is distinct
-from replay bundles: a corpus contains values, not native reproduction blobs or
-failed-property exceptions. Both modes must use the same consumer/model contract.
+Generate successful values once and run the same model checks against them
+offline. v0.7.0 reads and writes schema-v1 corpora. The development checkout
+also supports an explicit round budget in schema v2. For state-machine
+examples, see the [SQLite producer and consumers](../test/sqlite-consumer/README.md).
 
 ## Generation contract
 
@@ -60,7 +54,7 @@ consumption of an existing payload is required.
 
 ## Envelope and exact-byte digest
 
-The schema-v1 envelope is a closed map:
+Both envelope versions use these four fields. This example shows v1.
 
 ```clojure
 {:format :hegel/materialized-corpus
@@ -69,7 +63,8 @@ The schema-v1 envelope is a closed map:
  :payload "<restricted EDN text containing the payload map>"}
 ```
 
-The payload is a closed map containing:
+Schema v2 sets `:schema-version 2` and adds the positive integer
+`:stateful-step-count` to the digested payload. Schema v1 has these fields:
 
 ```clojure
 {:provenance {:hegel-sha "<full peeled commit SHA>"

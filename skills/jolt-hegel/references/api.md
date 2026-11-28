@@ -25,79 +25,11 @@
 
 ## Install
 
-Use the runtime selected by the consuming project's toolchain contract: Jolt
-0.8.1 or later on current `main` and next-release work, with 0.8.31 as the
-primary qualified release (the published `v0.5.0` tag retains its historical
-Jolt 0.7.23+ contract), an FFI-capable Babashka
-1.13.220 or later build with the official `babashka.ffi`, or JVM Clojure on
-JDK 25 or later. On Linux, use the
-ordinary release asset rather than the `-static` asset and confirm `bb describe`
-reports a non-nil `:libffi/version`. Do not substitute a
-convenient global executable for a project-selected binary. Add the public
-release by full commit SHA. `v0.7.0` is the current portable release; resolve its
-annotated tag to the full peeled commit rather than using the tag-object SHA,
-tag name, or a moving branch. Use a dedicated alias without `:main-opts` so the consumer can select its installer or runner:
-
-```clojure
-{:aliases
- {:hegel
-  {:jvm-opts ["--enable-native-access=ALL-UNNAMED"]
-   :extra-deps
-   {io.github.chucklehead-dev/jolt-hegel
-    {:git/url "https://github.com/chucklehead-dev/jolt-hegel.git"
-     :git/sha "<jolt-hegel-commit-sha>"}
-    ;; JVM Clojure only; omit for Jolt and Babashka.
-    org.babashka/ffi {:mvn/version "0.1.3"}}}}}
-```
-
-From the consuming project, install the verified libhegel release with the host
-that will run the tests:
-
-```bash
-# Development checkout: Jolt 0.8.1+ (0.8.31 primary)
-JOLT_CACHE_DIR=.jolt-cache/jolt-hegel-<jolt-hegel-commit-sha> \
-  jolt -A:hegel -m hegel.install
-
-# Babashka
-bb -m hegel.install
-
-# JVM Clojure
-clojure -M:hegel -m hegel.install
-clojure -M:hegel -m project.property-runner
-
-# Experimental jank 0.1-alpha on Linux/macOS; curl must be on PATH.
-jank -I generated --module-path src:resources:script \
-  run-main hegel.install -- setup
-```
-
-The direct Babashka command assumes the SHA-pinned dependency is in top-level
-`:deps` in `bb.edn` or is otherwise on the classpath. Activate a consuming
-project alias when it is alias-scoped.
-
-Git dependencies do not contribute aliases to a consuming project. Activate
-the alias that contains jolt-hegel where the host requires it. If the dependency
-is in top-level `:deps`, no dependency alias is needed.
-
-Babashka 1.13.220 embeds `babashka.ffi`; do not add the standalone FFI Git
-dependency to `bb.edn`. JVM consumers add the exact FFI pin shown above because
-jolt-hegel's development-only `:jvm` alias does not propagate transitively. The
-Linux `-static` Babashka asset cannot load libhegel or provide the libffi-backed
-aggregate calls its ABI requires. jolt-hegel detects that unsupported runtime
-build before checking whether the configured libhegel file exists.
-
-Replace `<jolt-hegel-commit-sha>` with the full peeled commit behind the
-intended release tag; never copy the placeholder into a project. Without a
-local checkout, list and resolve the remote tags with:
-
-```bash
-git ls-remote --tags --sort=-v:refname \
-  https://github.com/chucklehead-dev/jolt-hegel.git 'v*'
-```
-
-The highest version tag is listed first; confirm that it is the stable release
-you intend to pin. For an annotated tag, use the full SHA on its `^{}` line (the
-peeled commit), not the tag-object SHA on the plain tag line. A lightweight tag
-has no peeled line, so its plain line already names the commit.
+Use the consumer’s chosen host and full Git commit pin. Copy the Jolt,
+Babashka or JVM setup from the [installation guide](../../../README.md#installation).
+For JVM consumers, the dedicated `:hegel` alias supplies `org.babashka/ffi`,
+JVM options and the test path. Leave `:main-opts` free so the same alias can
+launch the installer or the project’s property runner.
 
 Use `HEGEL_CACHE_DIR` when the dependency checkout is not writable and
 `HEGEL_LIBHEGEL_LIBRARY` for an explicit compatible library. If Jolt cannot
@@ -309,7 +241,7 @@ consumer alias. The adapter test suite uses Malli 0.20.3.
 {:extra-deps
  {io.github.chucklehead-dev/jolt-hegel
   {:git/url "https://github.com/chucklehead-dev/jolt-hegel.git"
-   :git/sha "<jolt-hegel-commit-sha>"}
+   :git/sha "a93824953f9d3850cbd70aed4f8002acb5de780d"}
   metosin/malli {:mvn/version "0.20.3"}}}
 ```
 
@@ -554,7 +486,7 @@ original cause data; usage, setup, and native harness exceptions from
 
 ## Observations and coverage
 
-Current source (not v0.5.0) adds `(h/event! label)` for categorical hits and
+Use `(h/event! label)` for categorical hits and
 `(h/observe! value label)` for finite numeric measurements. Labels are nonblank
 Unicode strings without NUL, bounded to 256 UTF-16 code units. Numeric values
 are converted to finite doubles; invalid calls are usage errors, not shrinkable
@@ -596,6 +528,11 @@ schema-v1 counterexample bundles; a blob replay is not a coverage run.
 
 ## Stateful testing
 
+For coverage, terminal comparisons, successful histories and fixture export,
+see the [stateful evidence guide](../../../docs/STATEFUL_EVIDENCE.md).
+It includes v0.7.0 compatibility, matching by entity, engine-free validation
+and exact replay of a selected failure.
+
 Call `hs/run!` inside a Hegel property or `hegel.clojure-test/with` body:
 
 ```clojure
@@ -611,6 +548,10 @@ Call `hs/run!` inside a Hegel property or `hegel.clojure-test/with` body:
   :invariants
   [(hs/invariant :model-matches-sut model-matches-sut?)]})
 ```
+
+Use a finite positive rule `:weight` to tune selection (default 1.0). On
+Antithesis, pass `{:pause-faults? true}` to an invariant to pause fault
+injection during its check.
 
 Each rule step is `(fn [state] next-state)`. A rule's optional
 `:precondition` is evaluated before its step. False preconditions and failed
@@ -787,7 +728,7 @@ model pure so generation, shrinking, and final replay begin from the same
 
 ## Canonical event profile
 
-Current unreleased source adds `hegel.event-contract/check!` for explicit
+Use `hegel.event-contract/check!` for explicit
 canonical operation events and `check-envelope!` for the closed envelope
 `{:contract-id "hegel.operation-events" :contract-revision "1" :events [...]}`.
 Both return their original input unchanged. These pure APIs need no native
@@ -874,6 +815,7 @@ Common `run-test!` options:
 | Option | Meaning |
 | --- | --- |
 | `:test-cases` | positive maximum valid generated cases; assumptions do not consume the budget |
+| `:stateful-coverage` | Rule and terminal-check minima over valid cases. A missed minimum gives an otherwise passing run the verdict `:coverage-failed`. |
 | `:stateful-step-count` | positive state-machine round budget; libhegel defaults to 50 and rejected sequential rules do not consume it |
 | `:seed` | numeric seed for replay with the same engine and property contract |
 | `:derandomize?` | derive repeatable behavior when no seed is supplied |
@@ -940,7 +882,7 @@ confirmation in that mode is not itself flakiness.
 
 ## Replay bundles
 
-Current source adds `hegel.replay-bundle/from-result` for stable, reproduced
+Use `hegel.replay-bundle/from-result` for stable, reproduced
 failed results and `hegel.replay-bundle.codec/encode` / `decode` for bounded
 schema-v1 EDN. These pure namespaces need no native library or type checker.
 Export requires the new result's captured `:replay-options`; do not invent
@@ -974,38 +916,17 @@ check trace/history semantics. Use explicit profile and domain-model checks.
 
 ## Materialized corpora
 
-Available at merged source `88cc32cc3c39cb445fa16f725ff5f9c1db115858`, not
-the historical v0.5.0 API. `(hegel.materialize/materialize! opts generator check!)`
-returns a complete schema-v1 envelope or fails; omit `check!` only when no model
-assertion is intended. Checks must throw on failure: returning false passes.
-Options require canonical uint64 decimal-string `:seed`, `:count` in 1..256,
-and provenance including Hegel/native/runtime/property/generator/model/seam
-identities. Each position uses seed `(seed+i) mod 2^64` in a separate sequential
-one-valid-case generation-only native run. Equal successful values are retained;
-rejected, failed, flaky or incomplete runs never become successful partial output.
+Use `(hegel.materialize/materialize! opts generator check!)` to seal successful
+examples. A check signals failure by throwing. Required options are a
+decimal-string uint64 seed, a count from 1 to 256, and producer provenance.
+On development source, supplying `:stateful-step-count` yields a schema-v2
+corpus and sets the native budget at every position. Omitting it preserves
+v0.7.0’s schema-v1 generation policy.
 
-For baked consumption, require only `hegel.corpus`, decode the envelope, then
-call `(corpus/consume! expected envelope)`. The independent trusted `expected`
-map contains `:sha256`, `:provenance`, `:count` and
-`:valid-case-policy :exact-valid-count`. Verification hashes exact stored UTF-8
-payload bytes before parsing that payload and checking provenance/count; only then
-may a consumer model inspect the returned payload's `:values`. Do not reprint
-before hashing, trust a self-hash, auto-regenerate a bad fixture, or require the
-native engine/installer/generator from the baked path. Provision dependencies
-before going offline. Runtime provenance identifies the producer, not consumer.
-
-Bounds and integrity do not establish privacy, model correctness, non-vacuity or
-producer authenticity. Add a domain-specific closed fixture profile and explicit
-witness controls when needed. Jolt digesting uses OpenSSL on Linux/macOS and
-Windows CNG; provision crypto dependencies before isolation, not libhegel.
-jank/CLR corpus support is not established by their focused compatibility CI.
-Each position uses a fresh native run. The producer checks cumulative limits before the next draw and seals the completed payload once.
-
-The db example is aspect-packs merge `71a123cbeaf1bb7994f6524e27abb861c7ddd2c2`,
-with distinct live/offline aliases and independently pinned fixtures. Its
-BB/JVM/Jolt three-platform matrix exercised actual restricted model execution,
-not just successful loading. Consult `docs/MATERIALIZED_CORPORA.md` for exact
-transport limits and the linked integration evidence.
+On the consumer, pass an independently reviewed digest, provenance, count
+and valid-case policy to `hegel.corpus/consume!`. Validate any stateful history
+values before applying commands. Read the [format, bounds and offline
+consumer example](../../../docs/MATERIALIZED_CORPORA.md).
 
 ## Concurrency
 
@@ -1018,22 +939,18 @@ Concurrent engine safety has not been verified by jolt-hegel's test suite, so
 concurrent native runs remain unsupported until that contract has a dedicated
 integration test.
 
-libhegel 0.53.2's concurrent state-machine protocol is not exposed. The current
-`hegel.stateful/run!` implementation drives the round protocol with fixed
-concurrency one so deterministic shrinking and final replay keep their
-existing contract. Upstream machines declared with maximum concurrency above
-one are intentionally nondeterministic and disable shrinking, replay,
-targeting, persistence, and flakiness checks. A future Clojure API therefore
-needs a separate shared-state, worker-context, and join-point contract; it
-must not be added as a worker option to `run!`.
+`hegel.stateful/run!` drives the native round protocol at concurrency one.
+Concurrent declarations and low-level native tests are development work.
+See the [concurrent executor issue](https://github.com/chucklehead-dev/jolt-hegel/issues/24)
+for its coverage and remaining implementation.
 
 ## Verification commands
 
 ```bash
 # Jolt
-JOLT_CACHE_DIR=.jolt-cache/jolt-hegel-<jolt-hegel-commit-sha> \
+JOLT_CACHE_DIR=.jolt-cache/$(git rev-parse HEAD) \
   jolt -A:test -m hegel.install
-JOLT_CACHE_DIR=.jolt-cache/jolt-hegel-<jolt-hegel-commit-sha> \
+JOLT_CACHE_DIR=.jolt-cache/$(git rev-parse HEAD) \
   jolt -M:test
 
 # Babashka
@@ -1053,19 +970,3 @@ Use the consuming project's established test command and selected executable
 when they differ from these examples. For process-backed properties, pre-resolve
 every parent and worker dependency set before generation and preserve the first
 worker transcript when infrastructure setup fails.
-
-## Next-release upstream additions
-
-The [adoption report](../../../docs/UPSTREAM_ADOPTION.md) documents the optional
-Jolt native package and examples for `grammar-str`, `:profile`,
-`:unbounded-choices?`, `:print-blob?`, rule `:weight` and invariant
-`:pause-faults?`. Run options also accept `:test-location` with `:file`, `:line`,
-`:namespace` and `:name`; `hegel.clojure-test` supplies this automatically.
-Replay captures resolved semantic settings rather than a mutable profile name.
-String and byte default maximum sizes are 100, or minimum + 100 when the minimum
-exceeds 100. Native compiled generators are reused within each test case.
-
-`g/grammar` accepts Clojure grammar data (`:rules`, optional `:start`). See
-[the grammar DSL](../../../docs/GRAMMARS.md) for operators and examples.
-`hegel.grammar/compile` returns inspectable `{:source ... :start ...}` without
-loading native code. Use `grammar-str` for existing Lark source.

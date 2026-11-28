@@ -191,10 +191,9 @@ data is omitted. Redacting a blob would change the reproducer. Do not publish
 a bundle unless its blob, origin and provenance are safe to disclose. Opt-in
 trace redaction is a convenience, not a guarantee of secret removal.
 
-Bundles are failure artifacts, not the materialized successful-value corpus
-API proposed in #56. That API still needs its own digest, completeness and
-offline-consumption contract. Types can help check these data shapes (#73),
-but neither annotations nor structural validation replaces the checks above.
+To share generated values for engine-free tests, export a
+[materialized corpus](MATERIALIZED_CORPORA.md). Its consumer verifies the
+reviewed digest, provenance and completeness before applying the values.
 
 A bundle whose manifest names 0.51.6 fails the version check on 0.53.2.
 Replay it with the recorded deployment or rerun its original property on the

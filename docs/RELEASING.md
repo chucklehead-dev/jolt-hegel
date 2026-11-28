@@ -61,7 +61,7 @@ For every release:
 
 8. Verify that GitHub created the source release only after all reusable
    portable-CI and release-verification jobs passed.
-9. Resolve the tag's full commit SHA and use it in consumer `deps.edn` files:
+9. Resolve the tag's full commit SHA. Update the README and skill dependency examples with the published pin after tagging. Consumers use the same SHA in `deps.edn`:
 
    ```bash
    git rev-list -n 1 v0.7.0

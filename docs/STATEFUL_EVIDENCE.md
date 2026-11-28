@@ -1,5 +1,13 @@
 # Did the state machine exercise the behavior you care about?
 
+| If your dependency is pinned to… | Available behavior |
+| --- | --- |
+| v0.7.0 | Rule and aggregate final-check coverage, confirmed failure journals, passing histories, ordered string rule/outcome patterns, schema-v1 materialization. |
+| A commit containing [#135](https://github.com/chucklehead-dev/jolt-hegel/pull/135) and [#136](https://github.com/chucklehead-dev/jolt-hegel/pull/136) | Canonical coverage IDs, distinct-case minima, named final-check minima, versioned histories, same-entity matching, engine-free validation and a configurable corpus round budget. |
+| A commit containing [#138](https://github.com/chucklehead-dev/jolt-hegel/pull/138) | Commands run by a final comparison stay outside the primary journal. Named final checks have distinct default failure origins. |
+
+## Rule coverage
+
 Pass this option to `h/run-test!`. Each application counts, including
 repeated applications in the same valid case.
 
@@ -11,8 +19,8 @@ repeated applications in the same valid case.
 
 Each rule may require any combination of `:min-applied`, `:min-selected`,
 `:min-guard-rejected`, and `:min-eligible`. The last requires `:census? true`.
-For example, `{:min-eligible 10 :min-selected 1}` checks that a sampled
-eligible rule was selected at least once. The counts under `:checks` use
+For example, `{:min-eligible 10 :min-selected 1}` requires ten eligible
+steps and one selection. A selection can occur when the guard is false. The counts under `:checks` use
 valid cases, even when other outcomes appear under `:rules`.
 
 For each missed rule minimum the default reporter shows the valid-case
@@ -44,6 +52,41 @@ zero selections identifies a possible weighting or swarm-selection issue.
 Zero means that no sampled selection saw an eligible model state. Keep SUT
 reads, draws, assumptions and side effects out of census guards.
 
+### Terminal comparisons and weighting
+
+`{:stateful-coverage {:min-final-checks 10}}` requires ten distinct valid
+exploration cases that completed a journal final check. Running two machines
+in one case counts once. Under `:final-checks`, `:capture` and `:other` report
+invocations, ordinary completions and property failures when observed. Capture
+is the engine's diagnostic flag and can occur repeatedly. These counts do
+not identify a shrink phase. A failing final comparison retains the native
+failure verdict even if the coverage minimum was missed.
+
+With a census, a rule may request
+`{:min-eligible 20 :min-selection-ratio 0.1}`. The denominator counts valid
+steps where its guard was true. The numerator counts selections that passed
+the guard, including steps subsequently rejected by an assumption. The
+minimum sample count and ratio are both obligations. With zero eligible
+steps the ratio is unmeasured. Adaptive or swarm selection makes this an
+opt-in check rather than a default fairness guarantee.
+
+### Distinct cases and named checks
+
+```clojure
+{:stateful-coverage
+ {:rules {:store/insert {:min-applied-cases 10 :min-selected-cases 12}}
+  :final-checks {:ingest 8 :sharing 4}}}
+```
+
+Case minima count distinct valid exploration cases. A case can run several
+machines and still contributes at most once per canonical rule or check ID.
+Declare a check with `{:final-check-id :sharing :final-check check-sharing!}`
+in the journal options. The verdict for each required ID is under
+`[:stateful-coverage :final-checks :by-id]`. The existing `:min-final-checks`
+continues to count cases with any completed check. Keywords, symbols and
+strings denoting the same name match. Duplicate canonical requirements are
+rejected before the run.
+
 ## Save one confirmed command sequence
 
 Require `[hegel.stateful.journal :as journal]` and use
@@ -64,7 +107,7 @@ For expensive diagnostics, guard construction of the entry itself. Clojure
 evaluates the argument to `entry!` on every call.
 
 ```clojure
-(h/when-final
+(when (journal/capturing?)
   (journal/entry! {:input {:id id} :model-after (model-digest model)}))
 ```
 
@@ -73,14 +116,18 @@ candidate exercises the same property.
 
 For a durability scan after the last step, supply `:final-check` to
 `journal/run!`. It receives the final model on each successfully completed
-machine run, including replay. Throw to signal failure. With `:final-check-id :store/ingest`
-the default failure origin is `"hegel.stateful/final-check/store/ingest"`.
-Unnamed checks use `"hegel.stateful/final-check"`. Set `:hegel/origin` in
-exception data to override either default. Commands run by the comparison
-are excluded from the primary machine's journal. A normal return preserves the machine's final
-state. A confirmed check failure carries the machine's redacted journal.
+machine run, including replay. Throw to signal failure.
+On v0.7.0 and main through #137, the default failure origin is
+`"hegel.stateful/final-check"`. With #138, a check named `:store/ingest`
+defaults to `"hegel.stateful/final-check/store/ingest"`, and unnamed checks
+keep the original default. You can set `:hegel/origin` in exception data
+to identify an assertion yourself. With #138, commands run by the final
+comparison are excluded from the primary machine's journal.
 
-Only native capture executions record entries. A redactor runs before
+A normal return preserves the machine's final state. A confirmed check failure
+carries the machine's redacted journal.
+
+`journal/run!` records entries during native diagnostic capture. A redactor runs before
 validation and retention. Its exception aborts the run without echoing its
 input. The default redactor is identity. The limits above are the defaults.
 The byte limit measures the restricted EDN encoding of the events vector
@@ -101,10 +148,9 @@ The probe checks both transaction paths and deletes the file after each run.
 ## Export a passing history
 
 Use `journal/history!` in a generator passed to `hegel.materialize/materialize!`.
-Each applied rule emits exactly one explicitly projected entry. If constructing
-an entry is expensive, use `(when (journal/capturing?) (journal/entry! ...))`
-inside the rule. This runs during successful history collection as well as
-failure capture. Rejected attempts discard their entries. A missing entry,
+Each applied rule emits exactly one explicitly projected entry. The
+`journal/capturing?` guard shown above also works for successful histories.
+Rejected attempts discard their entries. A missing entry,
 multiple entries for one command, or a truncated history prevents export.
 
 ```clojure
@@ -132,41 +178,6 @@ impossible scenario may trip an engine health check during generation.
 history. Patterns match the supplied rule or outcome fields exactly. To count
 matching valid cases in an ordinary run, emit an `h/event!` on a match and
 use a categorical coverage minimum.
-
-## Terminal comparison and weighting evidence
-
-`{:stateful-coverage {:min-final-checks 10}}` requires ten distinct valid
-exploration cases that completed a journal final check. Running two machines
-in one case counts once. Under `:final-checks`, `:capture` and `:other` report
-invocations, ordinary completions and property failures when observed. Capture
-is the engine's diagnostic flag and can occur repeatedly. These counts do
-not identify a shrink phase. A failing final comparison retains the native
-failure verdict even if the coverage minimum was missed.
-
-With a census, a rule may request
-`{:min-eligible 20 :min-selection-ratio 0.1}`. The denominator counts valid
-steps where its guard was true. The numerator counts selections that passed
-the guard, including steps subsequently rejected by an assumption. The
-minimum sample count and ratio are both obligations. With zero eligible
-steps the ratio is unmeasured. Adaptive or swarm selection makes this an
-opt-in check rather than a default fairness guarantee.
-
-## Count distinct cases and terminal checks
-
-```clojure
-{:stateful-coverage
- {:rules {:store/insert {:min-applied-cases 10 :min-selected-cases 12}}
-  :final-checks {:ingest 8 :sharing 4}}}
-```
-
-Case minima count distinct valid exploration cases. A case can run several
-machines and still contributes at most once per canonical rule or check ID.
-Declare a check with `{:final-check-id :sharing :final-check check-sharing!}`
-in the journal options. The verdict for each required ID is under
-`[:stateful-coverage :final-checks :by-id]`. The existing `:min-final-checks`
-continues to count cases with any completed check. Keywords, symbols and
-strings denoting the same name match. Duplicate canonical requirements are
-rejected before the run.
 
 ## Validate a history and correlate its commands
 
