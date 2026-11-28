@@ -47,29 +47,31 @@
               (reset! journal {:events (conj events (edn/decode text bundle/limits invalid! validate))
                                :bytes size :truncated? false}))))))))
 
-(defn- checked-run [machine {:keys [final-check final-check-id]}]
-  (let [state (hs/run! machine)]
-    (when final-check
-      (let [counts (:final-check-counts (h/current-test-case!))]
-        (when counts (swap! counts update :invocations (fnil inc 0)))
-        (try (final-check state)
-             (when counts
-               (swap! counts update :completed (fnil inc 0))
-               (when (contains? (:final-check-ids (h/current-test-case!)) final-check-id)
-                 (swap! counts update :ids (fnil conj #{}) final-check-id)))
-           (catch Throwable e
-             (let [details (ex-data e)]
-               (if (or (:hegel/usage-error? details) (:hegel/inconclusive? details)
-                       (= :hegel.core/assumption-rejected (:type details))
-                       (hffi/error? e) (hffi/stop-test? e) (hffi/assumption-rejected? e))
-                 (throw e)
-                 (do
-                   (when counts (swap! counts update :failed (fnil inc 0)))
-                   (throw (ex-info (or (ex-message e) "stateful final check failed")
-                                 (assoc details ::hs/phase :final-check
-                                        :hegel/origin (or (:hegel/origin details) "hegel.stateful/final-check"))
-                                 e)))))))))
-    state))
+(defn- check-final! [state {:keys [final-check final-check-id]}]
+  (when final-check
+    (let [tc (h/current-test-case!)
+          counts (:final-check-counts tc)]
+      (when counts (swap! counts update :invocations (fnil inc 0)))
+      (try
+        (binding [hs/*journal-attempt* nil hs/*journal-entry!* nil]
+          (final-check state))
+        (when counts
+          (swap! counts update :completed (fnil inc 0))
+          (when (contains? (:final-check-ids tc) final-check-id)
+            (swap! counts update :ids (fnil conj #{}) final-check-id)))
+        (catch Throwable e
+          (let [details (ex-data e)]
+            (when (or (:hegel/usage-error? details) (:hegel/inconclusive? details)
+                      (= :hegel.core/assumption-rejected (:type details))
+                      (hffi/error? e) (hffi/stop-test? e) (hffi/assumption-rejected? e))
+              (throw e))
+            (when counts (swap! counts update :failed (fnil inc 0)))
+            (let [origin (or (:hegel/origin details)
+                             (str "hegel.stateful/final-check" (when final-check-id (str "/" final-check-id))))]
+              (throw (ex-info (or (ex-message e) "stateful final check failed")
+                              (assoc details ::hs/phase :final-check :hegel/origin origin)
+                              e))))))))
+  state)
 
 (defn- options [opts]
   (validation/reject-unknown-keys! ::invalid-journal "journal" #{:max-entries :max-bytes :redact :final-check :final-check-id} opts)
@@ -97,7 +99,8 @@
                     result))]
     (try
       (let [state (binding [hs/*journal-attempt* capture]
-                    (checked-run machine opts))]
+                    (hs/run! machine))]
+        (check-final! state opts)
         (if history?
           (do (when (:truncated? @journal) (invalid! :incomplete-journal))
               (history/validate-history!
@@ -120,7 +123,7 @@
   (let [opts (options opts)]
     (if (h/final?)
       (captured-run opts machine false)
-      (checked-run machine opts))))
+      (check-final! (hs/run! machine) opts))))
 
 (defn history!
   "Run a sequential machine and return its bounded, redacted command history.

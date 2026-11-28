@@ -6,6 +6,11 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+- Terminal comparisons keep the primary machine's journal when they run
+  another machine. Named final checks now use their canonical ID in their
+  default failure origin. To replay a recording made with the former default,
+  set `:hegel/origin` to `"hegel.stateful/final-check"` in the check's exception.
+
 - Count distinct valid cases per rule or named terminal check. Match an
   ordered scenario within one entity and report the matching event indexes.
 - Successful histories carry a version and can be validated without native
