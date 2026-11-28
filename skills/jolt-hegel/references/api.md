@@ -923,7 +923,7 @@ On v0.8.0, supplying `:stateful-step-count` yields a schema-v2
 corpus and sets the native budget at every position. Omitting it preserves
 v0.7.0’s schema-v1 generation policy.
 
-On commits containing the JVM promotion CLI, prepare a trusted candidate
+Since v0.9.0, prepare a trusted candidate
 with `clojure -M:hegel -m hegel.corpus.promote candidate.edn new-corpus.edn proposed-pin.edn`.
 Review both files before adopting the pin.
 
