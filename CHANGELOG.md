@@ -6,6 +6,10 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+- Named-only final-check requirements now report `:final-checks :passed?` for
+  the whole set of named checks. An explicit aggregate minimum keeps its
+  existing verdict. [Migration example](docs/STATEFUL_EVIDENCE.md#migrating-an-aggregate-coverage-assertion)
+
 ## [0.9.0] - 2026-11-28
 
 - Prepare a trusted candidate corpus and proposed consumer pin in two new files

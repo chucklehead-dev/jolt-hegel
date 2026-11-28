@@ -87,6 +87,20 @@ continues to count cases with any completed check. Keywords, symbols and
 strings denoting the same name match. Duplicate canonical requirements are
 rejected before the run.
 
+### Migrating an aggregate coverage assertion
+
+With named minima alone, read `[:stateful-coverage :final-checks :passed?]` to
+ask whether every required ID met its minimum. Read `:by-id` to see which ID
+fell short. In v0.8.0 and v0.9.0 the summary field was absent for named-only
+requirements. On those versions use `(every? :passed? (vals (:by-id final-checks)))`
+when your configuration declares named minima.
+
+When both forms are configured, the summary field keeps its existing meaning:
+it reports the explicit `:min-final-checks` verdict. A named check can still
+fail. Use `[:stateful-coverage :passed?]` for the verdict across all configured
+rule and final-check requirements. With no final-check requirements, the
+final-check summary has counts only.
+
 ## Save one confirmed command sequence
 
 Require `[hegel.stateful.journal :as journal]` and use
