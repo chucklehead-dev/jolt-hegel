@@ -35,6 +35,9 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - uses: ./.github/actions/cache-maven
+        with:
+          lane: external-pilots
       - uses: ./.github/actions/setup-jolt
         with:
           version: '0.8.31'

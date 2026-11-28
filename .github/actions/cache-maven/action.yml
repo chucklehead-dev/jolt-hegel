@@ -1,5 +1,5 @@
 name: Cache Maven dependencies
-description: Restore the Maven local repository for Clojure CLI and Babashka jobs
+description: Restore the Maven local repository for Clojure CLI, Babashka and Jolt jobs
 inputs:
   lane:
     description: Jobs with the same dependency set share an exact cache
