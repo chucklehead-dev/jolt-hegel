@@ -119,9 +119,7 @@ update the independent consumer pin in the same reviewed integration slice.
 
 ## Prepare a candidate for review
 
-This CLI was added after v0.8.0. From a JVM Clojure project pinned to a commit
-containing it, give the promotion
-command a trusted producer's candidate and two new output paths:
+From a JVM Clojure project using v0.9.0 or later, give the promotion command a trusted producer's candidate and two new output paths:
 
 ```bash
 clojure -M:hegel -m hegel.corpus.promote candidate.edn fixtures/history.edn fixtures/proposed-pin.edn

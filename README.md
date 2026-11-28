@@ -27,7 +27,7 @@ For parser inputs, [define grammars as Clojure data](docs/GRAMMARS.md) with
 
 ## Development and release versions
 
-This table describes v0.8.0. For a Git dependency, use the
+This table describes v0.9.0. For a Git dependency, use the
 installer from the same commit as the library.
 
 | Host | Contract | Continuously tested targets |
@@ -42,7 +42,8 @@ Version `0.7.0` introduced successful command histories,
 ordered rule/outcome matching, and aggregate final-check coverage.
 Version `0.8.0` adds distinct-case and named-check minima,
 correlated scenario matching, engine-free history validation, and explicit
-materialization round budgets. Choose the API for the commit in your project.
+materialization round budgets. Version `0.9.0` adds a JVM CLI for preparing
+a candidate corpus and proposed pin for review. [Corpus promotion](docs/MATERIALIZED_CORPORA.md#prepare-a-candidate-for-review)
 [Stateful examples and version guide](docs/STATEFUL_EVIDENCE.md)
 
 Releases follow Semantic Versioning. While the project is pre-1.0, SemVer
