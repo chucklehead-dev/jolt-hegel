@@ -21,6 +21,10 @@ clojure -J--enable-native-access=ALL-UNNAMED -M -m probe
 clojure -J--enable-native-access=ALL-UNNAMED -M -m history "$work/history.edn"
 ```
 
+The producer reports how many completed candidate histories reached insert, then
+revise, then stale retry for one row. These cumulative counts include histories
+rejected by the scenario filter. Only rule names and counts are printed.
+
 Run the consumers in a fresh project directory so they cannot inherit the
 producer’s SQLite or FFI dependencies:
 
@@ -30,6 +34,13 @@ source_dir=$(git rev-parse --show-toplevel)/src
 cd "$work"
 clojure -Srepro -Sdeps "{:paths [\"$consumer\"] :deps {org.clojure/clojure {:mvn/version \"1.12.7\"}}}" -M -m consume-history history.edn
 clojure -Srepro -Sdeps "{:paths [\"$consumer\" \"$source_dir\"] :deps {org.clojure/clojure {:mvn/version \"1.12.7\"}}}" -M -m validate-history "$consumer/stale-retry.edn" history.edn
+```
+
+To prepare the generated history for review, run this from the same temporary
+directory using the source checkout on the classpath:
+
+```bash
+clojure -Srepro -Sdeps "{:paths [\"$source_dir\"] :deps {org.clojure/clojure {:mvn/version \"1.12.7\"}}}" -M -m hegel.corpus.promote history.edn review-history.edn proposed-pin.edn
 ```
 
 These commands use trusted local fixtures. The plain Clojure example checks
