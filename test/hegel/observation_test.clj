@@ -475,3 +475,25 @@
     (is (= {:matched? false :indexes [0] :next-pattern {:outcome :revised}} (match (subvec events 0 3))))
     (is (= {:matched? true :indexes [0 3 4]} (match events)))
     (is (not (journal/covers-by? {:events events} scenario (constantly [nil nil]))))))
+
+(deftest history-ends-before-terminal-comparison
+  (doseq [helper-id [:primary :other]]
+    (let [seen (atom nil)
+          machine (fn [rule outcome]
+                    {:initial-state nil
+                     :rules [(stateful/rule rule (fn [_] (journal/entry! {:outcome outcome})))]})
+          result (h/run-test! (assoc run-opts :stateful-step-count 1)
+                   (fn [_] (reset! seen (journal/history!
+                                         {:final-check (fn [_] (stateful/run! (machine helper-id :helper)))}
+                                         (machine :primary :recorded)))))]
+      (is (:passed? result))
+      (is (= [{:rule "primary" :outcome :recorded}] (:events @seen))))))
+
+(deftest final-check-origin-overrides-and-unnamed-default
+  (doseq [[opts details expected]
+          [[{} {} "hegel.stateful/final-check"]
+           [{:final-check-id :sharing} {:hegel/origin "app/custom"} "app/custom"]]]
+    (let [result (h/run-test! (assoc run-opts :stateful-step-count 1)
+                   (fn [_] (journal/run! (assoc opts :final-check (fn [_] (throw (ex-info "failed" details))))
+                                         {:initial-state 0 :rules [(stateful/rule :tick inc)]})))]
+      (is (= [expected] (mapv :origin (:failures result)))))))

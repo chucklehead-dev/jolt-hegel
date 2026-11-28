@@ -73,8 +73,11 @@ candidate exercises the same property.
 
 For a durability scan after the last step, supply `:final-check` to
 `journal/run!`. It receives the final model on each successfully completed
-machine run, including replay. Throw to signal failure and use `:hegel/origin`
-to identify distinct checks. A normal return preserves the machine's final
+machine run, including replay. Throw to signal failure. With `:final-check-id :store/ingest`
+the default failure origin is `"hegel.stateful/final-check/store/ingest"`.
+Unnamed checks use `"hegel.stateful/final-check"`. Set `:hegel/origin` in
+exception data to override either default. Commands run by the comparison
+are excluded from the primary machine's journal. A normal return preserves the machine's final
 state. A confirmed check failure carries the machine's redacted journal.
 
 Only native capture executions record entries. A redactor runs before

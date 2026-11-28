@@ -8,6 +8,7 @@
             [hegel.replay-bundle :as bundle]
             [hegel.replay-bundle.codec :as codec]
             [hegel.stateful :as hs]
+            [hegel.stateful.journal :as journal]
             [hegel.version :as version]))
 
 ;; Explicit test identity, not a runtime auto-discovery claim. Production
@@ -168,3 +169,30 @@
 (defn -main [& _]
   (let [result (clojure.test/run-tests 'hegel.replay-bundle-native-test)]
     (System/exit (if (zero? (+ (:fail result) (:error result))) 0 1))))
+
+(deftest named-terminal-failures-replay-independently
+  (let [property (fn [_]
+                   (let [branch (h/draw! (g/integer 0 2))]
+                     (when (< branch 2)
+                       (let [id (nth [:store/ingest :sharing] branch)
+                             primary {:initial-state nil
+                                      :rules [(hs/rule :tick (fn [_] (journal/entry! {:outcome id})))]}]
+                         (journal/run! {:final-check-id id
+                                        :final-check (fn [_]
+                                                       (hs/run! {:initial-state nil
+                                                                 :rules [(hs/rule :tick (fn [_] (journal/entry! {})))]})
+                                                       (throw (ex-info "comparison failed" {})))}
+                                       primary)))))
+        result (h/run-test! {:seed 7 :database "" :verbosity :quiet :test-cases 50
+                             :stateful-step-count 1 :report-multiple-failures? true} property)
+        by-origin (into {} (map (juxt :origin identity) (:failures result)))]
+    (is (= 2 (count by-origin)))
+    (doseq [[origin id] [["hegel.stateful/final-check/store/ingest" :store/ingest]
+                         ["hegel.stateful/final-check/sharing" :sharing]]]
+      (let [expected [{:rule "tick" :outcome id}]
+            artifact (journal/to-bundle provenance result origin)
+            replay (h/replay-bundle! provenance artifact property)]
+        (is (= expected (journal/fixture (get by-origin origin)) (get-in artifact [:trace :events])))
+        (is (= :reproduced (:status replay)))
+        (is (= [origin] (mapv :origin (:failures replay))))
+        (is (= expected (journal/fixture (first (:failures replay)))))))))
