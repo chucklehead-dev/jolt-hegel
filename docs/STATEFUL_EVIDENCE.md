@@ -3,8 +3,8 @@
 | If your dependency is pinned to… | Available behavior |
 | --- | --- |
 | v0.7.0 | Rule and aggregate final-check coverage, confirmed failure journals, passing histories, ordered string rule/outcome patterns, schema-v1 materialization. |
-| A commit containing [#135](https://github.com/chucklehead-dev/jolt-hegel/pull/135) and [#136](https://github.com/chucklehead-dev/jolt-hegel/pull/136) | Canonical coverage IDs, distinct-case minima, named final-check minima, versioned histories, same-entity matching, engine-free validation and a configurable corpus round budget. |
-| A commit containing [#138](https://github.com/chucklehead-dev/jolt-hegel/pull/138) | Commands run by a final comparison stay outside the primary journal. Named final checks have distinct default failure origins. |
+| v0.8.0 | Canonical coverage IDs, distinct-case minima, named final-check minima, versioned histories, same-entity matching, engine-free validation and a configurable corpus round budget. |
+| v0.8.0 | Commands run by a final comparison stay outside the primary journal. Named final checks have distinct default failure origins. |
 
 ## Rule coverage
 
@@ -118,10 +118,10 @@ For a durability scan after the last step, supply `:final-check` to
 `journal/run!`. It receives the final model on each successfully completed
 machine run, including replay. Throw to signal failure.
 On v0.7.0 and main through #137, the default failure origin is
-`"hegel.stateful/final-check"`. With #138, a check named `:store/ingest`
+`"hegel.stateful/final-check"`. In v0.8.0, a check named `:store/ingest`
 defaults to `"hegel.stateful/final-check/store/ingest"`, and unnamed checks
 keep the original default. You can set `:hegel/origin` in exception data
-to identify an assertion yourself. With #138, commands run by the final
+to identify an assertion yourself. In v0.8.0, commands run by the final
 comparison are excluded from the primary machine's journal.
 
 A normal return preserves the machine's final state. A confirmed check failure

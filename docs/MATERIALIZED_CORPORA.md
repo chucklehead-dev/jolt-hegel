@@ -1,7 +1,7 @@
 # Seeded materialized corpora
 
 Generate successful values once and run the same model checks against them
-offline. v0.7.0 reads and writes schema-v1 corpora. The development checkout
+offline. v0.7.0 reads and writes schema-v1 corpora. v0.8.0
 also supports an explicit round budget in schema v2. For state-machine
 examples, see the [SQLite producer and consumers](../test/sqlite-consumer/README.md).
 

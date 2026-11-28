@@ -919,7 +919,7 @@ check trace/history semantics. Use explicit profile and domain-model checks.
 Use `(hegel.materialize/materialize! opts generator check!)` to seal successful
 examples. A check signals failure by throwing. Required options are a
 decimal-string uint64 seed, a count from 1 to 256, and producer provenance.
-On development source, supplying `:stateful-step-count` yields a schema-v2
+On v0.8.0, supplying `:stateful-step-count` yields a schema-v2
 corpus and sets the native budget at every position. Omitting it preserves
 v0.7.0’s schema-v1 generation policy.
 

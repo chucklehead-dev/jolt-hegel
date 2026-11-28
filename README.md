@@ -27,7 +27,7 @@ For parser inputs, [define grammars as Clojure data](docs/GRAMMARS.md) with
 
 ## Development and release versions
 
-This table describes the v0.7.0 release and the current checkout. For a Git dependency, use the
+This table describes v0.8.0. For a Git dependency, use the
 installer from the same commit as the library.
 
 | Host | Contract | Continuously tested targets |
@@ -38,9 +38,9 @@ installer from the same commit as the library.
 | jank | Experimental focused suite | Linux x86_64 and macOS arm64 |
 | ClojureCLR 1.12.6 on .NET 8 | Experimental focused suite | Linux x86_64, Windows x86_64, macOS arm64 |
 
-The latest published release, `v0.7.0`, supports successful command histories,
+Version `0.7.0` introduced successful command histories,
 ordered rule/outcome matching, and aggregate final-check coverage.
-The development checkout also supports distinct-case and named-check minima,
+Version `0.8.0` adds distinct-case and named-check minima,
 correlated scenario matching, engine-free history validation, and explicit
 materialization round budgets. Choose the API for the commit in your project.
 [Stateful examples and version guide](docs/STATEFUL_EVIDENCE.md)
