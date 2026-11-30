@@ -6,6 +6,9 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+- `journal/entry!` accepts a zero-argument function to construct expensive
+  command evidence only when capture is active.
+
 ## [0.9.1] - 2026-11-28
 
 - Named-only final-check requirements now report `:final-checks :passed?` for

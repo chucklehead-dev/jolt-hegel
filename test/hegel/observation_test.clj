@@ -266,6 +266,18 @@
     (let [f (first (:failures (run (assoc opts :max-bytes (dec replay-size)))))]
       (is (= :incomplete-journal (:reason (ex-data (error-of #(journal/fixture f)))))))))
 
+(deftest journal-entry-thunk-runs-only-during-capture
+  (let [evaluations (atom 0)
+        entries (atom [])
+        entry #(do (swap! evaluations inc) {:outcome :recorded})]
+    (journal/entry! entry)
+    (is (zero? @evaluations))
+    (binding [stateful/*journal-entry!* #(swap! entries conj %)]
+      (journal/entry! entry)
+      (journal/entry! {:outcome :map}))
+    (is (= 1 @evaluations))
+    (is (= [{:outcome :recorded} {:outcome :map}] @entries))))
+
 (deftest journal-redaction-errors-fail-closed
   (let [attempt (fn [redact]
                   (error-of #(h/run-test! run-opts
