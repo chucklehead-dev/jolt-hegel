@@ -117,13 +117,15 @@ adds the normalized rule name. Use `(hs/rule-id :store/insert)` to obtain
  :redact (fn [entry] (update entry :input select-keys [:id]))}
 ```
 
-For expensive diagnostics, guard construction of the entry itself. Clojure
-evaluates the argument to `entry!` on every call.
+For expensive summaries, pass a zero-argument function. It runs only while
+capturing a failure or successful history.
 
 ```clojure
-(when (journal/capturing?)
-  (journal/entry! {:input {:id id} :model-after (model-digest model)}))
+(journal/entry! #(hash-map :input {:id id}
+                           :model-after (model-digest model)))
 ```
+
+A map remains suitable when constructing the entry is cheap.
 
 Keep the command, model update, and assertions outside this guard so every
 candidate exercises the same property.
