@@ -44,6 +44,34 @@ rule names unless you intend to aggregate them. To require a particular
 outcome within a rule, emit an `h/event!` for it and set a categorical
 coverage requirement on that label.
 
+### Outcome coverage within a rule
+
+Rule coverage tells you that `:insert` ran. To require that a particular
+result occurred, label that result inside the rule after the SUT operation:
+
+```clojure
+(let [outcome (insert! sut input)]
+  (h/event! (str "insert/" (name outcome)))
+  (journal/entry! {:input input :outcome outcome})
+  ;; Continue with the model update and assertions.
+  ...)
+```
+
+Combine the rule and outcome requirements in the same `h/run-test!` options:
+
+```clojure
+{:stateful-coverage {:rules {:insert {:min-applied-cases 10}}}
+ :coverage {:scope :exploration
+            :requirements {"insert/created" {:min-count 5}
+                           "insert/duplicate" {:min-count 2}}}}
+```
+
+Each event counts at most once per completed valid case, even if the rule
+produces that outcome several times. Emit events after the operation whose
+outcome matters; keep labels fixed and low-cardinality. The event requirement
+and the rule requirement have separate verdicts in the run result. See
+[Observations and coverage](OBSERVATIONS.md) for phase and failure semantics.
+
 By default eligibility of unselected rules is unknown. If **all** guards
 are pure functions of model state, set `:census? true` inside
 `:stateful-coverage`. At each native selection the census checks every model
