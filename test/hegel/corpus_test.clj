@@ -40,6 +40,17 @@
     (is (= payload (corpus/consume! expected envelope)))
     (is (= (:sha256 envelope) (digest/sha256 (:payload envelope))))))
 
+(deftest required-seed-and-empty-value-survive-host-differences
+  (doseq [[candidate reason] [[(dissoc payload :seed) :required-key]
+                              [(assoc payload :seed nil) :canonical-unsigned64-seed-required]
+                              [(assoc payload :seed "") :canonical-unsigned64-seed-required]]]
+    (let [data (error-data #(corpus/seal candidate))]
+      (is (= [[:seed] reason] [(:path data) (:reason data)]))))
+  (let [candidate (assoc payload :seed "0" :values ["" []])
+        envelope (corpus/seal candidate)]
+    (is (= candidate (corpus/consume! (expected-for envelope)
+                                      (corpus/decode (corpus/encode envelope)))))))
+
 (deftest closed-schema-bounds-and-reader-controls-fail-with-sanitized-errors
   (let [envelope (corpus/seal payload)
         raw-key (apply str (repeat 128 "private-key"))]

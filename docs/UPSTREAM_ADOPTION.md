@@ -1,6 +1,36 @@
-# Upstream changes adopted through v0.7.0
+# Jolt 0.8.32 qualification
 
-This development checkout targets libhegel 0.53.2, Jolt 0.8.31 and Babashka
+The development matrix targets Jolt 0.8.32. The v0.9.1 release used 0.8.31.
+The Linux minimum lane still targets 0.8.1.
+
+- **Native packages.** Use normal dependency resolution for first-use native
+  acquisition. The explicit classpath printed by `jolt path` contains the
+  shared source and resource directories outside `packaging/jolt`. A fresh
+  `-Scp` launch on Linux did not find the opt-in package manifest. Install the
+  engine first or supply `HEGEL_LIBHEGEL_LIBRARY` when launching this way.
+- **Compiler diagnostics.** The analyzer identified the file and line of a
+  provably invalid numeric call in a consumer helper. The same call written
+  directly in `ht/with` reached the runtime reporter in our Linux probe.
+  An expected exception inside `thrown?` passed. A generated failure returned
+  its confirmed minimized fixture.
+- **Reloading a test.** In a Jolt REPL, require `[jolt.reload :as reload]`,
+  call `(reload/init {:dirs ["test"]})`, require your test namespace, and run
+  it. Edit the rule or generator, call `(reload/reload)`, and invoke the test
+  through its current var. The consumer smoke changes a passing bound to a
+  failure in the same process and checks that the minimized input is 5.
+- **Nested generator timing.** On Linux x86_64, five fresh processes per version
+  loaded a consumer with twelve nested `g/bind` and `g/fmap` pairs after loading
+  Hegel, using a fresh compilation cache each time. Median consumer load time
+  was 40.5 ms on 0.8.31 and 30.2 ms on 0.8.32. After one warm-up run, a
+  100-case property at seed 408 took 26.5 ms and 23.6 ms respectively. The
+  0.8.32 warm samples ranged from 21.3 to 66.5 ms. This small workload gives
+  a clearer signal for compilation than for steady-state execution.
+
+[Upstream changelog](https://github.com/jolt-lang/jolt/blob/v0.8.32/CHANGELOG.md)
+
+## Upstream changes adopted through v0.7.0
+
+That release targets libhegel 0.53.2, Jolt 0.8.31 and Babashka
 1.13.230. These are the v0.7.0 release pins. The
 0.51.6 migration guide documents the earlier ABI transition.
 [Jolt changelog](https://github.com/jolt-lang/jolt/blob/v0.8.31/CHANGELOG.md) · [libhegel changelog](https://github.com/hegeldev/hegel/blob/libhegel/0.53.2/libhegel/CHANGELOG.md) · [0.51.6 migration](LIBHEGEL-051-MIGRATION.md)
