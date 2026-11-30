@@ -20,9 +20,11 @@
 
 (defn entry!
   "During capture record one explicitly projected command event.
-  Never affects the property return value. The current rule supplies :rule."
+  Accept a projected map or a zero-argument function producing one. The
+  function runs only during capture. The current rule supplies :rule."
   [entry]
-  (when-let [append! hs/*journal-entry!*] (append! entry))
+  (when-let [append! hs/*journal-entry!*]
+    (append! (if (fn? entry) (entry) entry)))
   nil)
 
 (defn- append! [journal opts rule entry]
