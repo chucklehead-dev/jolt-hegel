@@ -400,19 +400,21 @@ jobs:
         if: matrix.jolt-version == '0.8.32' && runner.os == 'Windows'
         working-directory: test/consumer
         run: |
+          function Test-ConsumerCache($cacheHome) {
+            $resolved = jolt -A:test path
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $jar = Join-Path $cacheHome '.m2/repository/org/babashka/ffi/0.1.3/ffi-0.1.3.jar'
+            if (!(Test-Path $jar) -or !$resolved.Replace('\', '/').Contains($jar.Replace('\', '/'), 'OrdinalIgnoreCase')) {
+              throw "Expected $jar on resolved classpath: $resolved"
+            }
+          }
           $profileHome = [Environment]::GetFolderPath('UserProfile')
           Remove-Item Env:HOME -ErrorAction SilentlyContinue
-          $resolved = jolt -A:test path
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $jar = ($resolved -split ';' | Where-Object { $_ -like '*ffi-0.1.3.jar' }) | Select-Object -First 1
-          if (!$jar -or !([IO.Path]::GetFullPath($jar)).StartsWith("$profileHome\.m2\", 'OrdinalIgnoreCase')) { throw "Expected FFI in profile Maven repository: $resolved" }
+          Test-ConsumerCache $profileHome
           $env:HOME = Join-Path $env:RUNNER_TEMP 'consumer-home'
           $null = New-Item -ItemType Directory -Path $env:HOME
           Copy-Item -Recurse (Join-Path $profileHome '.m2') $env:HOME
-          $resolved = jolt -A:test path
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $jar = ($resolved -split ';' | Where-Object { $_ -like '*ffi-0.1.3.jar' }) | Select-Object -First 1
-          if (!$jar -or !([IO.Path]::GetFullPath($jar)).StartsWith("$env:HOME\.m2\", 'OrdinalIgnoreCase')) { throw "Expected FFI in explicit HOME: $resolved" }
+          Test-ConsumerCache $env:HOME
           jolt -A:test -m consumer.smoke
 
       - name: Acquire native package and check supported static relocation (current Jolt)
