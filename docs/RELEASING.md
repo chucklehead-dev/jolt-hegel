@@ -81,9 +81,9 @@ Review these together for each release:
 - `.github/workflows/release.yml`: release verification target matrix
 - `README.md` and `THIRD_PARTY_NOTICES.md`: documented versions and notices
 
-Development CI uses Jolt 0.8.31 as its primary supported matrix and retains a
+Development CI uses Jolt 0.8.32 as its primary supported matrix and retains a
 full Linux x86_64 Jolt 0.8.1 minimum-version lane; the release workflow uses
-0.8.31. The published v0.5.0 release used Jolt 0.7.23. FFI-capable Babashka
+0.8.32. The published v0.5.0 release used Jolt 0.7.23. FFI-capable Babashka
 1.13.230 assets are checksum-pinned in CI.
 The ordinary Linux asset is required; the static Linux asset has neither
 dynamic-library loading nor the libffi route required by libhegel aggregates.

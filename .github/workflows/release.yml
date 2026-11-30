@@ -49,23 +49,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Official jolt-lang/jolt v0.8.31 assets, built from source commit
-          # 3f9506266ca422e2d1f1370659289cde88cbbf2a.
+          # Official jolt-lang/jolt v0.8.32 assets, built from source commit
+          # 220082caa0b27c021ee35857fdaf09226e38a54e.
           - name: Linux x86_64
             runner: ubuntu-24.04
             shell: bash
-            jolt-asset: jolt-v0.8.31-x86_64-linux.tar.gz
-            jolt-sha256: 9c418141581cc4744024c8ec2ea6c2caf14181264455a787ccac9db21e8069da
+            jolt-asset: jolt-v0.8.32-x86_64-linux.tar.gz
+            jolt-sha256: 947c850f1b8ba3a6b15da8f9584f411729107f30c190738193897289d22bca21
           - name: Windows x86_64
             runner: windows-2022
             shell: pwsh
-            jolt-asset: jolt-v0.8.31-x86_64-windows.zip
-            jolt-sha256: 6de623de782d94b03de7bee0eb0bbf37e961a9ce7900fbeb167e31697f550cb6
+            jolt-asset: jolt-v0.8.32-x86_64-windows.zip
+            jolt-sha256: 9f387f8a05f54533540cbd05745032785157555ed11508234e30f8a4043bd50b
           - name: macOS arm64
             runner: macos-26
             shell: bash
-            jolt-asset: jolt-v0.8.31-aarch64-macos.tar.gz
-            jolt-sha256: 856ee3aa7843098ea4a467ef9be9503e6788b049997a929119cf8172efa7bbef
+            jolt-asset: jolt-v0.8.32-aarch64-macos.tar.gz
+            jolt-sha256: 97cc4227b6fe2b61a6f6fb0bb3e39d75baf0d2473f411ead00d87d9244cd09e5
 
     defaults:
       run:
@@ -86,7 +86,7 @@ jobs:
 
       - uses: ./.github/actions/setup-jolt
         with:
-          version: 0.8.31
+          version: 0.8.32
           asset: ${{ matrix.jolt-asset }}
           sha256: ${{ matrix.jolt-sha256 }}
 

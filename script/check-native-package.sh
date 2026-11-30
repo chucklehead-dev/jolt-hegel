@@ -35,6 +35,9 @@ export JOLT_GATEBOOT_BUILD_DIR="$probe_root/gateboot"
 (cd "$probe_root/app" && jolt -e '(println :dependency-unused)') > "$probe_root/lazy.log" 2>&1
 test ! -e "$probe_root/library/.hegel-lib"
 (cd "$probe_root/app" && jolt -m probe) > "$probe_root/source.log" 2>&1 || { tail -60 "$probe_root/source.log"; exit 1; }
+# The raw classpath points at src/resources outside the opt-in manifest.
+# Verify that a pre-installed engine works here as well as in the resolved app.
+(cd "$probe_root/app" && jolt -Scp "$(jolt path)" -m probe) > "$probe_root/scp.log" 2>&1 || { cat "$probe_root/scp.log"; exit 1; }
 # A different patch version distinguishes an override from the bundled engine.
 case "$(uname -s)" in
   Linux*) asset=libhegel-linux-amd64.so; hash=b5972a7dd2c3408b2f79e56696757850eecd5f4c1d1a875f9e80377aaca63c3c ;;

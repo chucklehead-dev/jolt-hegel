@@ -18,6 +18,22 @@ export JOLT_GATEBOOT_BUILD_DIR="$probe_root/gateboot"
   jolt build -m consumer.resources -o "$probe_root/consumer/resource-probe"
 ) >"$probe_root/build.log" 2>&1 || { tail -80 "$probe_root/build.log"; exit 1; }
 
+if [[ ${1:-} == --shared-cache ]]; then
+  for marker in alpha beta; do
+    app="$probe_root/build-input/test/$marker"
+    mkdir -p "$app/config"
+    printf '%s' "$marker" > "$app/config/consumer-marker.txt"
+    echo '{:paths ["config" "../standalone-resources/src" "../../src" "../../resources"]
+           :jolt/build {:embed ["../../resources"]}}' > "$app/deps.edn"
+  done
+  for pass in cold warm; do
+    for marker in alpha beta; do
+      (cd "$probe_root/build-input/test/$marker" &&
+       jolt build -m consumer.marked -o "$probe_root/consumer/$marker-$pass")
+    done
+  done
+fi
+
 # Relocation alone is insufficient: boot-time forms may retain absolute build
 # roots. Make every copied build input unavailable at its compiled path, while
 # retaining the source and log evidence for diagnosis. Never move user sources.
@@ -28,3 +44,11 @@ mv "$probe_root/build-input" "$probe_root/preserved-build-input"
   ./resource-probe
 ) >"$probe_root/run.log" 2>&1 || { cat "$probe_root/run.log"; exit 1; }
 cat "$probe_root/run.log"
+
+if [[ ${1:-} == --shared-cache ]]; then
+  for pass in cold warm; do
+    for marker in alpha beta; do
+      (cd "$probe_root/consumer" && "./$marker-$pass" "$marker")
+    done
+  done
+fi

@@ -10,7 +10,7 @@ Babashka, or JVM Clojure. The public API and behavioral contract are shared;
 runtime choice affects installation and native diagnostics, not property code.
 
 The source release is v0.9.1 with libhegel 0.53.2. Current source
-supports Jolt 0.8.1+ (0.8.31 is primary), FFI-capable Babashka 1.13.220+
+supports Jolt 0.8.1+ (0.8.32 is primary), FFI-capable Babashka 1.13.220+
 (1.13.230 is primary), and JVM Clojure on JDK 25+ with babashka.ffi 0.1.3.
 Check the consumer’s Git pin before using APIs documented for development source.
 
@@ -58,7 +58,7 @@ dependency when running the installer. The examples use a dedicated consumer
 `:main-opts` so the caller can select the installer or the property runner.
 
 ```bash
-# Jolt 0.8.1+ (0.8.31 is the primary CI release)
+# Jolt 0.8.1+ (0.8.32 is the primary CI release)
 jolt -A:hegel -m hegel.install
 
 # Babashka 1.13.220+ with libffi (on Linux, do not use the -static asset)
