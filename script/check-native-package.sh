@@ -86,6 +86,13 @@ grep -F 'missing-library' "$probe_root/missing.log" || { cat "$probe_root/missin
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*) cat "$probe_root/source.log"; exit 0 ;;
 esac
+# A cached shared library lets Jolt skip its native build hook. The archive is
+# still required for the static relocation check, so acquire it explicitly.
+if [[ ! -f "$probe_root/library/.hegel-lib/libhegel_c.a" ]]; then
+  (cd "$probe_root/app" && jolt -m hegel.install setup-packaged) > "$probe_root/archive.log" 2>&1 || {
+    tail -60 "$probe_root/archive.log"; exit 1;
+  }
+fi
 test -f "$probe_root/library/.hegel-lib/libhegel_c.a"
 (cd "$probe_root/app" && jolt build -m probe -o "$probe_root/shipped/probe") > "$probe_root/build.log" 2>&1 || { tail -60 "$probe_root/build.log"; exit 1; }
 # Both the source and every shared/static library vanish from their old paths.
