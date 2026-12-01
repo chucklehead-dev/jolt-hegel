@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
-# Exercise the opt-in dependency's lazy acquisition and static linking.
+# Exercise the opt-in dependency's lazy loading and static linking.
 set -euo pipefail
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 probe_root="$(mktemp -d "${TMPDIR:-/tmp}/hegel-native-package.XXXXXXXX")"
+verified_cache="${HEGEL_CACHE_DIR:-}"
+if [[ -n "$verified_cache" ]] && command -v cygpath >/dev/null; then
+  verified_cache="$(cygpath -u "$verified_cache")"
+fi
 echo "Native-package evidence retained at $probe_root"
 mkdir -p "$probe_root/library/packaging" "$probe_root/app/src" "$probe_root/shipped"
 cp -R "$repo_root/src" "$repo_root/resources" "$probe_root/library/"
@@ -34,6 +38,22 @@ export JOLT_GATEBOOT_BUILD_DIR="$probe_root/gateboot"
 # A dependency that is not required must not fetch or load its native library.
 (cd "$probe_root/app" && jolt -e '(println :dependency-unused)') > "$probe_root/lazy.log" 2>&1
 test ! -e "$probe_root/library/.hegel-lib"
+# The ordinary runtime job has already installed and verified this same
+# release. Seed the isolated copy only after proving an unused dependency did
+# not acquire anything; setup-packaged! checks the copied digests again.
+case "$(uname -s)" in
+  Linux*) suffix=so ;;
+  Darwin*) suffix=dylib ;;
+  MINGW*|MSYS*|CYGWIN*) suffix=dll ;;
+  *) echo "unsupported native-package probe host" >&2; exit 1 ;;
+esac
+if [[ -n "$verified_cache" && -f "$verified_cache/libhegel_c.$suffix" ]]; then
+  mkdir -p "$probe_root/library/.hegel-lib"
+  cp "$verified_cache/libhegel_c.$suffix" "$probe_root/library/.hegel-lib/"
+  if [[ -f "$verified_cache/libhegel_c.a" ]]; then
+    cp "$verified_cache/libhegel_c.a" "$probe_root/library/.hegel-lib/"
+  fi
+fi
 (cd "$probe_root/app" && jolt -m probe) > "$probe_root/source.log" 2>&1 || { tail -60 "$probe_root/source.log"; exit 1; }
 # The raw classpath points at src/resources outside the opt-in manifest.
 # Verify that a pre-installed engine works here as well as in the resolved app.
@@ -66,6 +86,13 @@ grep -F 'missing-library' "$probe_root/missing.log" || { cat "$probe_root/missin
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*) cat "$probe_root/source.log"; exit 0 ;;
 esac
+# A cached shared library lets Jolt skip its native build hook. The archive is
+# still required for the static relocation check, so acquire it explicitly.
+if [[ ! -f "$probe_root/library/.hegel-lib/libhegel_c.a" ]]; then
+  (cd "$probe_root/app" && jolt -m hegel.install setup-packaged) > "$probe_root/archive.log" 2>&1 || {
+    tail -60 "$probe_root/archive.log"; exit 1;
+  }
+fi
 test -f "$probe_root/library/.hegel-lib/libhegel_c.a"
 (cd "$probe_root/app" && jolt build -m probe -o "$probe_root/shipped/probe") > "$probe_root/build.log" 2>&1 || { tail -60 "$probe_root/build.log"; exit 1; }
 # Both the source and every shared/static library vanish from their old paths.

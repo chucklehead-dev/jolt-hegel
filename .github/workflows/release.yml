@@ -73,6 +73,7 @@ jobs:
 
     env:
       JOLT_CACHE_DIR: ${{ github.workspace }}/.jolt/aot-cache
+      HEGEL_CACHE_DIR: ${{ github.workspace }}/.hegel-lib
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -87,6 +88,7 @@ jobs:
       - uses: ./.github/actions/cache-maven
         with:
           lane: runtime-jolt
+      - uses: ./.github/actions/cache-libhegel
       - uses: ./.github/actions/setup-jolt
         with:
           version: 0.8.32

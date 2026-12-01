@@ -20,6 +20,8 @@ jobs:
     name: External pilots / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
+    env:
+      HEGEL_CACHE_DIR: ${{ github.workspace }}/.hegel-lib
     strategy:
       fail-fast: false
       matrix:
@@ -38,6 +40,7 @@ jobs:
       - uses: ./.github/actions/cache-maven
         with:
           lane: external-pilots
+      - uses: ./.github/actions/cache-libhegel
       - uses: ./.github/actions/setup-jolt
         with:
           version: '0.8.32'

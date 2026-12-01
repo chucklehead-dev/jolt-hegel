@@ -80,7 +80,7 @@ jobs:
           java-version: '25'
       - uses: DeLaGuardo/setup-clojure@13.7.0
         with:
-          cli: latest
+          cli: 1.12.7.1681
       - name: Check annotations, text-size's body, validate!'s call-site contract, a valid driver, and reject every mutant control
         run: clojure -M:typed-check
 
@@ -101,7 +101,7 @@ jobs:
           java-version: '25'
       - uses: DeLaGuardo/setup-clojure@13.7.0
         with:
-          cli: latest
+          cli: 1.12.7.1681
       - name: Validate descriptor and JVM coverage without loading libhegel
         run: clojure -J--enable-native-access=ALL-UNNAMED -M:jvm:abi-test
 
@@ -128,7 +128,15 @@ jobs:
           java-version: '25'
       - uses: DeLaGuardo/setup-clojure@13.7.0
         with:
-          cli: latest
+          cli: 1.12.7.1681
+      - name: Use the installed Clojure tools on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-ChildItem $env:CLOJURE_INSTALL_DIR -Filter 'clojure-tools-*.jar')) {
+            throw "Clojure tools jar missing from $env:CLOJURE_INSTALL_DIR"
+          }
+          "DEPS_CLJ_TOOLS_DIR=$env:CLOJURE_INSTALL_DIR" >> $env:GITHUB_ENV
       - name: Compare pinned header, compiler layouts, constants, units and mutants
         run: clojure -M:header-audit
 
@@ -271,6 +279,7 @@ jobs:
       - uses: ./.github/actions/cache-maven
         with:
           lane: runtime-${{ matrix.host }}
+      - uses: ./.github/actions/cache-libhegel
 
       - name: Install OpenSSL for Jolt on macOS
         if: matrix.host == 'jolt' && runner.os == 'macOS'
@@ -295,7 +304,16 @@ jobs:
         if: matrix.host == 'jvm'
         uses: DeLaGuardo/setup-clojure@13.7.0
         with:
-          cli: latest
+          cli: 1.12.7.1681
+
+      - name: Use the installed Clojure tools on Windows
+        if: matrix.host == 'jvm' && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-ChildItem $env:CLOJURE_INSTALL_DIR -Filter 'clojure-tools-*.jar')) {
+            throw "Clojure tools jar missing from $env:CLOJURE_INSTALL_DIR"
+          }
+          "DEPS_CLJ_TOOLS_DIR=$env:CLOJURE_INSTALL_DIR" >> $env:GITHUB_ENV
 
       - name: Set up official FFI-capable Babashka
         if: matrix.host == 'bb'
@@ -504,13 +522,14 @@ jobs:
       - uses: ./.github/actions/cache-maven
         with:
           lane: ${{ github.job }}
+      - uses: ./.github/actions/cache-libhegel
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25.0.0'
       - uses: DeLaGuardo/setup-clojure@13.5
         with:
-          cli: latest
+          cli: 1.12.7.1681
       - name: Install libhegel
         run: clojure -J--enable-native-access=ALL-UNNAMED -M:jvm:setup-native
       - name: Run ABI and semantic suites
