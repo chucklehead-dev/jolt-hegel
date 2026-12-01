@@ -349,6 +349,11 @@ Generators are ordinary values drawn with `h/draw!`. Prefer a generator that
 constructs valid data directly. Use `h/assume!` only for uncommon exclusions;
 rejecting most cases wastes the run and weakens shrinking.
 
+Construct an input-independent generator once, outside the property body, as
+the `user-record` example above does. Rebuilding a native string or grammar
+generator on every case also repeats its construction-time validation. Build
+dependent generators inside the property when their options use drawn values.
+
 Public option maps are closed: unsupported keys and invalid documented option
 domains fail as usage errors when the generator or test configuration is
 constructed. In particular, documented boolean options require `true` or
