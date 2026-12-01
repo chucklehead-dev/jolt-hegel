@@ -192,8 +192,8 @@ The probe checks both transaction paths and deletes the file after each run.
 ## Export a passing history
 
 Use `journal/history!` in a generator passed to `hegel.materialize/materialize!`.
-Each applied rule emits exactly one explicitly projected entry. The
-`journal/capturing?` guard shown above also works for successful histories.
+Each applied rule emits exactly one explicitly projected entry. A lazy
+`journal/entry!` function also works for successful histories.
 Rejected attempts discard their entries. A missing entry,
 multiple entries for one command, or a truncated history prevents export.
 
