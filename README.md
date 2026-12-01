@@ -35,7 +35,7 @@ their focused CI suites are not yet the supported release contract.
 
 ## Install
 
-Use the published v0.9.1 commit in a dedicated alias. Keeping `:main-opts` out
+Use the published v0.9.2 commit in a dedicated alias. Keeping `:main-opts` out
 of this alias lets it run both the installer and your own test runner.
 
 ```clojure
@@ -46,7 +46,7 @@ of this alias lets it run both the installer and your own test runner.
    :extra-deps
    {io.github.chucklehead-dev/jolt-hegel
     {:git/url "https://github.com/chucklehead-dev/jolt-hegel.git"
-     :git/sha "05e9a9abb0d285523ed621f69d70fe911fc7f794"}
+     :git/sha "21f20a3b534aa1ab0d1eb39a481ced00fef2e948"}
 
     ;; JVM Clojure only. Omit this dependency for Jolt and Babashka.
     org.babashka/ffi {:mvn/version "0.1.3"}}}}}
