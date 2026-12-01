@@ -1,6 +1,7 @@
 # Jolt 0.8.32 qualification
 
-The development matrix targets Jolt 0.8.32. The v0.9.1 release used 0.8.31.
+The development matrix and v0.9.2 release target Jolt 0.8.32. The v0.9.1
+release used 0.8.31.
 The Linux minimum lane still targets 0.8.1.
 
 - **Native packages.** Use normal dependency resolution for first-use native
