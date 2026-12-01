@@ -26,7 +26,8 @@
 ## Install
 
 Use the consumer’s chosen host and full Git commit pin. Copy the Jolt,
-Babashka or JVM setup from the [installation guide](../../../README.md#installation).
+Babashka or JVM setup from the
+[installation guide](../../../docs/INSTALLATION.md).
 For JVM consumers, the dedicated `:hegel` alias supplies `org.babashka/ffi`,
 JVM options and the test path. Leave `:main-opts` free so the same alias can
 launch the installer or the project’s property runner.
