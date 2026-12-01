@@ -84,6 +84,9 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install openssl@3
 
+      - uses: ./.github/actions/cache-maven
+        with:
+          lane: runtime-jolt
       - uses: ./.github/actions/setup-jolt
         with:
           version: 0.8.32
