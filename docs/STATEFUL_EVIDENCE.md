@@ -5,6 +5,7 @@
 | v0.7.0 | Rule and aggregate final-check coverage, confirmed failure journals, passing histories, ordered string rule/outcome patterns, schema-v1 materialization. |
 | v0.8.0 | Canonical coverage IDs, distinct-case minima, named final-check minima and failure origins, versioned histories, same-entity matching, engine-free validation, a configurable corpus round budget, and separation of final-check commands from the primary journal. |
 | v0.9.1 | Named-only final-check coverage retains an aggregate verdict. |
+| v0.9.2 | Lazy journal entry functions avoid constructing expensive evidence when capture is inactive. |
 
 ## Rule coverage
 

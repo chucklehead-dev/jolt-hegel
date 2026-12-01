@@ -3,7 +3,7 @@
 
 (def jolt-hegel-version
   "The jolt-hegel source release."
-  "0.9.1")
+  "0.9.2")
 
 (def libhegel-version
   "The libhegel release whose C header and ABI this project targets."

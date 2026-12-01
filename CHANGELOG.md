@@ -6,6 +6,8 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+## [0.9.2] - 2026-12-01
+
 - `journal/entry!` accepts a zero-argument function to construct expensive
   command evidence only when capture is active.
 - Qualify the optional Malli adapter against Malli 0.20.4. The release changes
@@ -268,6 +270,7 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 - Require FFI-capable Babashka 1.13.220 or later and JDK 22 or later for the
   supported JVM host.
 
+[0.9.2]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.7.0...v0.8.0
