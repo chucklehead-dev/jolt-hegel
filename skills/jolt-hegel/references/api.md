@@ -242,7 +242,7 @@ consumer alias. The adapter test suite uses Malli 0.20.4.
 {:extra-deps
  {io.github.chucklehead-dev/jolt-hegel
   {:git/url "https://github.com/chucklehead-dev/jolt-hegel.git"
-   :git/sha "05e9a9abb0d285523ed621f69d70fe911fc7f794"}
+   :git/sha "21f20a3b534aa1ab0d1eb39a481ced00fef2e948"}
   metosin/malli {:mvn/version "0.20.4"}}}
 ```
 

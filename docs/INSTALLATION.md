@@ -8,7 +8,7 @@ outside the supported matrix.
 
 ## Add the dependency
 
-Use a full Git commit rather than a moving branch. This example pins v0.9.1:
+Use a full Git commit rather than a moving branch. This example pins v0.9.2:
 
 ```clojure
 {:aliases
@@ -18,7 +18,7 @@ Use a full Git commit rather than a moving branch. This example pins v0.9.1:
    :extra-deps
    {io.github.chucklehead-dev/jolt-hegel
     {:git/url "https://github.com/chucklehead-dev/jolt-hegel.git"
-     :git/sha "05e9a9abb0d285523ed621f69d70fe911fc7f794"}
+     :git/sha "21f20a3b534aa1ab0d1eb39a481ced00fef2e948"}
 
     ;; JVM Clojure only.
     org.babashka/ffi {:mvn/version "0.1.3"}
@@ -62,7 +62,7 @@ Babashka's classpath:
 {:deps
  {io.github.chucklehead-dev/jolt-hegel
   {:git/url "https://github.com/chucklehead-dev/jolt-hegel.git"
-   :git/sha "05e9a9abb0d285523ed621f69d70fe911fc7f794"}}}
+   :git/sha "21f20a3b534aa1ab0d1eb39a481ced00fef2e948"}}}
 ```
 
 Then install the native library:
