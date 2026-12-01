@@ -113,7 +113,7 @@ use the plain EDN input retained by `hegel.report/failure-fixtures`.
 | Grammars | `g/grammar` adds a validated Clojure data DSL; `g/grammar-str` accepts raw Lark. Both use native grammar generation/shrinking, start rule, size/depth bounds, alphabet options and explicit in-memory imports. |
 | Stateful scheduling | Sequential rules accept positive finite `:weight`; native scheduling consumes it. |
 | Antithesis | Source locations from `hegel.clojure-test`, optional `:pause-faults?` invariants, and correct observed-only failure reporting for unrecorded single-case workloads. Those failures have `:unrecorded? true`, `:reproduced? false` and no replay blob. |
-| Other dependencies | JDK 25 minimum, babashka.ffi 0.1.3, Babashka 1.13.230, Malli 0.20.3, Typed Clojure 1.4.0, ClojureCLR 1.12.6, refreshed jank package pin and compatible CI runners. |
+| Other dependencies | JDK 25 minimum, babashka.ffi 0.1.3, Babashka 1.13.230, Malli 0.20.4, Typed Clojure 1.4.0, ClojureCLR 1.12.6, refreshed jank package pin and compatible CI runners. |
 
 ## Benefits inherited from the engines
 

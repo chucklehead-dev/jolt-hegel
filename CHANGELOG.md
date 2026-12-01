@@ -8,6 +8,9 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 - `journal/entry!` accepts a zero-argument function to construct expensive
   command evidence only when capture is active.
+- Qualify the optional Malli adapter against Malli 0.20.4. The release changes
+  diagnostics and tooling outside jolt-hegel's supported schema subset; the
+  adapter API and generated-value contract are unchanged.
 
 ## [0.9.1] - 2026-11-28
 

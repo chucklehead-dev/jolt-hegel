@@ -24,7 +24,7 @@ Use a full Git commit rather than a moving branch. This example pins v0.9.1:
     org.babashka/ffi {:mvn/version "0.1.3"}
 
     ;; Optional; only when requiring hegel.malli.
-    metosin/malli {:mvn/version "0.20.3"}}}}}
+    metosin/malli {:mvn/version "0.20.4"}}}}}
 ```
 
 Keep the `:hegel` alias free of `:main-opts`. An alias that already names a
