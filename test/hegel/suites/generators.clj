@@ -134,7 +134,8 @@
                                (every? #(<= 0 (bit-and % 0xff) 255)
                                        (seq data))))
                         (:bytes @values))
-                (every? #(zero? (alength %)) (:empty-bytes @values))))
+                (seq (:empty-bytes @values))
+                (every? #(and (some? %) (zero? (alength %))) (:empty-bytes @values))))
     (support/check! context "versioned UUIDs use canonical RFC 4122 text"
            (every? (fn [value]
                      (and (some? (re-matches

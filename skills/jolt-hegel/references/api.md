@@ -51,7 +51,7 @@ unavailable; a source-only test can conceal missing packaging.
 
 | Host | Status and current evidence |
 | --- | --- |
-| Jolt 0.8.1+ on current `main` | Jolt 0.8.31 is primary on Linux x86_64, Windows x86_64, and macOS arm64; Jolt 0.8.1 retains a full Linux minimum lane |
+| Jolt 0.8.1+ on current `main` | Jolt 0.8.32 is primary on Linux x86_64, Windows x86_64, and macOS arm64; Jolt 0.8.1 retains a full Linux minimum lane |
 | FFI-capable Babashka 1.13.220+ | Supported on the same three-OS native-image matrix; Linux `-static` assets are excluded |
 | JVM Clojure on JDK 25+ | Supported on the same matrix with JDK 25 primary and a Linux JDK 25 minimum gate |
 | jank | Experimental focused Linux and macOS suites; see `docs/JANK.md` |
@@ -241,7 +241,7 @@ consumer alias. The adapter test suite uses Malli 0.20.3.
 {:extra-deps
  {io.github.chucklehead-dev/jolt-hegel
   {:git/url "https://github.com/chucklehead-dev/jolt-hegel.git"
-   :git/sha "14cc9e6a0497ddced375a1135d7685111462375f"}
+   :git/sha "05e9a9abb0d285523ed621f69d70fe911fc7f794"}
   metosin/malli {:mvn/version "0.20.3"}}}
 ```
 

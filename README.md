@@ -27,12 +27,12 @@ For parser inputs, [define grammars as Clojure data](docs/GRAMMARS.md) with
 
 ## Development and release versions
 
-This table describes v0.9.0. For a Git dependency, use the
+This table describes the development checkout. For a Git dependency, use the
 installer from the same commit as the library.
 
 | Host | Contract | Continuously tested targets |
 | --- | --- | --- |
-| Jolt 0.8.1+ | Supported on current `main`; 0.8.31 is the primary CI target | Jolt 0.8.31: Linux x86_64, Windows x86_64, macOS arm64; Jolt 0.8.1 minimum lane: Linux x86_64 |
+| Jolt 0.8.1+ | Supported on current `main`; 0.8.32 is the primary CI target | Jolt 0.8.32: Linux x86_64, Windows x86_64, macOS arm64; Jolt 0.8.1 minimum lane: Linux x86_64 |
 | FFI-capable Babashka 1.13.220+ | Supported; 1.13.230 is primary | Linux x86_64, Windows x86_64, macOS arm64 native images |
 | JVM Clojure, JDK 25+ | Supported; JDK 25 minimum | Linux x86_64, Windows x86_64, macOS arm64 |
 | jank | Experimental focused suite | Linux x86_64 and macOS arm64 |
@@ -471,7 +471,7 @@ can be used by each host:
    :extra-deps
    {io.github.chucklehead-dev/jolt-hegel
     {:git/url "https://github.com/chucklehead-dev/jolt-hegel.git"
-     :git/sha "14cc9e6a0497ddced375a1135d7685111462375f"}
+     :git/sha "05e9a9abb0d285523ed621f69d70fe911fc7f794"}
     ;; JVM Clojure only; omit for Jolt and Babashka.
     org.babashka/ffi {:mvn/version "0.1.3"}
     ;; Only needed when requiring hegel.malli:
@@ -485,16 +485,16 @@ top-level `:deps` of `bb.edn` (or otherwise place it on Babashka's classpath):
 {:deps
  {io.github.chucklehead-dev/jolt-hegel
   {:git/url "https://github.com/chucklehead-dev/jolt-hegel.git"
-   :git/sha "14cc9e6a0497ddced375a1135d7685111462375f"}}}
+   :git/sha "05e9a9abb0d285523ed621f69d70fe911fc7f794"}}}
 ```
 
-Both snippets pin the published v0.9.0 commit. To use a development feature,
+Both snippets pin the published v0.9.1 commit. To use a development feature,
 substitute the full commit SHA that contains it.
 
 Keep the consumer’s `:hegel` alias free of `:main-opts`. A test alias that supplies a main entry point can send the installer arguments to that runner. Replace `project.property-runner` with your own runner namespace:
 
 ```bash
-# Jolt 0.8.1+ (CI's primary release is 0.8.31)
+# Jolt 0.8.1+ (CI's primary release is 0.8.32)
 jolt -A:hegel -m hegel.install
 
 # Babashka 1.13.220+

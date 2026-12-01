@@ -25,11 +25,11 @@ jobs:
       matrix:
         include:
           - os: ubuntu-24.04
-            asset: jolt-v0.8.31-x86_64-linux.tar.gz
-            sha256: 9c418141581cc4744024c8ec2ea6c2caf14181264455a787ccac9db21e8069da
+            asset: jolt-v0.8.32-x86_64-linux.tar.gz
+            sha256: 947c850f1b8ba3a6b15da8f9584f411729107f30c190738193897289d22bca21
           - os: macos-26
-            asset: jolt-v0.8.31-aarch64-macos.tar.gz
-            sha256: 856ee3aa7843098ea4a467ef9be9503e6788b049997a929119cf8172efa7bbef
+            asset: jolt-v0.8.32-aarch64-macos.tar.gz
+            sha256: 97cc4227b6fe2b61a6f6fb0bb3e39d75baf0d2473f411ead00d87d9244cd09e5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -40,7 +40,7 @@ jobs:
           lane: external-pilots
       - uses: ./.github/actions/setup-jolt
         with:
-          version: '0.8.31'
+          version: '0.8.32'
           asset: ${{ matrix.asset }}
           sha256: ${{ matrix.sha256 }}
       - uses: DeLaGuardo/setup-clojure@13.7.0

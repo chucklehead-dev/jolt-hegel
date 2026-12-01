@@ -9,8 +9,8 @@ Use jolt-hegel to write property-based and model-based tests on Jolt,
 Babashka, or JVM Clojure. The public API and behavioral contract are shared;
 runtime choice affects installation and native diagnostics, not property code.
 
-The source release is v0.9.0 with libhegel 0.53.2. Current source
-supports Jolt 0.8.1+ (0.8.31 is primary), FFI-capable Babashka 1.13.220+
+The source release is v0.9.1 with libhegel 0.53.2. Current source
+supports Jolt 0.8.1+ (0.8.32 is primary), FFI-capable Babashka 1.13.220+
 (1.13.230 is primary), and JVM Clojure on JDK 25+ with babashka.ffi 0.1.3.
 Check the consumer’s Git pin before using APIs documented for development source.
 
@@ -58,7 +58,7 @@ dependency when running the installer. The examples use a dedicated consumer
 `:main-opts` so the caller can select the installer or the property runner.
 
 ```bash
-# Jolt 0.8.1+ (0.8.31 is the primary CI release)
+# Jolt 0.8.1+ (0.8.32 is the primary CI release)
 jolt -A:hegel -m hegel.install
 
 # Babashka 1.13.220+ with libffi (on Linux, do not use the -static asset)
@@ -113,8 +113,8 @@ and [upstream adoption measurements](../../docs/UPSTREAM_ADOPTION.md).
   site. Never include generated values in an origin.
 - Check `:passed?` when calling `run-test!`. `hegel.report/counting-runner` and
   `hegel.report/run!` provide a continue-and-count policy for custom suites.
-- Compute expensive failure diagnostics inside `h/when-final`. Guard expensive
-  journal summaries with `journal/capturing?` so successful history capture also records them.
+- Compute expensive failure diagnostics inside `h/when-final`. Pass expensive journal summaries in a zero-argument function to
+  `journal/entry!`; it runs only while capturing a failure or passing history.
 - Preserve the result's string `:seed`; rerun it as a number with
   `(bigint (:seed result))`; uint64 seeds can exceed `parse-long`'s range.
 - Treat every `:flaky? true` result as a failed, untrusted counterexample until
@@ -230,7 +230,8 @@ rules. Pools are scoped to one generated case. Draw with
 
 For a confirmed failure, use `journal/run!` and extract `journal/fixture`.
 For a passing command sequence, use `journal/history!` inside materialization.
-Guard expensive projections with `journal/capturing?`. Keep a separate
+Pass expensive projections as a zero-argument function to `journal/entry!`.
+Keep a separate
 independent corpus pin when promoting the result. On v0.7.0, use string rule
 IDs in scenario patterns and the declaration’s original key in coverage
 requirements. Newer commits support canonical IDs, per-case minima, named

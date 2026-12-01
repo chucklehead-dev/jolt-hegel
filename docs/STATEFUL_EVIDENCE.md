@@ -3,8 +3,8 @@
 | If your dependency is pinned to… | Available behavior |
 | --- | --- |
 | v0.7.0 | Rule and aggregate final-check coverage, confirmed failure journals, passing histories, ordered string rule/outcome patterns, schema-v1 materialization. |
-| v0.8.0 | Canonical coverage IDs, distinct-case minima, named final-check minima, versioned histories, same-entity matching, engine-free validation and a configurable corpus round budget. |
-| v0.8.0 | Commands run by a final comparison stay outside the primary journal. Named final checks have distinct default failure origins. |
+| v0.8.0 | Canonical coverage IDs, distinct-case minima, named final-check minima and failure origins, versioned histories, same-entity matching, engine-free validation, a configurable corpus round budget, and separation of final-check commands from the primary journal. |
+| v0.9.1 | Named-only final-check coverage retains an aggregate verdict. |
 
 ## Rule coverage
 
@@ -43,6 +43,34 @@ confirmation cannot inflate totals. Only completed valid cases contribute to
 rule names unless you intend to aggregate them. To require a particular
 outcome within a rule, emit an `h/event!` for it and set a categorical
 coverage requirement on that label.
+
+### Outcome coverage within a rule
+
+Rule coverage tells you that `:insert` ran. To require that a particular
+result occurred, label that result inside the rule after the SUT operation:
+
+```clojure
+(let [outcome (insert! sut input)]
+  (h/event! (str "insert/" (name outcome)))
+  (journal/entry! {:input input :outcome outcome})
+  ;; Continue with the model update and assertions.
+  ...)
+```
+
+Combine the rule and outcome requirements in the same `h/run-test!` options:
+
+```clojure
+{:stateful-coverage {:rules {:insert {:min-applied-cases 10}}}
+ :coverage {:scope :exploration
+            :requirements {"insert/created" {:min-count 5}
+                           "insert/duplicate" {:min-count 2}}}}
+```
+
+Each event counts at most once per completed valid case, even if the rule
+produces that outcome several times. Emit events after the operation whose
+outcome matters; keep labels fixed and low-cardinality. The event requirement
+and the rule requirement have separate verdicts in the run result. See
+[Observations and coverage](OBSERVATIONS.md) for phase and failure semantics.
 
 By default eligibility of unselected rules is unknown. If **all** guards
 are pure functions of model state, set `:census? true` inside
@@ -87,6 +115,20 @@ continues to count cases with any completed check. Keywords, symbols and
 strings denoting the same name match. Duplicate canonical requirements are
 rejected before the run.
 
+### Migrating an aggregate coverage assertion
+
+With named minima alone, read `[:stateful-coverage :final-checks :passed?]` to
+ask whether every required ID met its minimum. Read `:by-id` to see which ID
+fell short. In v0.8.0 and v0.9.0 the summary field was absent for named-only
+requirements. On those versions use `(every? :passed? (vals (:by-id final-checks)))`
+when your configuration declares named minima.
+
+When both forms are configured, the summary field keeps its existing meaning:
+it reports the explicit `:min-final-checks` verdict. A named check can still
+fail. Use `[:stateful-coverage :passed?]` for the verdict across all configured
+rule and final-check requirements. With no final-check requirements, the
+final-check summary has counts only.
+
 ## Save one confirmed command sequence
 
 Require `[hegel.stateful.journal :as journal]` and use
@@ -103,13 +145,15 @@ adds the normalized rule name. Use `(hs/rule-id :store/insert)` to obtain
  :redact (fn [entry] (update entry :input select-keys [:id]))}
 ```
 
-For expensive diagnostics, guard construction of the entry itself. Clojure
-evaluates the argument to `entry!` on every call.
+For expensive summaries, pass a zero-argument function. It runs only while
+capturing a failure or successful history.
 
 ```clojure
-(when (journal/capturing?)
-  (journal/entry! {:input {:id id} :model-after (model-digest model)}))
+(journal/entry! #(hash-map :input {:id id}
+                           :model-after (model-digest model)))
 ```
+
+A map remains suitable when constructing the entry is cheap.
 
 Keep the command, model update, and assertions outside this guard so every
 candidate exercises the same property.
