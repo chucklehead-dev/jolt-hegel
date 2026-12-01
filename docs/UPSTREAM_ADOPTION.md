@@ -167,6 +167,28 @@ HEGEL_LIBHEGEL_LIBRARY="$lib" jolt script/hegel/scoped_ffi_bench.clj "$lib"
 
 ## Decisions and remaining work
 
+### Generator construction and stateful coverage costs
+
+A small Linux x86_64 Jolt 0.8.32 probe used libhegel 0.53.2, 200 valid
+generation-only cases at a fixed seed, one warm-up and eleven timed runs per
+configuration. In one process, reusing a regex generator took a median 7.1 ms;
+constructing the same generator inside every case took 14.5 ms. A separate
+one-rule machine with 20 steps per case took 47.0 ms without rule coverage,
+74.5 ms with rule coverage and 90.3 ms with eligibility census. Repeated
+processes showed the same direction but varied in absolute time.
+
+These are narrow workloads, not application throughput estimates. The
+constructor result supports the README guidance to reuse input-independent
+generators. A trial replacing coverage's per-case atom with a volatile did
+not produce a stable end-to-end improvement, so the thread-safe counters
+remain. The reproducible probe is
+[`script/hegel/generator_coverage_bench.clj`](../script/hegel/generator_coverage_bench.clj).
+Run it with `HEGEL_LIBHEGEL_LIBRARY` set to a compatible native library:
+
+```sh
+jolt -Sdeps '{:paths ["src" "resources" "script"]}' -M -m hegel.generator-coverage-bench
+```
+
 - **Keep explicit Jolt temporary allocation.** Repeating upstream's arena
   microbenchmark on 0.8.27 (Linux amd64, 30,000 allocations, five samples) gave
   medians 18.63 ms for alloc/free, 72.61 ms for an arena per allocation, and
