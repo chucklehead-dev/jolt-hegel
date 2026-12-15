@@ -13,6 +13,7 @@
 - [Core controls](#core-controls)
 - [Observations and coverage](#observations-and-coverage)
 - [Stateful testing](#stateful-testing)
+  - [Writ trace projection](#writ-trace-projection)
 - [Semantic trace rules](#semantic-trace-rules)
 - [Canonical event profile](#canonical-event-profile)
 - [Bounded linearizability](#bounded-linearizability)
@@ -632,6 +633,32 @@ first.
 `:hegel.stateful/trace`, and the stable origin names the failing rule or
 invariant. Invalid state-machine declarations are setup errors: they abort the
 run immediately instead of becoming counterexamples to shrink.
+
+### Writ trace projection
+
+`hegel.writ` projects a validated successful stateful history, or a confirmed
+failure journal, into Writ's version-1 trace data without making Writ a runtime
+dependency:
+
+```clojure
+(require '[hegel.writ :as hw])
+
+(hw/history->trace history {:meta {:target 'shop}})
+(hw/failure->trace failure)
+```
+
+The result has `:kind :path` or `:kind :counterexample`. Each Writ step retains
+the complete bounded, caller-projected journal event as its value. It is
+redacted only when the journal was given an explicit redactor. Ordinary qualified
+rule IDs become step symbols; use `:rule->step` when an ID is not readable EDN.
+Mappings must return distinct symbols. `:meta` adds application provenance but
+cannot replace the adapter's `:source`, `:kind`, history, or failure origin.
+
+This is deliberately not a Writ `recorded` fixture. A generic journal does not
+know the input, passed value, or terminal outcome semantics of a particular
+Writ behavior graph. Use the projection for display, corpus exchange, and
+regression evidence; graph-aware replay belongs in a later graph compiler.
+Consumers that already supply Writ can call `writ.trace/valid!` on the result.
 
 ### Value pools
 

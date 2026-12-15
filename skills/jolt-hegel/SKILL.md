@@ -231,6 +231,10 @@ rules. Pools are scoped to one generated case. Draw with
 For a confirmed failure, use `journal/run!` and extract `journal/fixture`.
 For a passing command sequence, use `journal/history!` inside materialization.
 Pass expensive projections as a zero-argument function to `journal/entry!`.
+Use `hegel.writ/history->trace` or `failure->trace` when the consumer needs a
+Writ v1 path for display or corpus exchange. These generic projections are not
+Writ `recorded` graph runs; do not claim graph replay semantics without a
+graph-aware adapter.
 Keep a separate
 independent corpus pin when promoting the result. On v0.7.0, use string rule
 IDs in scenario patterns and the declaration’s original key in coverage

@@ -6,6 +6,15 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+- Project successful stateful histories and confirmed failure journals into
+  dependency-free Writ v1 path data with `hegel.writ`. The generic projection
+  retains caller-projected command evidence but deliberately does not claim
+  Writ `recorded` graph replay semantics. A pinned Writ/Jolt 0.8.34 external
+  pilot compares a valid counter graph and a rare planted transition defect.
+  Its pack-local explorer-plan experiment groups one operation across source
+  states, rejects malformed plans before native work, and records generated
+  evidence without adding a public graph API ahead of a stable Writ seam.
+
 ## [0.10.0] - 2026-12-15
 
 - Upgrade the native engine to libhegel 0.53.6 and audit all 243 exported

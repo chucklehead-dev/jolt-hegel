@@ -1,9 +1,10 @@
 # External Hegel pilot packs
 
 These isolated consumers exercise Hegel against real libraries using their
-public APIs. The first six properties cover Instaparse and yyjson-jolt at the
-exact commits in [targets.edn](targets.edn). Normal Hegel consumers do not resolve
-these dependencies. The current pilot uses official Jolt 0.8.32 and libhegel
+public APIs. Six properties cover Instaparse and yyjson-jolt, and a Writ pilot
+compares the same state graph under Writ and `hegel.stateful`, all at the exact
+commits in [targets.edn](targets.edn). Normal Hegel consumers do not resolve
+these dependencies. The current pilot uses official Jolt 0.8.34 and libhegel
 0.53.6; Linux amd64 and macOS arm64 have dedicated CI jobs. yyjson builds its
 vendored C library with `cc`; Windows is outside this pilot's target contract.
 
@@ -33,6 +34,12 @@ relabeling an old replay blob.
 | JSON roundtrip | Recursive vectors/maps with string keys, nil, booleans, integers -1000..1000 and scalar-valid Unicode strings | Decode top-level null as false |
 | JSON Unicode | Independent minimal/raw and fully escaped encoders, including surrogate pairs; compare both decodings with original input | Replace supplementary characters with U+FFFD |
 | JSON error offset | Raw NUL after a safe ASCII/multibyte prefix; independent UTF-8 byte count, plus successful subsequent parse | Use character count as a byte offset |
+| Writ state graph | Deterministic Low/High counter graph; compare valid and invalid states, verdicts, minimized Hegel path, and Writ trace validation | At the rare state `[:High 95]`, advance to invalid `[:High 96]` |
+
+The Writ graph compiler remains pack-local and exact-SHA-pinned because Writ
+does not yet expose a versioned graph descriptor. The proposed stable boundary,
+and the features intentionally deferred, are documented in
+[Writ integration](../docs/WRIT_INTEGRATION.md).
 
 The JSON identity contract deliberately excludes floats, BigDecimal, ratios,
 sets and keyword keys. Their normalization and numeric semantics need separate
@@ -42,17 +49,21 @@ mutations, not claims that the pinned targets have those defects.
 
 ## Evidence and bounds
 
-Each positive run requests 200 valid cases, seed 424242, no database, and
-`:phases [:generate]`. Named coverage requirements ensure the important input
-categories occurred at least once; reports retain actual hit counts. This is
-presence evidence, not exhaustive coverage or a distribution-quality guarantee.
+Each Instaparse and yyjson positive run requests 200 valid cases, seed 424242,
+no database, and `:phases [:generate]`. The deterministic Writ/Hegel comparison
+uses one 30-step case, with coverage requiring the grouped `step` rule to apply.
+Named coverage requirements ensure important input categories or commands
+occurred; reports retain actual hit counts. This is presence evidence, not
+exhaustive coverage or a distribution-quality guarantee.
 Control runs enable normal shrinking/confirmation and must fail at the intended
 assertion without flakiness. An unexpected crash does not satisfy a control.
 
-The script then launches a **new process** for native-blob replay, rejects a
-deliberately mismatched generator revision without executing the body, and
-checks the minimized ordinary value against both correct and broken behavior.
-Every process has a configurable wall-clock timeout (240 seconds by default).
+The script then launches a **new process** for replay. The property packs reject
+a deliberately mismatched generator revision without executing the body and
+check minimized ordinary values against correct and broken behavior. The Writ
+pack reads its separately written report, validates the projected Hegel path as
+a version-1 `writ.trace`, and checks the planted invalid state. Every process
+has a configurable wall-clock timeout (240 seconds by default).
 
 `target/external-pilot/` holds:
 

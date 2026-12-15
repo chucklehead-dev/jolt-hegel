@@ -54,6 +54,7 @@
    {:id :trace-rules :suite :trace-history :description "bounded semantic trace rules" :entrypoint 'hegel.suites.trace-history/semantic-trace-rules}
    {:id :linearizability :suite :trace-history :description "bounded linearizability" :entrypoint 'hegel.suites.trace-history/bounded-linearizability}
    {:id :history-budget :suite :trace-history :description "bounded linearizability search budget" :entrypoint 'hegel.suites.trace-history/history-budget-contract}
+   {:id :writ-trace-projection :suite :trace-history :description "Writ trace projection" :entrypoint 'hegel.suites.trace-history/writ-trace-projection}
    {:id :event-contract :suite :trace-history :description "trace/history event domain characterization" :entrypoint 'hegel.suites.trace-history/event-contract-characterization}
    {:id :canonical-events :suite :trace-history :description "canonical operation-event profile" :entrypoint 'hegel.suites.trace-history/canonical-event-contract}
    {:id :joinpoint-manifest :suite :trace-history :description "pure compiler join-point manifest contract" :entrypoint 'hegel.suites.trace-history/joinpoint-manifest-contract}

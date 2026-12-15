@@ -51,6 +51,7 @@ guides: [libhegel 0.36](LIBHEGEL-036-MIGRATION.md) and
 | Bounded dev-only type-checking experiment | [Typed Clojure](TYPED_CLOJURE.md) |
 | Release procedure and version pins | [Releasing](RELEASING.md) |
 | External consumer and DX studies | [External pilots](../external/README.md) |
+| Writ evidence and graph-exploration boundary | [Writ integration](WRIT_INTEGRATION.md) |
 
 The [changelog](../CHANGELOG.md) is the release-by-release record. The
 [Agent Skill](../skills/jolt-hegel/SKILL.md) provides a compact workflow for

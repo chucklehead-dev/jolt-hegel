@@ -10,7 +10,8 @@
             [hegel.history-budget-test]
             [hegel.history-oracle :as horacle]
             [hegel.test-support :as support]
-            [hegel.trace :as htrace]))
+            [hegel.trace :as htrace]
+            [hegel.writ-test]))
 
 (defn semantic-trace-rules [context]
   (let [events [{:seq 1 :operation-id 1 :parent-operation-id nil
@@ -417,6 +418,11 @@
 (defn history-budget-contract [context]
   (let [result (t/run-tests 'hegel.history-budget-test)]
     (support/check! context "history budget contract suite"
+                    (zero? (+ (:fail result) (:error result))))))
+
+(defn writ-trace-projection [context]
+  (let [result (t/run-tests 'hegel.writ-test)]
+    (support/check! context "Writ trace projection contracts"
                     (zero? (+ (:fail result) (:error result))))))
 
 (defn event-contract-characterization [context]

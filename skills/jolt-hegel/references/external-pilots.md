@@ -34,8 +34,12 @@ study or a separate pack.
 
 The maintained examples and commands are in the repository's
 [external packs](../../../external/README.md). Their
-[manifest](../../../external/targets.edn) pins Instaparse and yyjson-jolt; the
-[study results](../../../external/study/RESULTS.md) distinguish reference runs,
+[manifest](../../../external/targets.edn) pins Instaparse, yyjson-jolt and Writ.
+The Writ pack compares one deterministic behavior graph with a Hegel stateful
+model and validates the minimized Hegel failure path as a `writ.trace`; the
+[integration boundary](../../../docs/WRIT_INTEGRATION.md) keeps registry access
+exact-SHA-pinned until Writ exposes defensive topology and semantic callbacks.
+The [study results](../../../external/study/RESULTS.md) distinguish reference runs,
 agent reports and independently rerun evidence. Existing blobs retain their
 original source revision and must not be relabelled after a change.
 

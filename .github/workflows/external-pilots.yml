@@ -27,11 +27,11 @@ jobs:
       matrix:
         include:
           - os: ubuntu-24.04
-            asset: jolt-v0.8.32-x86_64-linux.tar.gz
-            sha256: 947c850f1b8ba3a6b15da8f9584f411729107f30c190738193897289d22bca21
+            asset: jolt-v0.8.34-x86_64-linux.tar.gz
+            sha256: d486cdd8c87c4ad65851e437e2c18c8ee5decce156b5bc7b016882bc22484462
           - os: macos-26
-            asset: jolt-v0.8.32-aarch64-macos.tar.gz
-            sha256: 97cc4227b6fe2b61a6f6fb0bb3e39d75baf0d2473f411ead00d87d9244cd09e5
+            asset: jolt-v0.8.34-aarch64-macos.tar.gz
+            sha256: d77a72a138113f5547c6df6e1411f0cefe50dfcdc33d3da9780bebe4d371491d
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -43,7 +43,7 @@ jobs:
       - uses: ./.github/actions/cache-libhegel
       - uses: ./.github/actions/setup-jolt
         with:
-          version: '0.8.32'
+          version: '0.8.34'
           asset: ${{ matrix.asset }}
           sha256: ${{ matrix.sha256 }}
       - uses: DeLaGuardo/setup-clojure@13.7.0

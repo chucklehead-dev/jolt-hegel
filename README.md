@@ -170,6 +170,9 @@ and is not silently enabled by this API.
 - [Malli integration](skills/jolt-hegel/references/api.md#optional-malli-adapter)
   derives Hegel generators for a bounded schema subset when the consumer
   already depends on Malli.
+- [Writ trace projection](skills/jolt-hegel/references/api.md#writ-trace-projection)
+  turns successful stateful histories and confirmed failure journals into
+  portable Writ paths without adding Writ as a runtime dependency.
 - [Structured counterexamples](docs/COUNTEREXAMPLES.md) control retained labels,
   rendering, redaction, and evidence bounds.
 

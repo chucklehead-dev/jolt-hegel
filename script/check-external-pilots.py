@@ -14,15 +14,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--pack', choices=['all', 'instaparse', 'yyjson'], default='all')
+    parser.add_argument('--pack', choices=['all', 'instaparse', 'yyjson', 'writ'], default='all')
     parser.add_argument('--output', type=Path, default=ROOT / 'target/external-pilot')
     parser.add_argument('--timeout', type=int, default=240)
     args = parser.parse_args()
     jolt = shutil.which('jolt')
     if not jolt:
-        parser.error('Jolt 0.8.32 must be on PATH')
-    if subprocess.check_output([jolt, '--version'], text=True).strip() != 'jolt v0.8.32':
-        parser.error('This pilot is pinned to Jolt 0.8.32')
+        parser.error('Jolt 0.8.34 must be on PATH')
+    if subprocess.check_output([jolt, '--version'], text=True).strip() != 'jolt v0.8.34':
+        parser.error('This pilot is pinned to Jolt 0.8.34')
     sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     dirty = subprocess.check_output(['git', 'status', '--porcelain', '--', 'src', 'resources', 'deps.edn'], cwd=ROOT, text=True)
     if dirty:
@@ -44,7 +44,7 @@ def main():
     env.pop('HEGEL_CACHE_DIR', None)
     env.pop('HEGEL_PROJECT_ROOT', None)
     records = []
-    packs = ['instaparse', 'yyjson'] if args.pack == 'all' else [args.pack]
+    packs = ['instaparse', 'yyjson', 'writ'] if args.pack == 'all' else [args.pack]
     try:
         for pack in packs:
             destination = output / pack
