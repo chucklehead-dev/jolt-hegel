@@ -212,6 +212,16 @@
 (def null ffi/null)
 (defn null? [pointer] (or (nil? pointer) (ffi/null? pointer)))
 
+(defn with-output-callback
+  "Keep a synchronous output callback alive for the full lexical call."
+  [callback call]
+  (with-open [arena (ffi/confined-arena)]
+    (call (ffi/callback arena
+                        (fn [_user-data data length]
+                          (callback data length))
+                        [:pointer :pointer :size_t]
+                        :void))))
+
 ;; A dynamic scope keeps the public backend contract small while making
 ;; allocation lifetime lexical. It is never captured or transferred between
 ;; threads: every common wrapper allocates, calls C, copies results, and returns

@@ -24,5 +24,12 @@
 
 (defn -main [& _]
   (contracts/check!
-   {:integer g/integer :set-gen g/set :vector-gen g/vector :map-gen g/map :fmap g/fmap :draw h/draw! :assume h/assume!
-    :machine machine :run #(h/run-test! contracts/opts %) :invalid-count :invalid-test-cases :replay replay}))
+   {:integer g/integer :set-gen g/set :vector-gen g/vector :map-gen g/map :fmap g/fmap
+    :composite g/composite-fn :draw h/draw! :assume h/assume!
+    :machine machine :run #(h/run-test! contracts/opts %)
+    :counts #(hash-map :total (:test-cases %)
+                       :valid (:valid-test-cases %)
+                       :invalid (:invalid-test-cases %)
+                       :overrun (:overrun-test-cases %)
+                       :interesting (:interesting-test-cases %))
+    :invalid-count :invalid-test-cases :replay replay}))

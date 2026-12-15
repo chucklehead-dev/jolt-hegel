@@ -4,7 +4,16 @@
 
 (def descriptor
 {:functions
- {:collection-free
+ {:add-observability-callback
+  {:args
+   [[:pointer :hegel/context]
+    :hegel/observability-callback
+    [:pointer :c/void]
+    :c/bool
+    :hegel/observability-release],
+   :return :c/int32,
+   :symbol "hegel_add_observability_callback"},
+  :collection-free
   {:args [[:pointer :hegel/context] [:pointer :hegel/collection]],
    :return :c/int32,
    :symbol "hegel_collection_free"},
@@ -651,6 +660,10 @@
    :ownership {:out {:kind :owned, :release :reflow-options-free}},
    :return :c/int32,
    :symbol "hegel_reflow_options_new"},
+  :remove-observability-callback
+  {:args [[:pointer :hegel/context] :hegel/observability-callback [:pointer :c/void]],
+   :return :c/int32,
+   :symbol "hegel_remove_observability_callback"},
   :repeat-failed
   {:args [[:pointer :hegel/context] [:pointer :hegel/test-case] [:pointer :hegel/repeat]],
    :return :c/int32,
@@ -711,6 +724,11 @@
   {:args [[:pointer :hegel/context] [:pointer :hegel/run-result] [:pointer :c/int32]],
    :return :c/int32,
    :symbol "hegel_run_result_status"},
+  :run-set-observability-callback
+  {:args
+   [[:pointer :hegel/context] [:pointer :hegel/run] :hegel/output-callback [:pointer :c/void]],
+   :return :c/int32,
+   :symbol "hegel_run_set_observability_callback"},
   :run-start
   {:args
    [[:pointer :hegel/context]
@@ -765,6 +783,15 @@
   {:args [[:pointer :hegel/context] [:pointer :hegel/settings] [:pointer :c/int32]],
    :return :c/int32,
    :symbol "hegel_settings_get_nondeterminism_strictness"},
+  :settings-get-observability
+  {:args
+   [[:pointer :hegel/context] [:pointer :hegel/settings] [:pointer [:pointer :hegel/string]]],
+   :return :c/int32,
+   :symbol "hegel_settings_get_observability"},
+  :settings-get-observability-phases
+  {:args [[:pointer :hegel/context] [:pointer :hegel/settings] [:pointer :c/uint32]],
+   :return :c/int32,
+   :symbol "hegel_settings_get_observability_phases"},
   :settings-get-phases
   {:args [[:pointer :hegel/context] [:pointer :hegel/settings] [:pointer :c/uint32]],
    :return :c/int32,
@@ -849,6 +876,14 @@
   {:args [[:pointer :hegel/context] [:pointer :hegel/settings] :c/uint32],
    :return :c/int32,
    :symbol "hegel_settings_set_nondeterminism_strictness"},
+  :settings-set-observability
+  {:args [[:pointer :hegel/context] [:pointer :hegel/settings] [:pointer :hegel/string]],
+   :return :c/int32,
+   :symbol "hegel_settings_set_observability"},
+  :settings-set-observability-phases
+  {:args [[:pointer :hegel/context] [:pointer :hegel/settings] :c/uint32],
+   :return :c/int32,
+   :symbol "hegel_settings_set_observability_phases"},
   :settings-set-phases
   {:args [[:pointer :hegel/context] [:pointer :hegel/settings] :c/uint32],
    :return :c/int32,
@@ -1087,6 +1122,14 @@
    :ownership {:out {:kind :owned, :release :printer-free}},
    :return :c/int32,
    :symbol "hegel_test_case_printer"},
+  :test-case-set-observation-data
+  {:args [[:pointer :hegel/context] [:pointer :hegel/test-case] [:by-value :hegel/string]],
+   :return :c/int32,
+   :symbol "hegel_test_case_set_observation_data"},
+  :test-case-set-observation-metadata
+  {:args [[:pointer :hegel/context] [:pointer :hegel/test-case] [:by-value :hegel/string]],
+   :return :c/int32,
+   :symbol "hegel_test_case_set_observation_metadata"},
   :test-case-set-worker
   {:args [[:pointer :hegel/context] [:pointer :hegel/test-case] :c/int64],
    :return :c/int32,
@@ -1095,6 +1138,10 @@
   {:args [[:pointer :hegel/context] [:pointer :hegel/test-case] [:pointer :c/bool]],
    :return :c/int32,
    :symbol "hegel_test_case_wants_detail"},
+  :test-case-wants-observation
+  {:args [[:pointer :hegel/context] [:pointer :hegel/test-case] [:pointer :c/bool]],
+   :return :c/int32,
+   :symbol "hegel_test_case_wants_observation"},
   :test-case-wants-output
   {:args [[:pointer :hegel/context] [:pointer :hegel/test-case] [:pointer :c/bool]],
    :return :c/int32,
@@ -1351,12 +1398,12 @@
    :symbol "hegel_zoned_spec_validate"}},
  :library
  {:header
-  {:commit "5bb1e6b2cb5d8b9e306d9db63c2336568c35b1d2",
+  {:commit "852c07bba663c688d7985ff7af62833fb0d91eb7",
    :path "libhegel/include/hegel.h",
    :repository "hegeldev/hegel",
-   :tag "libhegel/0.53.2"},
+   :tag "libhegel/0.53.6"},
   :name "libhegel",
-  :version "0.53.2"},
+  :version "0.53.6"},
  :schema-version 1,
  :types
  {:c/bool {:bits 8, :kind :boolean, :signed? false},
@@ -1390,6 +1437,12 @@
   :hegel/grammar {:kind :opaque},
   :hegel/grammar-builder {:kind :opaque},
   :hegel/grammar-draw {:kind :opaque},
+  :hegel/observability-callback
+  {:args [[:pointer :c/void] [:by-value :hegel/string] :c/uint64],
+   :kind :function-pointer,
+   :return :c/void},
+  :hegel/observability-release
+  {:args [[:pointer :c/void]], :kind :function-pointer, :return :c/void},
   :hegel/offset
   {:fields [{:name :seconds, :type :c/int32} {:name :known, :type :c/bool}], :kind :struct},
   :hegel/output-callback

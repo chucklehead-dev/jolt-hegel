@@ -63,6 +63,8 @@ struct hegel_jank_hegel_zone_data;
 struct hegel_jank_hegel_zone_transition;
 struct hegel_jank_hegel_zoned_datetime;
 
+using hegel_jank_hegel_observability_callback = void (*) (void *, hegel_jank_hegel_string, std::uint64_t);
+using hegel_jank_hegel_observability_release = void (*) (void *);
 using hegel_jank_hegel_output_callback = void (*) (void *, char const *, std::size_t);
 using hegel_jank_hegel_zone_loader = std::int32_t (*) (void *, hegel_jank_hegel_context *, hegel_jank_hegel_zone_source *, hegel_jank_hegel_string);
 using hegel_jank_hegel_zone_loader_release = void (*) (void *);
@@ -226,6 +228,7 @@ struct hegel_jank_hegel_zoned_datetime
   hegel_jank_hegel_timestamp timestamp;
 };
 
+using hegel_jank_fn_add_observability_callback = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_observability_callback, void *, std::uint8_t, hegel_jank_hegel_observability_release); // hegel_add_observability_callback
 using hegel_jank_fn_collection_free = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_collection *); // hegel_collection_free
 using hegel_jank_fn_collection_more = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_test_case *, hegel_jank_hegel_collection *, std::uint8_t *); // hegel_collection_more
 using hegel_jank_fn_collection_reject = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_test_case *, hegel_jank_hegel_collection *, hegel_jank_hegel_string *); // hegel_collection_reject
@@ -333,6 +336,7 @@ using hegel_jank_fn_recursion_leaf = std::int32_t (*) (hegel_jank_hegel_context 
 using hegel_jank_fn_recursion_retry = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_test_case *, hegel_jank_hegel_recursion *); // hegel_recursion_retry
 using hegel_jank_fn_reflow_options_free = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_reflow_options *); // hegel_reflow_options_free
 using hegel_jank_fn_reflow_options_new = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_reflow_options * *); // hegel_reflow_options_new
+using hegel_jank_fn_remove_observability_callback = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_observability_callback, void *); // hegel_remove_observability_callback
 using hegel_jank_fn_repeat_failed = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_test_case *, hegel_jank_hegel_repeat *); // hegel_repeat_failed
 using hegel_jank_fn_repeat_free = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_repeat *); // hegel_repeat_free
 using hegel_jank_fn_repeat_more = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_test_case *, hegel_jank_hegel_repeat *, std::uint8_t *); // hegel_repeat_more
@@ -344,6 +348,7 @@ using hegel_jank_fn_run_result_failure = std::int32_t (*) (hegel_jank_hegel_cont
 using hegel_jank_fn_run_result_failure_count = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_run_result *, std::size_t *); // hegel_run_result_failure_count
 using hegel_jank_fn_run_result_free = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_run_result *); // hegel_run_result_free
 using hegel_jank_fn_run_result_status = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_run_result *, std::int32_t *); // hegel_run_result_status
+using hegel_jank_fn_run_set_observability_callback = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_run *, hegel_jank_hegel_output_callback, void *); // hegel_run_set_observability_callback
 using hegel_jank_fn_run_start = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_settings *, hegel_jank_hegel_output_callback, void *, hegel_jank_hegel_run * *); // hegel_run_start
 using hegel_jank_fn_run_start_blob = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_settings *, hegel_jank_hegel_string, hegel_jank_hegel_output_callback, void *, hegel_jank_hegel_run * *); // hegel_run_start_blob
 using hegel_jank_fn_set_default_profile = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_string); // hegel_set_default_profile
@@ -354,6 +359,8 @@ using hegel_jank_fn_settings_get_backend = std::int32_t (*) (hegel_jank_hegel_co
 using hegel_jank_fn_settings_get_database = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_settings *, hegel_jank_hegel_string * *); // hegel_settings_get_database
 using hegel_jank_fn_settings_get_derandomize = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_settings *, std::uint8_t *); // hegel_settings_get_derandomize
 using hegel_jank_fn_settings_get_nondeterminism_strictness = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_settings *, std::int32_t *); // hegel_settings_get_nondeterminism_strictness
+using hegel_jank_fn_settings_get_observability = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_settings *, hegel_jank_hegel_string * *); // hegel_settings_get_observability
+using hegel_jank_fn_settings_get_observability_phases = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_settings *, std::uint32_t *); // hegel_settings_get_observability_phases
 using hegel_jank_fn_settings_get_phases = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_settings *, std::uint32_t *); // hegel_settings_get_phases
 using hegel_jank_fn_settings_get_print_blob = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_settings *, std::uint8_t *); // hegel_settings_get_print_blob
 using hegel_jank_fn_settings_get_report_multiple_failures = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_settings *, std::uint8_t *); // hegel_settings_get_report_multiple_failures
@@ -373,6 +380,8 @@ using hegel_jank_fn_settings_set_database_key = std::int32_t (*) (hegel_jank_heg
 using hegel_jank_fn_settings_set_derandomize = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_settings *, std::uint8_t); // hegel_settings_set_derandomize
 using hegel_jank_fn_settings_set_from_string = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_settings *, hegel_jank_hegel_string, hegel_jank_hegel_string); // hegel_settings_set_from_string
 using hegel_jank_fn_settings_set_nondeterminism_strictness = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_settings *, std::uint32_t); // hegel_settings_set_nondeterminism_strictness
+using hegel_jank_fn_settings_set_observability = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_settings *, hegel_jank_hegel_string *); // hegel_settings_set_observability
+using hegel_jank_fn_settings_set_observability_phases = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_settings *, std::uint32_t); // hegel_settings_set_observability_phases
 using hegel_jank_fn_settings_set_phases = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_settings *, std::uint32_t); // hegel_settings_set_phases
 using hegel_jank_fn_settings_set_print_blob = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_settings *, std::uint8_t); // hegel_settings_set_print_blob
 using hegel_jank_fn_settings_set_report_multiple_failures = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_settings *, std::uint8_t); // hegel_settings_set_report_multiple_failures
@@ -411,8 +420,11 @@ using hegel_jank_fn_test_case_clone = std::int32_t (*) (hegel_jank_hegel_context
 using hegel_jank_fn_test_case_free = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_test_case *); // hegel_test_case_free
 using hegel_jank_fn_test_case_from_blob = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_settings *, hegel_jank_hegel_string, hegel_jank_hegel_output_callback, void *, hegel_jank_hegel_test_case * *); // hegel_test_case_from_blob
 using hegel_jank_fn_test_case_printer = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_test_case *, hegel_jank_hegel_printer_options *, hegel_jank_hegel_printer * *); // hegel_test_case_printer
+using hegel_jank_fn_test_case_set_observation_data = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_test_case *, hegel_jank_hegel_string); // hegel_test_case_set_observation_data
+using hegel_jank_fn_test_case_set_observation_metadata = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_test_case *, hegel_jank_hegel_string); // hegel_test_case_set_observation_metadata
 using hegel_jank_fn_test_case_set_worker = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_test_case *, std::int64_t); // hegel_test_case_set_worker
 using hegel_jank_fn_test_case_wants_detail = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_test_case *, std::uint8_t *); // hegel_test_case_wants_detail
+using hegel_jank_fn_test_case_wants_observation = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_test_case *, std::uint8_t *); // hegel_test_case_wants_observation
 using hegel_jank_fn_test_case_wants_output = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_test_case *, std::uint8_t *); // hegel_test_case_wants_output
 using hegel_jank_fn_timezone_info = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_string, hegel_jank_hegel_timezone_info *); // hegel_timezone_info
 using hegel_jank_fn_timezone_info_in = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_zone_source *, hegel_jank_hegel_string, hegel_jank_hegel_timezone_info *); // hegel_timezone_info_in
@@ -464,6 +476,7 @@ using hegel_jank_fn_zoned_spec_validate = std::int32_t (*) (hegel_jank_hegel_con
 struct hegel_jank_bindings
 {
   void *library{};
+  hegel_jank_fn_add_observability_callback add_observability_callback{};
   hegel_jank_fn_collection_free collection_free{};
   hegel_jank_fn_collection_more collection_more{};
   hegel_jank_fn_collection_reject collection_reject{};
@@ -571,6 +584,7 @@ struct hegel_jank_bindings
   hegel_jank_fn_recursion_retry recursion_retry{};
   hegel_jank_fn_reflow_options_free reflow_options_free{};
   hegel_jank_fn_reflow_options_new reflow_options_new{};
+  hegel_jank_fn_remove_observability_callback remove_observability_callback{};
   hegel_jank_fn_repeat_failed repeat_failed{};
   hegel_jank_fn_repeat_free repeat_free{};
   hegel_jank_fn_repeat_more repeat_more{};
@@ -582,6 +596,7 @@ struct hegel_jank_bindings
   hegel_jank_fn_run_result_failure_count run_result_failure_count{};
   hegel_jank_fn_run_result_free run_result_free{};
   hegel_jank_fn_run_result_status run_result_status{};
+  hegel_jank_fn_run_set_observability_callback run_set_observability_callback{};
   hegel_jank_fn_run_start run_start{};
   hegel_jank_fn_run_start_blob run_start_blob{};
   hegel_jank_fn_set_default_profile set_default_profile{};
@@ -592,6 +607,8 @@ struct hegel_jank_bindings
   hegel_jank_fn_settings_get_database settings_get_database{};
   hegel_jank_fn_settings_get_derandomize settings_get_derandomize{};
   hegel_jank_fn_settings_get_nondeterminism_strictness settings_get_nondeterminism_strictness{};
+  hegel_jank_fn_settings_get_observability settings_get_observability{};
+  hegel_jank_fn_settings_get_observability_phases settings_get_observability_phases{};
   hegel_jank_fn_settings_get_phases settings_get_phases{};
   hegel_jank_fn_settings_get_print_blob settings_get_print_blob{};
   hegel_jank_fn_settings_get_report_multiple_failures settings_get_report_multiple_failures{};
@@ -611,6 +628,8 @@ struct hegel_jank_bindings
   hegel_jank_fn_settings_set_derandomize settings_set_derandomize{};
   hegel_jank_fn_settings_set_from_string settings_set_from_string{};
   hegel_jank_fn_settings_set_nondeterminism_strictness settings_set_nondeterminism_strictness{};
+  hegel_jank_fn_settings_set_observability settings_set_observability{};
+  hegel_jank_fn_settings_set_observability_phases settings_set_observability_phases{};
   hegel_jank_fn_settings_set_phases settings_set_phases{};
   hegel_jank_fn_settings_set_print_blob settings_set_print_blob{};
   hegel_jank_fn_settings_set_report_multiple_failures settings_set_report_multiple_failures{};
@@ -649,8 +668,11 @@ struct hegel_jank_bindings
   hegel_jank_fn_test_case_free test_case_free{};
   hegel_jank_fn_test_case_from_blob test_case_from_blob{};
   hegel_jank_fn_test_case_printer test_case_printer{};
+  hegel_jank_fn_test_case_set_observation_data test_case_set_observation_data{};
+  hegel_jank_fn_test_case_set_observation_metadata test_case_set_observation_metadata{};
   hegel_jank_fn_test_case_set_worker test_case_set_worker{};
   hegel_jank_fn_test_case_wants_detail test_case_wants_detail{};
+  hegel_jank_fn_test_case_wants_observation test_case_wants_observation{};
   hegel_jank_fn_test_case_wants_output test_case_wants_output{};
   hegel_jank_fn_timezone_info timezone_info{};
   hegel_jank_fn_timezone_info_in timezone_info_in{};
@@ -731,6 +753,7 @@ inline hegel_jank_bindings *hegel_jank_load_bindings(std::string const &path)
   if(hegel_jank_active_bindings != nullptr) { return hegel_jank_active_bindings; }
   auto *bindings = new hegel_jank_bindings{};
   bindings->library = hegel_jank_open_library(path);
+  bindings->add_observability_callback = reinterpret_cast<hegel_jank_fn_add_observability_callback>(hegel_jank_find_symbol(bindings->library, "hegel_add_observability_callback"));
   bindings->collection_free = reinterpret_cast<hegel_jank_fn_collection_free>(hegel_jank_find_symbol(bindings->library, "hegel_collection_free"));
   bindings->collection_more = reinterpret_cast<hegel_jank_fn_collection_more>(hegel_jank_find_symbol(bindings->library, "hegel_collection_more"));
   bindings->collection_reject = reinterpret_cast<hegel_jank_fn_collection_reject>(hegel_jank_find_symbol(bindings->library, "hegel_collection_reject"));
@@ -838,6 +861,7 @@ inline hegel_jank_bindings *hegel_jank_load_bindings(std::string const &path)
   bindings->recursion_retry = reinterpret_cast<hegel_jank_fn_recursion_retry>(hegel_jank_find_symbol(bindings->library, "hegel_recursion_retry"));
   bindings->reflow_options_free = reinterpret_cast<hegel_jank_fn_reflow_options_free>(hegel_jank_find_symbol(bindings->library, "hegel_reflow_options_free"));
   bindings->reflow_options_new = reinterpret_cast<hegel_jank_fn_reflow_options_new>(hegel_jank_find_symbol(bindings->library, "hegel_reflow_options_new"));
+  bindings->remove_observability_callback = reinterpret_cast<hegel_jank_fn_remove_observability_callback>(hegel_jank_find_symbol(bindings->library, "hegel_remove_observability_callback"));
   bindings->repeat_failed = reinterpret_cast<hegel_jank_fn_repeat_failed>(hegel_jank_find_symbol(bindings->library, "hegel_repeat_failed"));
   bindings->repeat_free = reinterpret_cast<hegel_jank_fn_repeat_free>(hegel_jank_find_symbol(bindings->library, "hegel_repeat_free"));
   bindings->repeat_more = reinterpret_cast<hegel_jank_fn_repeat_more>(hegel_jank_find_symbol(bindings->library, "hegel_repeat_more"));
@@ -849,6 +873,7 @@ inline hegel_jank_bindings *hegel_jank_load_bindings(std::string const &path)
   bindings->run_result_failure_count = reinterpret_cast<hegel_jank_fn_run_result_failure_count>(hegel_jank_find_symbol(bindings->library, "hegel_run_result_failure_count"));
   bindings->run_result_free = reinterpret_cast<hegel_jank_fn_run_result_free>(hegel_jank_find_symbol(bindings->library, "hegel_run_result_free"));
   bindings->run_result_status = reinterpret_cast<hegel_jank_fn_run_result_status>(hegel_jank_find_symbol(bindings->library, "hegel_run_result_status"));
+  bindings->run_set_observability_callback = reinterpret_cast<hegel_jank_fn_run_set_observability_callback>(hegel_jank_find_symbol(bindings->library, "hegel_run_set_observability_callback"));
   bindings->run_start = reinterpret_cast<hegel_jank_fn_run_start>(hegel_jank_find_symbol(bindings->library, "hegel_run_start"));
   bindings->run_start_blob = reinterpret_cast<hegel_jank_fn_run_start_blob>(hegel_jank_find_symbol(bindings->library, "hegel_run_start_blob"));
   bindings->set_default_profile = reinterpret_cast<hegel_jank_fn_set_default_profile>(hegel_jank_find_symbol(bindings->library, "hegel_set_default_profile"));
@@ -859,6 +884,8 @@ inline hegel_jank_bindings *hegel_jank_load_bindings(std::string const &path)
   bindings->settings_get_database = reinterpret_cast<hegel_jank_fn_settings_get_database>(hegel_jank_find_symbol(bindings->library, "hegel_settings_get_database"));
   bindings->settings_get_derandomize = reinterpret_cast<hegel_jank_fn_settings_get_derandomize>(hegel_jank_find_symbol(bindings->library, "hegel_settings_get_derandomize"));
   bindings->settings_get_nondeterminism_strictness = reinterpret_cast<hegel_jank_fn_settings_get_nondeterminism_strictness>(hegel_jank_find_symbol(bindings->library, "hegel_settings_get_nondeterminism_strictness"));
+  bindings->settings_get_observability = reinterpret_cast<hegel_jank_fn_settings_get_observability>(hegel_jank_find_symbol(bindings->library, "hegel_settings_get_observability"));
+  bindings->settings_get_observability_phases = reinterpret_cast<hegel_jank_fn_settings_get_observability_phases>(hegel_jank_find_symbol(bindings->library, "hegel_settings_get_observability_phases"));
   bindings->settings_get_phases = reinterpret_cast<hegel_jank_fn_settings_get_phases>(hegel_jank_find_symbol(bindings->library, "hegel_settings_get_phases"));
   bindings->settings_get_print_blob = reinterpret_cast<hegel_jank_fn_settings_get_print_blob>(hegel_jank_find_symbol(bindings->library, "hegel_settings_get_print_blob"));
   bindings->settings_get_report_multiple_failures = reinterpret_cast<hegel_jank_fn_settings_get_report_multiple_failures>(hegel_jank_find_symbol(bindings->library, "hegel_settings_get_report_multiple_failures"));
@@ -878,6 +905,8 @@ inline hegel_jank_bindings *hegel_jank_load_bindings(std::string const &path)
   bindings->settings_set_derandomize = reinterpret_cast<hegel_jank_fn_settings_set_derandomize>(hegel_jank_find_symbol(bindings->library, "hegel_settings_set_derandomize"));
   bindings->settings_set_from_string = reinterpret_cast<hegel_jank_fn_settings_set_from_string>(hegel_jank_find_symbol(bindings->library, "hegel_settings_set_from_string"));
   bindings->settings_set_nondeterminism_strictness = reinterpret_cast<hegel_jank_fn_settings_set_nondeterminism_strictness>(hegel_jank_find_symbol(bindings->library, "hegel_settings_set_nondeterminism_strictness"));
+  bindings->settings_set_observability = reinterpret_cast<hegel_jank_fn_settings_set_observability>(hegel_jank_find_symbol(bindings->library, "hegel_settings_set_observability"));
+  bindings->settings_set_observability_phases = reinterpret_cast<hegel_jank_fn_settings_set_observability_phases>(hegel_jank_find_symbol(bindings->library, "hegel_settings_set_observability_phases"));
   bindings->settings_set_phases = reinterpret_cast<hegel_jank_fn_settings_set_phases>(hegel_jank_find_symbol(bindings->library, "hegel_settings_set_phases"));
   bindings->settings_set_print_blob = reinterpret_cast<hegel_jank_fn_settings_set_print_blob>(hegel_jank_find_symbol(bindings->library, "hegel_settings_set_print_blob"));
   bindings->settings_set_report_multiple_failures = reinterpret_cast<hegel_jank_fn_settings_set_report_multiple_failures>(hegel_jank_find_symbol(bindings->library, "hegel_settings_set_report_multiple_failures"));
@@ -916,8 +945,11 @@ inline hegel_jank_bindings *hegel_jank_load_bindings(std::string const &path)
   bindings->test_case_free = reinterpret_cast<hegel_jank_fn_test_case_free>(hegel_jank_find_symbol(bindings->library, "hegel_test_case_free"));
   bindings->test_case_from_blob = reinterpret_cast<hegel_jank_fn_test_case_from_blob>(hegel_jank_find_symbol(bindings->library, "hegel_test_case_from_blob"));
   bindings->test_case_printer = reinterpret_cast<hegel_jank_fn_test_case_printer>(hegel_jank_find_symbol(bindings->library, "hegel_test_case_printer"));
+  bindings->test_case_set_observation_data = reinterpret_cast<hegel_jank_fn_test_case_set_observation_data>(hegel_jank_find_symbol(bindings->library, "hegel_test_case_set_observation_data"));
+  bindings->test_case_set_observation_metadata = reinterpret_cast<hegel_jank_fn_test_case_set_observation_metadata>(hegel_jank_find_symbol(bindings->library, "hegel_test_case_set_observation_metadata"));
   bindings->test_case_set_worker = reinterpret_cast<hegel_jank_fn_test_case_set_worker>(hegel_jank_find_symbol(bindings->library, "hegel_test_case_set_worker"));
   bindings->test_case_wants_detail = reinterpret_cast<hegel_jank_fn_test_case_wants_detail>(hegel_jank_find_symbol(bindings->library, "hegel_test_case_wants_detail"));
+  bindings->test_case_wants_observation = reinterpret_cast<hegel_jank_fn_test_case_wants_observation>(hegel_jank_find_symbol(bindings->library, "hegel_test_case_wants_observation"));
   bindings->test_case_wants_output = reinterpret_cast<hegel_jank_fn_test_case_wants_output>(hegel_jank_find_symbol(bindings->library, "hegel_test_case_wants_output"));
   bindings->timezone_info = reinterpret_cast<hegel_jank_fn_timezone_info>(hegel_jank_find_symbol(bindings->library, "hegel_timezone_info"));
   bindings->timezone_info_in = reinterpret_cast<hegel_jank_fn_timezone_info_in>(hegel_jank_find_symbol(bindings->library, "hegel_timezone_info_in"));
@@ -972,6 +1004,11 @@ inline hegel_jank_bindings *hegel_jank_current_bindings()
 {
   if(hegel_jank_active_bindings == nullptr) { throw std::runtime_error{"libhegel bindings are not loaded"}; }
   return hegel_jank_active_bindings;
+}
+
+inline std::int32_t hegel_jank_call_add_observability_callback(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_observability_callback arg1, void * arg2, std::uint8_t arg3, hegel_jank_hegel_observability_release arg4)
+{
+  return bindings->add_observability_callback(arg0, arg1, arg2, arg3, arg4);
 }
 
 inline std::int32_t hegel_jank_call_collection_free(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_collection * arg1)
@@ -1509,6 +1546,11 @@ inline std::int32_t hegel_jank_call_reflow_options_new(hegel_jank_bindings *bind
   return bindings->reflow_options_new(arg0, arg1);
 }
 
+inline std::int32_t hegel_jank_call_remove_observability_callback(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_observability_callback arg1, void * arg2)
+{
+  return bindings->remove_observability_callback(arg0, arg1, arg2);
+}
+
 inline std::int32_t hegel_jank_call_repeat_failed(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_test_case * arg1, hegel_jank_hegel_repeat * arg2)
 {
   return bindings->repeat_failed(arg0, arg1, arg2);
@@ -1564,6 +1606,11 @@ inline std::int32_t hegel_jank_call_run_result_status(hegel_jank_bindings *bindi
   return bindings->run_result_status(arg0, arg1, arg2);
 }
 
+inline std::int32_t hegel_jank_call_run_set_observability_callback(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_run * arg1, hegel_jank_hegel_output_callback arg2, void * arg3)
+{
+  return bindings->run_set_observability_callback(arg0, arg1, arg2, arg3);
+}
+
 inline std::int32_t hegel_jank_call_run_start(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_settings * arg1, hegel_jank_hegel_output_callback arg2, void * arg3, hegel_jank_hegel_run * * arg4)
 {
   return bindings->run_start(arg0, arg1, arg2, arg3, arg4);
@@ -1612,6 +1659,16 @@ inline std::int32_t hegel_jank_call_settings_get_derandomize(hegel_jank_bindings
 inline std::int32_t hegel_jank_call_settings_get_nondeterminism_strictness(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_settings * arg1, std::int32_t * arg2)
 {
   return bindings->settings_get_nondeterminism_strictness(arg0, arg1, arg2);
+}
+
+inline std::int32_t hegel_jank_call_settings_get_observability(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_settings * arg1, hegel_jank_hegel_string * * arg2)
+{
+  return bindings->settings_get_observability(arg0, arg1, arg2);
+}
+
+inline std::int32_t hegel_jank_call_settings_get_observability_phases(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_settings * arg1, std::uint32_t * arg2)
+{
+  return bindings->settings_get_observability_phases(arg0, arg1, arg2);
 }
 
 inline std::int32_t hegel_jank_call_settings_get_phases(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_settings * arg1, std::uint32_t * arg2)
@@ -1707,6 +1764,16 @@ inline std::int32_t hegel_jank_call_settings_set_from_string(hegel_jank_bindings
 inline std::int32_t hegel_jank_call_settings_set_nondeterminism_strictness(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_settings * arg1, std::uint32_t arg2)
 {
   return bindings->settings_set_nondeterminism_strictness(arg0, arg1, arg2);
+}
+
+inline std::int32_t hegel_jank_call_settings_set_observability(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_settings * arg1, hegel_jank_hegel_string * arg2)
+{
+  return bindings->settings_set_observability(arg0, arg1, arg2);
+}
+
+inline std::int32_t hegel_jank_call_settings_set_observability_phases(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_settings * arg1, std::uint32_t arg2)
+{
+  return bindings->settings_set_observability_phases(arg0, arg1, arg2);
 }
 
 inline std::int32_t hegel_jank_call_settings_set_phases(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_settings * arg1, std::uint32_t arg2)
@@ -1899,6 +1966,16 @@ inline std::int32_t hegel_jank_call_test_case_printer(hegel_jank_bindings *bindi
   return bindings->test_case_printer(arg0, arg1, arg2, arg3);
 }
 
+inline std::int32_t hegel_jank_call_test_case_set_observation_data(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_test_case * arg1, hegel_jank_hegel_string arg2)
+{
+  return bindings->test_case_set_observation_data(arg0, arg1, arg2);
+}
+
+inline std::int32_t hegel_jank_call_test_case_set_observation_metadata(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_test_case * arg1, hegel_jank_hegel_string arg2)
+{
+  return bindings->test_case_set_observation_metadata(arg0, arg1, arg2);
+}
+
 inline std::int32_t hegel_jank_call_test_case_set_worker(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_test_case * arg1, std::int64_t arg2)
 {
   return bindings->test_case_set_worker(arg0, arg1, arg2);
@@ -1907,6 +1984,11 @@ inline std::int32_t hegel_jank_call_test_case_set_worker(hegel_jank_bindings *bi
 inline std::int32_t hegel_jank_call_test_case_wants_detail(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_test_case * arg1, std::uint8_t * arg2)
 {
   return bindings->test_case_wants_detail(arg0, arg1, arg2);
+}
+
+inline std::int32_t hegel_jank_call_test_case_wants_observation(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_test_case * arg1, std::uint8_t * arg2)
+{
+  return bindings->test_case_wants_observation(arg0, arg1, arg2);
 }
 
 inline std::int32_t hegel_jank_call_test_case_wants_output(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_test_case * arg1, std::uint8_t * arg2)

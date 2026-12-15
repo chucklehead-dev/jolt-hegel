@@ -1,5 +1,6 @@
 (ns hegel.observation-test
-  (:require [clojure.test :as t :refer [deftest is]]
+  (:require [clojure.string :as str]
+            [clojure.test :as t :refer [deftest is]]
             [hegel.clojure-test :as hc]
             [hegel.core :as h]
             [hegel.ffi :as hffi]
@@ -16,11 +17,22 @@
 (def run-opts {:test-cases 1 :seed 42 :database "" :verbosity :quiet
                :phases [:generate]})
 
+(def ^:private engine-callback-supported?
+  (or (not= :jolt (host/runtime))
+      (boolean (ns-resolve 'jolt.ffi 'callback))))
+
 (defn- error-of [thunk]
   (try (thunk) nil (catch Throwable error error)))
 
 (deftest observation-options-reject-usage-errors-before-native-work
   (doseq [opts [{:observations? :yes} {:show-statistics? 1}
+               {:engine-observability nil}
+               {:engine-observability {}}
+               {:engine-observability {:directory ""}}
+               {:engine-observability {:record-fn :not-a-function}}
+               {:engine-observability {:record-fn identity :redact-fn :not-a-function}}
+               {:engine-observability {:record-fn identity :phases [:unknown]}}
+               {:engine-observability {:record-fn identity :max-records 0}}
                {:coverage nil} {:coverage {}}
                {:coverage {:scope :exploration :requirements {}}}
                {:coverage {:scope :generation-only :requirements {"branch" {}}}}
@@ -99,6 +111,59 @@
                                     (h/event! "statistics/branch")
                                     (h/observe! 2 "statistics/value")))))))
     (is (= [true false] @settings))))
+
+(deftest engine-observability-streams-bounded-records-after-native-cleanup
+  (if-not engine-callback-supported?
+    (is true "engine callbacks require Jolt 0.8.28+")
+    (let [records (atom [])
+        freed? (atom false)
+        original-free hffi/run-free!
+        result
+        (with-redefs [hffi/run-free! (fn [ctx run]
+                                       (original-free ctx run)
+                                       (reset! freed? true))]
+          (h/run-test!
+           (assoc run-opts
+                  :engine-observability
+                  {:record-fn (fn [record]
+                                (is @freed?)
+                                (swap! records conj record))})
+           (fn [_]
+             (h/event! "engine/observed")
+             (h/observe! 3 "engine/value"))))]
+    (is (:passed? result))
+    (is (= (count @records) (get-in result [:engine-observability :records])))
+    (is (pos? (get-in result [:engine-observability :bytes])))
+    (is (some #(str/includes? % "\"type\":\"test_case\"") @records))
+    (is (some #(str/includes? % "\"type\":\"info\"") @records))
+    (is (some #(str/includes? % "engine/observed") @records))
+      (is (every? #(str/includes? % "\"arguments\":{}")
+                  (filter #(str/includes? % "\"type\":\"test_case\"") @records))))))
+
+(deftest engine-observability-redacts-before-calling-consumer
+  (if-not engine-callback-supported?
+    (is true "engine callbacks require Jolt 0.8.28+")
+    (let [records (atom [])
+        result (h/run-test!
+                (assoc run-opts
+                       :engine-observability
+                       {:redact-fn (constantly "redacted")
+                        :record-fn #(swap! records conj %)})
+                (fn [_] true))]
+    (is (:passed? result))
+    (is (seq @records))
+      (is (every? #{"redacted"} @records)))))
+
+(deftest engine-observability-enforces-native-record-bound
+  (if-not engine-callback-supported?
+    (is true "engine callbacks require Jolt 0.8.28+")
+    (let [error (error-of
+               #(h/run-test!
+                 (assoc run-opts
+                        :engine-observability
+                        {:record-fn identity :max-record-bytes 1})
+                 (fn [_] true)))]
+      (is (= :hegel.ffi/observation-record-too-large (:type (ex-data error)))))))
 
 (deftest missed-coverage-is-not-a-native-counterexample
   (let [calls (atom 0)

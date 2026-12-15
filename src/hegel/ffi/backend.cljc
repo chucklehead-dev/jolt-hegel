@@ -16,6 +16,8 @@
                                {:function function-id :route route})))))
 (defn layout [type-id] (impl/layout type-id))
 (defn with-native-scope [call] (impl/with-native-scope call))
+(defn with-output-callback [callback call]
+  (impl/with-output-callback callback call))
 
 (def null impl/null)
 (defn null? [pointer] (impl/null? pointer))

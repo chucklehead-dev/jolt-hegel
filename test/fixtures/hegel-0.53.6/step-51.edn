@@ -1,0 +1,7 @@
+{:libhegel-version "0.53.6"
+ :commit "852c07bba663c688d7985ff7af62833fb0d91eb7"
+ :seed "1"
+ :stateful-step-count 52
+ :property "hegel.libhegel-upgrade-test/step-51-machine"
+ :origin "hegel.stateful/invariant:below-fifty-one"
+ :reproduction-blob "AXic7cexEQAACMJA07r/Wu6kNsxAAQWXn7o1/4AyCEywH4wD1g=="}

@@ -1,5 +1,5 @@
 (ns hegel.libhegel-upgrade-test
-  "Focused libhegel v0.53.2 regression checks. Run only with the verified
+  "Focused libhegel v0.53.6 regression checks. Run only with the verified
   upgrade asset selected by HEGEL_LIBHEGEL_LIBRARY."
   (:require [clojure.edn :as edn]
             [clojure.test :refer [deftest is testing]]
@@ -12,7 +12,7 @@
 ;; Generated independently with the released C library and a one-rule state
 ;; machine. The native choices for this property still encode identically.
 (def ^:private step-51-blob
-  (:reproduction-blob (edn/read-string (host/resource-text "fixtures/hegel-0.53.2/step-51.edn"))))
+  (:reproduction-blob (edn/read-string (host/resource-text "fixtures/hegel-0.53.6/step-51.edn"))))
 
 (defn- step-51-machine []
   {:initial-state {:count 0}
@@ -182,7 +182,7 @@
         failure (first (:failures result))
         direct-52 (replay-step-51 52)
         direct-50 (replay-step-51 50)]
-    (testing "the recorded v0.53.2 seed produces the bounded property failure"
+    (testing "the recorded v0.53.6 seed produces the bounded property failure"
       (is (false? (:passed? result)))
       (is (= :failed (:status result)))
       (is (= step-51-blob (:reproduction-blob failure)))

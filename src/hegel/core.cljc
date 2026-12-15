@@ -285,8 +285,22 @@
 (def ^:private run-option-keys
   #{:test-location :profile :print-blob? :unbounded-choices? :mode :backend :test-cases :stateful-step-count :verbosity :seed
     :derandomize? :report-multiple-failures? :stop-on-first-failure? :nondeterminism-strictness :database :database-key :name
-    :phases :suppress-health-checks :show-statistics? :observations? :coverage :stateful-coverage
+    :phases :suppress-health-checks :show-statistics? :observations? :engine-observability
+    :coverage :stateful-coverage
     :counterexample})
+
+(def ^:private engine-observability-keys
+  #{:directory :phases :record-fn :redact-fn
+    :max-record-bytes :max-total-bytes :max-records})
+
+(def ^:private engine-observability-defaults
+  {:max-record-bytes 262144
+   :max-total-bytes 4194304
+   :max-records 1024})
+
+(def ^:private engine-observation-metadata
+  (str "{\"backend\":{\"name\":\"jolt-hegel\",\"version\":\""
+       version/jolt-hegel-version "\"}}"))
 
 (defn- require-string! [option value]
   (when-not (string? value)
@@ -352,12 +366,85 @@
     (require-option-keywords! :suppress-health-checks
                               (:suppress-health-checks opts)
                               health-check-values))
+  (when (contains? opts :engine-observability)
+    (let [config (:engine-observability opts)]
+      (when-not (map? config)
+        (validation/usage-error! ::invalid-option
+                                 "engine-observability must be a map"
+                                 {:engine-observability config}))
+      (validation/reject-unknown-keys! ::invalid-option "engine observability"
+                                       engine-observability-keys config)
+      (when-not (or (contains? config :directory) (fn? (:record-fn config)))
+        (validation/usage-error! ::invalid-option
+                                 "engine-observability requires :directory or :record-fn"
+                                 {:engine-observability config}))
+      (when (contains? config :directory)
+        (let [directory (:directory config)]
+          (when-not (or (= :default directory)
+                        (and (string? directory) (not (str/blank? directory))))
+            (validation/usage-error! ::invalid-option
+                                     "engine observability directory must be :default or a nonempty string"
+                                     {:directory directory}))))
+      (doseq [option [:record-fn :redact-fn]
+              :when (contains? config option)]
+        (when-not (fn? (get config option))
+          (validation/usage-error! ::invalid-option
+                                   (str (name option) " must be a function")
+                                   {option (get config option)})))
+      (when (contains? config :phases)
+        (require-option-keywords! :phases (:phases config) phase-values))
+      (doseq [option [:max-record-bytes :max-total-bytes :max-records]
+              :let [value (get (merge engine-observability-defaults config) option)]]
+        (validation/require-integer-range! ::invalid-option option value 1 max-int64))))
   (rule-coverage/validate! opts)
   (observation-policy/validate-coverage! opts)
   ;; Validated before native setup, purely for its usage-error effect: the
   ;; resolved map is recomputed where it is actually needed.
   (render/resolve-options (:counterexample opts))
   opts)
+
+(defn- engine-observability-config [opts]
+  (when-let [config (:engine-observability opts)]
+    (merge engine-observability-defaults config)))
+
+(defn- retain-engine-record! [capture config record byte-count]
+  (let [{:keys [max-total-bytes max-records]} config
+        {:keys [bytes records]} @capture]
+    (when (>= (count records) max-records)
+      (throw (ex-info "native observation record count exceeds its limit"
+                      {:type ::engine-observation-limit
+                       :limit :records :max max-records})))
+    (when (> (+ bytes byte-count) max-total-bytes)
+      (throw (ex-info "native observation records exceed their total byte limit"
+                      {:type ::engine-observation-limit
+                       :limit :bytes :max max-total-bytes})))
+    (swap! capture (fn [state]
+                     (-> state
+                         (update :bytes + byte-count)
+                         (update :records conj record))))))
+
+(defn- deliver-engine-records! [capture config]
+  (let [redact (or (:redact-fn config) identity)
+        record-fn (:record-fn config)]
+    (doseq [record (:records @capture)]
+      (when-let [redacted (redact record)]
+        (when-not (string? redacted)
+          (throw (ex-info "engine observability redaction must return a string or nil"
+                          {:type ::invalid-engine-observation-redaction})))
+        (record-fn redacted)))
+    {:records (count (:records @capture))
+     :bytes (:bytes @capture)}))
+
+(defn- with-engine-observability [config call]
+  (if (:record-fn config)
+    (let [capture (atom {:bytes 0 :records []})
+          result (hffi/with-observability-callback
+                  (:max-record-bytes config)
+                  #(retain-engine-record! capture config %1 %2)
+                  call)
+          summary (deliver-engine-records! capture config)]
+      (assoc result :engine-observability summary))
+    (call nil)))
 
 (defn- run-body [test-case case-fn]
   (host/try-catch-all
@@ -503,6 +590,13 @@
      ctx settings (:report-multiple-failures? opts)))
   (when (contains? opts :show-statistics?)
     (hffi/settings-set-show-statistics! ctx settings (:show-statistics? opts)))
+  (when-let [config (:engine-observability opts)]
+    (when (contains? config :directory)
+      (hffi/settings-set-observability!
+       ctx settings (if (= :default (:directory config)) "" (:directory config))))
+    (when (contains? config :phases)
+      (hffi/settings-set-observability-phases!
+       ctx settings (enum-mask! :phase phase-values (:phases config)))))
   (when (contains? opts :database)
     (hffi/settings-set-database! ctx settings (:database opts)))
   (when (or (contains? opts :database-key)
@@ -524,7 +618,8 @@
   ;; Own the handle from the moment next-test-case! returns it. Flag reads and
   ;; frontend setup can throw before any cleanup has been registered.
   (try
-    (let [wants-output? (hffi/test-case-wants-output? ctx handle)
+    (let [wants-observation? (hffi/test-case-wants-observation? ctx handle)
+          wants-output? (hffi/test-case-wants-output? ctx handle)
           verbose? (= :verbose verbosity)
           ;; Verbose streams every case but only stamped cases want detail.
           ;; At debug, the NULL sink preserves the same capture distinction.
@@ -533,6 +628,15 @@
                      wants-output?)
           test-case (observed-test-case ctx handle capture? verbosity run-observations render-opts wants-output?)]
       (try
+        ;; The Clojure API has no fixed argument list: draws happen dynamically
+        ;; inside case-fn. Supply an explicit empty argument object rather than
+        ;; serializing arbitrary user values or exception data without a
+        ;; redaction contract. Native notes, events, targets and shrink metadata
+        ;; remain available in the engine record.
+        (when wants-observation?
+          (hffi/test-case-set-observation-data! ctx handle "{}")
+          (hffi/test-case-set-observation-metadata!
+           ctx handle engine-observation-metadata))
         (let [outcome (run-body test-case case-fn)
               interesting? (= :interesting (:status outcome))
               wants-detail? (and interesting? wants-output?
@@ -732,6 +836,75 @@
             (finally
               (hffi/context-free! ctx))))))))
 
+(defn- execute-native-run!
+  [ctx settings opts case-fn run-observations render-opts replay-options callback]
+  (let [run (hffi/run-start! ctx settings (not= :debug (:verbosity opts)))]
+    (try
+      (when callback
+        ;; Registration must happen before the first next-test-case call, and
+        ;; callback storage remains live until run-free! returns.
+        (hffi/run-set-observability-callback! ctx run callback))
+      (let [counts (binding [hffi/*stateful-step-count* (get opts :stateful-step-count 50)]
+                     (drive-run! ctx run (or (:verbosity opts) :normal)
+                                 case-fn run-observations render-opts))
+            result (hffi/run-result! ctx run)]
+        (try
+          (let [status (run-status (hffi/run-result-status! ctx result))
+                run-error (when (= :error status)
+                            (or (hffi/run-result-error! ctx result)
+                                "unknown error"))]
+            (if (and run-error (contains? #{2 3} (hffi/run-result-error-kind! ctx result)))
+              (observation-policy/finish
+               (merge
+                (dissoc counts :captures :last-failure)
+                {:passed? false
+                 :status :error
+                 :seed (str (:seed opts))
+                 :replay-options replay-options
+                 :flaky? true
+                 :health-check-failure? nil
+                 :error run-error
+                 :n-failures 0
+                 :failures []
+                 :final []})
+               opts (when run-observations @run-observations))
+              (do
+                (when run-error
+                  (throw
+                   (ex-info
+                    (str "Hegel run error: " run-error)
+                    {:type ::run-error
+                     :seed (str (:seed opts))})))
+                (let [failures (if (= :failed status)
+                                 (snapshot-failures! ctx result)
+                                 [])
+                      replayed (mapv #(captured-failure (:captures counts) % (:last-failure counts)) failures)]
+                  (when (not= :verbose (:verbosity opts))
+                    (doseq [failure replayed]
+                      (render/emit! (:counterexample failure))))
+                  (observation-policy/finish
+                   (merge
+                    (dissoc counts :captures :last-failure)
+                    {:passed? (= :passed status)
+                     :status status
+                     :seed (str (:seed opts))
+                     :replay-options replay-options
+                     :flaky?
+                     (boolean
+                      (some #(or (:caveat %)
+                                 (and (not (:reproduced? %))
+                                      (not (:unrecorded? %)))) replayed))
+                     :health-check-failure? nil
+                     :error nil
+                     :n-failures (count failures)
+                     :failures replayed
+                     :final (public-final replayed)})
+                   opts (when run-observations @run-observations))))))
+          (finally
+            (hffi/run-result-free! ctx result))))
+      (finally
+        (hffi/run-free! ctx run)))))
+
 (defn ^{:jolt.aspects/id :hegel.core/run-test
         :jolt.aspects/role :test/property-run}
   run-test!
@@ -748,7 +921,9 @@
   :nondeterminism-strictness (:quiet/:warn/:error; default :error),
   :database, :database-key/:name,
   :phases, :suppress-health-checks, :show-statistics?, :observations?,
-  :coverage, and :counterexample. Coverage names its scope and categorical
+  :engine-observability, :coverage, and :counterexample. Engine observability
+  writes native JSONL or delivers bounded callback records after native cleanup;
+  it never automatically serializes generated inputs. Coverage names its scope and categorical
   requirements explicitly; it uses completed valid exploration cases, never
   final replay. A missed requirement changes an otherwise passing result to
   :coverage-failed without inventing a native failure blob. :counterexample
@@ -778,72 +953,10 @@
                                         :nondeterminism-strictness (get overrides :nondeterminism-strictness :error))
                   replay-options (capture-replay-options opts)]
               (configure-settings! ctx settings (assoc overrides :seed seed))
-            (let [run (hffi/run-start! ctx settings (not= :debug (:verbosity opts)))]
-              (try
-                (let [counts (binding [hffi/*stateful-step-count* (get opts :stateful-step-count 50)]
-                               (drive-run! ctx run (or (:verbosity opts) :normal)
-                                           case-fn run-observations render-opts))
-                      result (hffi/run-result! ctx run)]
-                (try
-                  (let [status (run-status (hffi/run-result-status! ctx result))
-                        run-error (when (= :error status)
-                                    (or (hffi/run-result-error! ctx result)
-                                        "unknown error"))]
-                    (if (and run-error (contains? #{2 3} (hffi/run-result-error-kind! ctx result)))
-                      ;; libhegel reports nondeterminism as a run-level error,
-                      ;; before a counterexample is available to replay. Keep
-                      ;; that distinct from replay-time flakiness while still
-                      ;; returning data that a counting runner can record.
-                      (observation-policy/finish
-                       (merge
-                       (dissoc counts :captures :last-failure)
-                       {:passed? false
-                        :status :error
-                        :seed (str (:seed opts))
-                        :replay-options replay-options
-                        :flaky? true
-                        :health-check-failure? nil
-                        :error run-error
-                        :n-failures 0
-                        :failures []
-                        :final []})
-                       opts (when run-observations @run-observations))
-                      (do
-                        (when run-error
-                          (throw
-                           (ex-info
-                            (str "Hegel run error: " run-error)
-                            {:type ::run-error
-                             :seed (str (:seed opts))})))
-                        (let [failures (if (= :failed status)
-                                         (snapshot-failures! ctx result)
-                                         [])
-                              replayed (mapv #(captured-failure (:captures counts) % (:last-failure counts)) failures)]
-                          (when (not= :verbose (:verbosity opts))
-                            (doseq [failure replayed]
-                              (render/emit! (:counterexample failure))))
-                          (observation-policy/finish
-                           (merge
-                           (dissoc counts :captures :last-failure)
-                           {:passed? (= :passed status)
-                            :status status
-                            :seed (str (:seed opts))
-                            :replay-options replay-options
-                            :flaky?
-                            (boolean
-                             (some #(or (:caveat %)
-                                        (and (not (:reproduced? %))
-                                             (not (:unrecorded? %)))) replayed))
-                            :health-check-failure? nil
-                            :error nil
-                            :n-failures (count failures)
-                            :failures replayed
-                            :final (public-final replayed)})
-                           opts (when run-observations @run-observations))))))
-                  (finally
-                    (hffi/run-result-free! ctx result))))
-                (finally
-                  (hffi/run-free! ctx run)))))
+              (with-engine-observability
+                (engine-observability-config overrides)
+                #(execute-native-run! ctx settings opts case-fn run-observations
+                                      render-opts replay-options %)))
             (finally
               (hffi/settings-free! ctx settings))))
         (finally

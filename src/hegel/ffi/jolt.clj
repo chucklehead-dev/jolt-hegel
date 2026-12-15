@@ -212,6 +212,34 @@
 (def null ffi/null)
 (defn null? [pointer] (ffi/null? pointer))
 (defn with-native-scope [call] (call))
+
+(def ^:private output-callback-factory
+  ;; ffi/callback is a macro. Defer its expansion so Jolt releases predating
+  ;; the macro can still compile and load this namespace when the option is
+  ;; unused.
+  (delay
+   (eval
+    '(fn [arena receive]
+       (jolt.ffi/callback arena
+         (fn [_user-data data length]
+           (receive data length))
+         [:pointer :pointer :size_t]
+         :void)))))
+
+(defn with-output-callback
+  "Keep a synchronous output callback alive for the full lexical call.
+
+  Resolve the callback API at use time so Jolt releases predating 0.8.28 can
+  still load jolt-hegel when engine observability is not requested."
+  [callback call]
+  (let [arena-fn (ns-resolve 'jolt.ffi 'confined-arena)
+        callback-var (ns-resolve 'jolt.ffi 'callback)]
+    (when-not (and arena-fn callback-var)
+      (throw (ex-info "engine observability callbacks require Jolt 0.8.28 or newer"
+                      {:type ::unsupported-output-callback
+                       :minimum-jolt-version "0.8.28"})))
+    (with-open [arena (arena-fn)]
+      (call ((force output-callback-factory) arena callback)))))
 (defn alloc [size] (ffi/alloc size))
 (defn free [pointer] (ffi/free pointer))
 (defn sizeof [type] (ffi/sizeof type))

@@ -497,6 +497,10 @@ counterexamples. Calls require an active test case.
 count once per case; numeric labels retain count/min/max, not sample vectors.
 `:show-statistics? true` separately enables libhegel's native stderr report;
 never parse that report to decide coverage or confuse it with `*err*` capture.
+`:engine-observability` separately captures bounded native JSON diagnostics to
+a directory or callback. It does not satisfy application coverage and never
+serializes generated values automatically. See `docs/OBSERVATIONS.md` for its
+phase, redaction, host-support, and size-bound contract.
 
 ```clojure
 {:coverage {:scope :exploration
@@ -829,6 +833,7 @@ Common `run-test!` options:
 | `:nondeterminism-strictness` | `:quiet`, `:warn`, or `:error`; frontend default `:error` |
 | `:unbounded-choices?` | native choice-recording limit option |
 | `:print-blob?` | native reproduction-blob printing |
+| `:engine-observability` | closed map for native JSON diagnostics; requires `:directory` or `:record-fn`, with optional `:phases`, `:redact-fn`, and explicit record/byte bounds |
 | `:test-location` | `:file`, `:line`, `:namespace`, `:name` for source-aware reporting |
 
 libhegel 0.36 removes `:mode`, including `:single-test-case`. Supplying it is

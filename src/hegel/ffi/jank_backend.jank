@@ -59,6 +59,9 @@
   (cpp/box (cpp/hegel_jank_alloc (cpp/cast cpp/size_t size))))
 
 (defn with-native-scope [call] (call))
+(defn with-output-callback [_callback _call]
+  (throw (ex-info "engine observability callbacks are not yet supported on jank"
+                  {:type ::unsupported-observability-callback})))
 
 (defn free [pointer]
   (when-not (null? pointer)

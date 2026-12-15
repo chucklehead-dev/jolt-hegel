@@ -60,6 +60,8 @@
 (def c-settings-set-derandomize (backend/function :settings-set-derandomize))
 (def c-settings-set-report-multiple-failures (backend/function :settings-set-report-multiple-failures))
 (def c-settings-set-show-statistics (backend/function :settings-set-show-statistics))
+(def c-settings-set-observability (backend/function :settings-set-observability))
+(def c-settings-set-observability-phases (backend/function :settings-set-observability-phases))
 (def c-settings-set-database (backend/function :settings-set-database))
 (def c-settings-set-database-key (backend/function :settings-set-database-key))
 (def c-settings-set-phases (backend/function :settings-set-phases))
@@ -73,6 +75,10 @@
 (def c-test-case-free (backend/function :test-case-free))
 (def c-test-case-wants-output (backend/function :test-case-wants-output))
 (def c-test-case-wants-detail (backend/function :test-case-wants-detail))
+(def c-test-case-wants-observation (backend/function :test-case-wants-observation))
+(def c-test-case-set-observation-data (backend/function :test-case-set-observation-data))
+(def c-test-case-set-observation-metadata (backend/function :test-case-set-observation-metadata))
+(def c-run-set-observability-callback (backend/function :run-set-observability-callback))
 (def c-output-stderr-callback (backend/function :output-stderr-callback))
 (def c-failure-output (backend/function :failure-output))
 (def c-failure-diagnostic (backend/function :failure-diagnostic))
@@ -432,6 +438,16 @@
   (check! ctx :settings-set-show-statistics
           (c-settings-set-show-statistics ctx settings (if enabled? 1 0))))
 
+(defn settings-set-observability! [ctx settings directory]
+  (with-c-string
+    directory
+    #(check! ctx :settings-set-observability
+             (c-settings-set-observability ctx settings %))))
+
+(defn settings-set-observability-phases! [ctx settings phases]
+  (check! ctx :settings-set-observability-phases
+          (c-settings-set-observability-phases ctx settings phases)))
+
 (defn settings-set-database! [ctx settings database]
   (with-c-string
     database
@@ -460,6 +476,40 @@
   ([ctx settings stderr?]
    (call-out! ctx :run-start :pointer
               #(c-run-start ctx settings (run-output-sink stderr?) backend/null %))))
+
+(defn run-set-observability-callback! [ctx run callback]
+  (check! ctx :run-set-observability-callback
+          (c-run-set-observability-callback ctx run callback backend/null)))
+
+(defn with-observability-callback
+  "Create a synchronous, run-lifetime observation callback. Native callback
+  exceptions are retained and rethrown only after CALL has released the run,
+  so no exception crosses the C boundary and the primary run error wins."
+  [max-record-bytes receive call]
+  (let [callback-error (atom nil)
+        primary-error (atom nil)
+        result (atom nil)]
+    (backend/with-output-callback
+     (fn [data length]
+       (when-not @callback-error
+         (host/try-catch-all
+          (if (> length max-record-bytes)
+            (throw (ex-info "native observation record exceeds its byte limit"
+                            {:type ::observation-record-too-large
+                             :bytes length
+                             :max-record-bytes max-record-bytes}))
+            (receive (backend/read-utf8 data length) length))
+          error
+          (compare-and-set! callback-error nil error))))
+     (fn [callback]
+       (host/try-catch-all
+        (reset! result (call callback))
+        error
+        (reset! primary-error error))))
+    (cond
+      @primary-error (throw @primary-error)
+      @callback-error (throw @callback-error)
+      :else @result)))
 
 (defn next-test-case! [ctx run]
   (let [handle (call-out! ctx :next-test-case :pointer
@@ -498,6 +548,22 @@
 (defn test-case-wants-detail? [ctx test-case]
   (not (zero? (call-out! ctx :test-case-wants-detail :uint8
                          #(c-test-case-wants-detail ctx test-case %)))))
+
+(defn test-case-wants-observation? [ctx test-case]
+  (not (zero? (call-out! ctx :test-case-wants-observation :uint8
+                         #(c-test-case-wants-observation ctx test-case %)))))
+
+(defn test-case-set-observation-data! [ctx test-case json]
+  (with-string-value
+    json
+    #(check! ctx :test-case-set-observation-data
+             (c-test-case-set-observation-data ctx test-case %))))
+
+(defn test-case-set-observation-metadata! [ctx test-case json]
+  (with-string-value
+    json
+    #(check! ctx :test-case-set-observation-metadata
+             (c-test-case-set-observation-metadata ctx test-case %))))
 
 (defn test-case-clone! [ctx test-case]
   (call-draw-out! ctx :test-case-clone :pointer

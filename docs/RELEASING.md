@@ -6,9 +6,9 @@ not publishable until its public pull request and public `main` workflows pass.
 
 ## Current release
 
-The v0.9.2 release uses libhegel 0.53.2 and JDK 25 for JVM Clojure.
+The v0.10.0 release uses libhegel 0.53.6 and JDK 25 for JVM Clojure.
 Jolt 0.8.32 is the primary release runtime with a 0.8.1 minimum lane.
-The annotated tag, source declaration and GitHub release identify 0.9.2.
+The annotated tag, source declaration and GitHub release identify 0.10.0.
 
 ## Private proving ground
 
@@ -47,7 +47,7 @@ For every release:
    supported hosts. Concurrency above one remains a separate nondeterministic
    API decision and must not enter sequential `hegel.stateful/run!` implicitly.
 6. Create and push an annotated tag on the public merge commit, for example
-   `v0.9.2`.
+   `v0.10.0`.
 7. Wait for the Release workflow. It:
    - installs the checksum-pinned libhegel release in each matrix cell;
    - runs the shared integration suite under the selected host; and
@@ -64,7 +64,7 @@ For every release:
 9. Resolve the tag's full commit SHA. Update the README and skill dependency examples with the published pin after tagging. Consumers use the same SHA in `deps.edn`:
 
    ```bash
-   git rev-list -n 1 v0.9.2
+   git rev-list -n 1 v0.10.0
    ```
 
 jolt-hegel no longer publishes native assets. Do not move or replace an
@@ -88,6 +88,6 @@ full Linux x86_64 Jolt 0.8.1 minimum-version lane; the release workflow uses
 The ordinary Linux asset is required; the static Linux asset has neither
 dynamic-library loading nor the libffi route required by libhegel aggregates.
 JVM Clojure uses `org.babashka/ffi` 0.1.3 and requires JDK 25 or later.
-libhegel 0.53.2 release hashes are pinned in `hegel.install`. Experimental CLR
+libhegel 0.53.6 release hashes are pinned in `hegel.install`. Experimental CLR
 CI pins ClojureCLR 1.12.6 and .NET 8. The release workflow also rejects a tag
 that does not match `hegel.version/jolt-hegel-version`.

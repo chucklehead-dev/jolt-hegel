@@ -23,11 +23,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download libhegel/0.53.2 --repo hegeldev/hegel \
+          gh release download libhegel/0.53.6 --repo hegeldev/hegel \
             --pattern hegel.h --pattern libhegel-linux-amd64.so --dir "$RUNNER_TEMP"
           cd "$RUNNER_TEMP"
-          echo '85ed986136bb213c8904f90f920d6eb1420cad814aa229357e21b4643573512f  hegel.h' | sha256sum -c -
-          echo 'ce6cc514aac3d2c6e557bf9520b3af6280b3bb735a4d736e882d0344b1476bd2  libhegel-linux-amd64.so' | sha256sum -c -
+          echo '4ddd44a5dea2b1770e35869b75af0dd5faa5341eb6f6fd06fa71141234f1118e  hegel.h' | sha256sum -c -
+          echo '30706b6e9d98a03ac1a5e3c68b1e298290bc98eb65661bba4fa53644abadc533  libhegel-linux-amd64.so' | sha256sum -c -
           cc -std=c99 -Wall -Wextra -Werror -I. "$GITHUB_WORKSPACE/script/hegel/candidate_contract_053.c" \
             ./libhegel-linux-amd64.so -o candidate-contract
           ./candidate-contract
@@ -375,7 +375,16 @@ jobs:
             clojure -Srepro -Sdeps "{:paths [\"$consumer\"] :deps {org.clojure/clojure {:mvn/version \"1.12.7\"}}}" -M -m consume-history "$fixture"
           done
 
-      - name: Compare contracts against published and engine-matched hegel-clj
+      - name: Check out pinned hegel-clj development reference
+        if: matrix.host == 'jvm' && runner.os == 'Linux'
+        uses: actions/checkout@v4
+        with:
+          repository: aphyr/hegel-clj
+          ref: 6da98b8c715140eab3d84114f5d5fed25f62abc5
+          path: test/reference/hegel-clj-main
+          persist-credentials: false
+
+      - name: Compare contracts against published, matched, and development hegel-clj
         if: matrix.host == 'jvm' && runner.os == 'Linux'
         working-directory: test/reference
         env:
@@ -384,6 +393,9 @@ jobs:
           clojure -J--enable-native-access=ALL-UNNAMED -M:ffi -m reference.ffi
           clojure -J--enable-native-access=ALL-UNNAMED -M:published -m reference.java
           clojure -J--enable-native-access=ALL-UNNAMED -M:published:matched -m reference.java
+          clojure -J--enable-native-access=ALL-UNNAMED -M:published:development-matched -m reference.java
+          clojure -J--enable-native-access=ALL-UNNAMED -M:published:development -m reference.java
+          clojure -J--enable-native-access=ALL-UNNAMED -M:published:development -m reference.java-clojure-test
 
       - name: Run shared reference contracts on Jolt
         if: matrix.jolt-version == '0.8.32' && runner.os == 'Linux'
