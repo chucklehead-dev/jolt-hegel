@@ -58,7 +58,9 @@ fi
 # The raw classpath points at src/resources outside the opt-in manifest.
 # Verify that a pre-installed engine works here as well as in the resolved app.
 (cd "$probe_root/app" && jolt -Scp "$(jolt path)" -m probe) > "$probe_root/scp.log" 2>&1 || { cat "$probe_root/scp.log"; exit 1; }
-# A different patch version distinguishes an override from the bundled engine.
+# An older ABI distinguishes an override from the bundled engine. Because
+# 0.53.6 added required symbols, binding construction rejects this library
+# before the version function can be called.
 case "$(uname -s)" in
   Linux*) asset=libhegel-linux-amd64.so; hash=b5972a7dd2c3408b2f79e56696757850eecd5f4c1d1a875f9e80377aaca63c3c ;;
   Darwin*) asset=libhegel-darwin-arm64.dylib; hash=36694cd1b900c36e42a70f2e1a0ae520b88dfe3768373baca40e4d6f253ce7bb ;;
@@ -77,7 +79,7 @@ run_override "$override/custom.${asset##*.}"
 if run_override "$override/$asset" > "$probe_root/version.log" 2>&1; then
   echo "wrong-version override unexpectedly passed"; exit 1
 fi
-grep -F 'but loaded "0.53.1"' "$probe_root/version.log" || { cat "$probe_root/version.log"; exit 1; }
+grep -F 'explicit libhegel override lacks required symbol' "$probe_root/version.log" || { cat "$probe_root/version.log"; exit 1; }
 if run_override "$override/missing-library" > "$probe_root/missing.log" 2>&1; then
   echo "missing override unexpectedly passed"; exit 1
 fi
