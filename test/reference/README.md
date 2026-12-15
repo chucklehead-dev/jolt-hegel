@@ -4,7 +4,9 @@ These tests exercise the same properties through jolt-hegel and through
 hegel-clj, which uses hegel-java. Each binding runs in a fresh process. An
 integer above 2³¹ must stay within its bounds, drawing two distinct values
 from three must produce a two-element set, and an assumption must discard
-cases while admitting valid ones. A failing threshold must shrink to 5 and
+cases while admitting valid ones. Result counts must account for every case,
+and an exception raised while generating a value must fail the property
+without continuing into its body. A failing threshold must shrink to 5 and
 replay once with that same witness. Each expectation can catch a mistake
 even if both bindings make it.
 
@@ -27,21 +29,35 @@ able to update it. A planted implementation increments the revision on rejection
 Each binding must find a stale request followed by a failed current update
 and reproduce its own sequence and payloads.
 
-Linux CI runs jolt-hegel on Jolt and JVM. The Java reference runs twice.
+Linux CI runs jolt-hegel on Jolt and JVM. The Java reference runs three ways.
 Published hegel-clj 0.1.1 brings hegel-java 0.11.1 (libhegel 0.51.0).
-The matched run uses hegel-java 0.14.3 (libhegel 0.53.2). A failure on only
-the published run calls for checking engine and Java-wrapper version changes.
-Both bindings share the native engine, so agreement alone cannot establish
-its correctness.
+The engine-matched run uses hegel-java 0.14.7 (libhegel 0.53.6). Development
+runs pin hegel-clj main at `6da98b8`: once with its declared hegel-java 0.11.1
+dependency and once with 0.14.7. The declared-dependency run also checks
+main's unreleased fix for reporting a generator exception exactly once through
+`clojure.test`. A failure on only one run calls for checking engine and wrapper
+version changes. Both bindings share the native engine, so agreement alone
+cannot establish its correctness.
+
+The `clojure.test` check intentionally stays on hegel-clj's declared engine.
+hegel-java 0.13 removed `TestCase.isFinal()`, which that integration still
+calls; combining it with 0.14.7 can turn the same generator exception into a
+test with no assertion report. The development-matched run therefore covers
+the compatible core API only, while making that upgrade boundary explicit.
 
 From this directory, with JDK 25 and libhegel installed for jolt-hegel:
 
 ```sh
+git clone https://github.com/aphyr/hegel-clj.git hegel-clj-main
+git -C hegel-clj-main checkout 6da98b8c715140eab3d84114f5d5fed25f62abc5
 export HEGEL_PROJECT_ROOT="$(git rev-parse --show-toplevel)"
 export REFERENCE_HEGEL_SHA="$(git rev-parse HEAD)"
 clojure -J--enable-native-access=ALL-UNNAMED -M:ffi -m reference.ffi
 clojure -J--enable-native-access=ALL-UNNAMED -M:published -m reference.java
 clojure -J--enable-native-access=ALL-UNNAMED -M:published:matched -m reference.java
+clojure -J--enable-native-access=ALL-UNNAMED -M:published:development-matched -m reference.java
+clojure -J--enable-native-access=ALL-UNNAMED -M:published:development -m reference.java
+clojure -J--enable-native-access=ALL-UNNAMED -M:published:development -m reference.java-clojure-test
 ```
 
 The reference uses explicit collection bounds because hegel-clj 0.1.1's set

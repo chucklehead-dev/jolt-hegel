@@ -375,7 +375,16 @@ jobs:
             clojure -Srepro -Sdeps "{:paths [\"$consumer\"] :deps {org.clojure/clojure {:mvn/version \"1.12.7\"}}}" -M -m consume-history "$fixture"
           done
 
-      - name: Compare contracts against published and engine-matched hegel-clj
+      - name: Check out pinned hegel-clj development reference
+        if: matrix.host == 'jvm' && runner.os == 'Linux'
+        uses: actions/checkout@v4
+        with:
+          repository: aphyr/hegel-clj
+          ref: 6da98b8c715140eab3d84114f5d5fed25f62abc5
+          path: test/reference/hegel-clj-main
+          persist-credentials: false
+
+      - name: Compare contracts against published, matched, and development hegel-clj
         if: matrix.host == 'jvm' && runner.os == 'Linux'
         working-directory: test/reference
         env:
@@ -384,6 +393,9 @@ jobs:
           clojure -J--enable-native-access=ALL-UNNAMED -M:ffi -m reference.ffi
           clojure -J--enable-native-access=ALL-UNNAMED -M:published -m reference.java
           clojure -J--enable-native-access=ALL-UNNAMED -M:published:matched -m reference.java
+          clojure -J--enable-native-access=ALL-UNNAMED -M:published:development-matched -m reference.java
+          clojure -J--enable-native-access=ALL-UNNAMED -M:published:development -m reference.java
+          clojure -J--enable-native-access=ALL-UNNAMED -M:published:development -m reference.java-clojure-test
 
       - name: Run shared reference contracts on Jolt
         if: matrix.jolt-version == '0.8.32' && runner.os == 'Linux'

@@ -8,6 +8,7 @@ clr/**/bin/
 clr/**/obj/
 test/clr-consumer/bin/
 test/clr-consumer/obj/
+test/reference/hegel-clj-main/
 refs/
 .nrepl-port
 *.log

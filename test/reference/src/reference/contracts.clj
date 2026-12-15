@@ -3,6 +3,11 @@
 (def opts {:name "reference/contracts" :database "" :seed 7
            :test-cases 64 :verbosity :quiet})
 
+(defn- check-accounting! [counts]
+  (let [{:keys [total valid invalid overrun interesting]} counts]
+    (assert (pos? total) (pr-str counts))
+    (assert (= total (+ valid invalid overrun interesting)) (pr-str counts))))
+
 (defn- check-replay! [{:keys [run replay]} id property valid-input?]
   (let [result (run property)
         inputs (fn [failures] (mapv #(-> % :exception ex-data :input) failures))
@@ -96,7 +101,8 @@
                      (and (= :current (first (peek ops)))
                           (some #(= :stale (first %)) (butlast ops)))))))
 
-(defn check! [{:keys [integer set-gen vector-gen map-gen fmap draw assume run invalid-count] :as adapter}]
+(defn check! [{:keys [integer set-gen vector-gen map-gen fmap composite draw assume run counts invalid-count]
+               :as adapter}]
   (let [wide (integer 2147483648 2147483655)
         small (integer 0 2)
         pairs (set-gen {:min-size 2 :max-size 2} small)
@@ -112,7 +118,21 @@
                         (swap! accepted inc))))]
     (assert (= :passed (:status result)) (pr-str result))
     (assert (pos? @accepted))
-    (assert (pos? (invalid-count result))))
+    (assert (pos? (invalid-count result)))
+    (check-accounting! (counts result)))
+  (let [completed (atom 0)
+        broken (composite
+                (fn [_]
+                  (throw (ex-info "generator exploded"
+                                  {:hegel/origin "reference/generator-exception"}))))
+        result (run (fn [_]
+                      (draw broken)
+                      (swap! completed inc)))
+        failure (first (:failures result))]
+    (assert (= :failed (:status result)) (pr-str result))
+    (assert (zero? @completed) "property body continued after its generator threw")
+    (assert (= "generator exploded" (ex-message (:exception failure))) (pr-str failure))
+    (check-accounting! (counts result)))
   (let [key-gen (vector-gen {:min-size 1 :max-size 1} (integer 0 2))
         values (fmap (fn [n] (when (pos? n) false)) (integer 0 1))
         maps (map-gen {:min-size 2 :max-size 2} key-gen values)
@@ -145,4 +165,4 @@
                           (neg? (nth xs i))))))
   (check-stack! adapter)
   (check-revisions! adapter)
-  (println "PASS revision, stack, integer, collection, assumption, shrinking and dependent replay contracts"))
+  (println "PASS revision, stack, integer, collection, assumption, generator exception, accounting, shrinking and dependent replay contracts"))
