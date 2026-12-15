@@ -17,6 +17,10 @@
 (def run-opts {:test-cases 1 :seed 42 :database "" :verbosity :quiet
                :phases [:generate]})
 
+(def ^:private engine-callback-supported?
+  (or (not= :jolt (host/runtime))
+      (boolean (ns-resolve 'jolt.ffi 'callback))))
+
 (defn- error-of [thunk]
   (try (thunk) nil (catch Throwable error error)))
 
@@ -109,7 +113,9 @@
     (is (= [true false] @settings))))
 
 (deftest engine-observability-streams-bounded-records-after-native-cleanup
-  (let [records (atom [])
+  (if-not engine-callback-supported?
+    (is true "engine callbacks require Jolt 0.8.28+")
+    (let [records (atom [])
         freed? (atom false)
         original-free hffi/run-free!
         result
@@ -131,11 +137,13 @@
     (is (some #(str/includes? % "\"type\":\"test_case\"") @records))
     (is (some #(str/includes? % "\"type\":\"info\"") @records))
     (is (some #(str/includes? % "engine/observed") @records))
-    (is (every? #(str/includes? % "\"arguments\":{}")
-                (filter #(str/includes? % "\"type\":\"test_case\"") @records)))))
+      (is (every? #(str/includes? % "\"arguments\":{}")
+                  (filter #(str/includes? % "\"type\":\"test_case\"") @records))))))
 
 (deftest engine-observability-redacts-before-calling-consumer
-  (let [records (atom [])
+  (if-not engine-callback-supported?
+    (is true "engine callbacks require Jolt 0.8.28+")
+    (let [records (atom [])
         result (h/run-test!
                 (assoc run-opts
                        :engine-observability
@@ -144,16 +152,18 @@
                 (fn [_] true))]
     (is (:passed? result))
     (is (seq @records))
-    (is (every? #{"redacted"} @records))))
+      (is (every? #{"redacted"} @records)))))
 
 (deftest engine-observability-enforces-native-record-bound
-  (let [error (error-of
+  (if-not engine-callback-supported?
+    (is true "engine callbacks require Jolt 0.8.28+")
+    (let [error (error-of
                #(h/run-test!
                  (assoc run-opts
                         :engine-observability
                         {:record-fn identity :max-record-bytes 1})
                  (fn [_] true)))]
-    (is (= :hegel.ffi/observation-record-too-large (:type (ex-data error))))))
+      (is (= :hegel.ffi/observation-record-too-large (:type (ex-data error)))))))
 
 (deftest missed-coverage-is-not-a-native-counterexample
   (let [calls (atom 0)

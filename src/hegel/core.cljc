@@ -436,7 +436,7 @@
      :bytes (:bytes @capture)}))
 
 (defn- with-engine-observability [config call]
-  (if-let [record-fn (:record-fn config)]
+  (if (:record-fn config)
     (let [capture (atom {:bytes 0 :records []})
           result (hffi/with-observability-callback
                   (:max-record-bytes config)
