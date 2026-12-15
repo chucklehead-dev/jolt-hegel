@@ -1,13 +1,12 @@
 (ns reference.java-clojure-test
   (:require [clojure.test :as t]
             [hegel-clj.clojure-test :as ht]
-            [hegel-clj.generator :as g])
-  (:import (dev.hegel Database)))
+            [hegel-clj.generator :as g]))
 
 (t/deftest generator-exception-is-not-silent
   (ht/with {:test-cases 10
             :seed 1
-            :database (Database/disabled)
+            :database (dev.hegel.Database/disabled)
             :verbosity :quiet}
     [generated (g/composite
                 (throw (ex-info "reference generator exploded"
