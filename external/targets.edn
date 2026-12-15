@@ -7,5 +7,5 @@
               :sha "6105ad194ab5f52c255fe475fb20c59f0dde64e9"}
   :yyjson {:url "https://github.com/jlt-commons/yyjson-jolt"
            :sha "e9562890a5f74b1cfd8added087860e7533df605"}
-  :writ {:url "https://github.com/jlt-commons/writ"
-         :sha "1a6fb040574d9d96b49431d08abfca7feb863403"}}}
+  :writ {:url "https://github.com/casselc/writ"
+         :sha "4f9b20f383f4cb98facaebee45f41547d7d2c0a5"}}}

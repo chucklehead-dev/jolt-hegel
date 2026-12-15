@@ -1,8 +1,9 @@
 (ns pilot.writ.explorer
-  "Pinned experiment for the proposed Writ explorer-plan boundary.
+  "Pack-local execution experiment over Writ's versioned graph descriptor.
 
-  This is deliberately pack-local until Writ exposes a versioned graph
-  descriptor. It must not become a second public graph DSL in jolt-hegel."
+  Writ now owns the declared topology. This namespace remains local because
+  type-state execution still needs a Writ-owned runtime classification seam;
+  it must not become a second public graph DSL in jolt-hegel."
   (:refer-clojure :exclude [run!])
   (:require [clojure.string :as str]
             [hegel.core :as h]

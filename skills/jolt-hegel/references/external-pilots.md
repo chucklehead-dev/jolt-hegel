@@ -37,8 +37,9 @@ The maintained examples and commands are in the repository's
 [manifest](../../../external/targets.edn) pins Instaparse, yyjson-jolt and Writ.
 The Writ pack compares one deterministic behavior graph with a Hegel stateful
 model and validates the minimized Hegel failure path as a `writ.trace`; the
-[integration boundary](../../../docs/WRIT_INTEGRATION.md) keeps registry access
-exact-SHA-pinned until Writ exposes defensive topology and semantic callbacks.
+[integration boundary](../../../docs/WRIT_INTEGRATION.md) consumes Writ's
+versioned defensive topology descriptor. Type-state execution remains
+exact-SHA-pinned and pack-local until Writ exposes a semantic runtime callback.
 The [study results](../../../external/study/RESULTS.md) distinguish reference runs,
 agent reports and independently rerun evidence. Existing blobs retain their
 original source revision and must not be relabelled after a change.

@@ -4,39 +4,38 @@ The maintained Writ pilot answers two separate questions:
 
 1. Can Hegel evidence be exchanged with Writ? `hegel.writ` projects successful
    histories and confirmed failure journals as Writ v1 paths.
-2. Can Hegel explore and shrink Writ state graphs? The pilot demonstrates that
-   workflow for one pinned graph, but the general integration needs a stable
-   descriptor from Writ before it belongs in jolt-hegel's public API.
+2. Can Hegel explore Writ state graphs? The pilot demonstrates that
+   workflow for one pinned graph through Writ's versioned descriptor. Generic
+   type-state execution still needs a Writ-owned runtime classification seam.
 
 ## Current qualified experiment
 
-The external pack uses Writ commit `1a6fb040574d9d96b49431d08abfca7feb863403`
-and Jolt 0.8.34. It checks the same counter under Writ's graph walker and a
-pack-local Hegel explorer. The correct implementation passes. A planted step
-from `[:High 95]` to invalid `[:High 96]` fails both; Hegel shrinks it to the
-23 commands required to reach the defect, and its projected failure path passes
-`writ.trace/valid!`.
+The external pack uses the seam prototype from the `casselc/writ` fork at
+commit `4f9b20f383f4cb98facaebee45f41547d7d2c0a5` and Jolt 0.8.34. It checks the
+same counter under Writ's graph walker and a pack-local Hegel explorer. The
+correct implementation passes. A planted step from `[:High 95]` to invalid
+`[:High 96]` fails both; the deterministic run records the 23-command failing
+prefix required to reach the defect, and its projected failure path passes
+`writ.trace/valid!`. A second control lands from High in `[:Low 0]`, which is a
+valid state but an invalid target for that edge; Hegel must reject that too.
 
-The pack reads `writ.spec/registry` and `writ.spec.graph/graph-edges` only behind
-that exact source pin. It extracts topology, then uses a manually authored
-semantic adapter for the counter's Low/High refinements. It groups all edges
-for one operation into one Hegel rule. Low and High therefore remain one `step`
-rule; splitting them would let swarm selection remove a mandatory part of the
-path.
+The pack reads topology only through `writ.spec/graph-descriptors`; it no longer
+reads Writ's registry or graph internals. It rejects descriptor features the
+counter adapter does not support, then uses a manually authored semantic
+adapter for the Low/High refinements. All declared edges for one operation are
+one Hegel rule. Low and High therefore remain one `step` rule; splitting them
+would let swarm selection remove a mandatory part of the path.
 
-This internal access is qualification scaffolding, not a supported consumer
-recipe.
+## Implemented descriptor seam
 
-## Required Writ seam
-
-The smallest supportable upstream addition is a public defensive projection:
+The fork prototype adds the smallest supportable public defensive projection:
 
 ```clojure
 (writ.spec/graph-descriptors 'shop.core-spec)
 (writ.spec/graph-descriptors 'shop.core-spec {:target 'shop.broken})
 ```
 
-It should return data rather than Writ's registry entry or compiled closures:
+It returns data rather than Writ's registry entry or compiled closures:
 
 ```clojure
 {:writ/graph-descriptors 1
@@ -47,25 +46,33 @@ It should return data rather than Writ's registry entry or compiled closures:
    :kind :type-state
    :states [{:id :low :type 'Low}
             {:id :high :type 'High}]
-   :start {:state :low :value [:Low 0]}
+   :start [:low [:Low 0]]
    :final []
    :rules
-   [{:id [:low 'step 0]
+   [{:id [:low 'step 0 [] 0]
      :from :low
      :operation {:name 'step
                  :target 'shop.core
+                 :kind :target
+                 :arity 1
                  :state-position 0
-                 :argument-types []}
-     :targets [:low :high]
-     :guard nil
-     :guard-false {:kind :keep}}]
+                 :arguments []}
+     :targets [:low :high]}]
    :invariants []
    :testing {:runs 50 :depth 30}
-   :capabilities #{:stepwise}}]}
+   :features #{}
+   :execution :adapter-required
+   :capabilities #{:declarative}}]}
 ```
 
-The data descriptor alone is insufficient to reproduce Writ's refinement and
-invariant semantics safely. Writ should also expose a versioned in-process
+The data descriptor deliberately retains source forms only as display and
+provenance metadata; consumers must not evaluate them as Writ semantics. It
+distinguishes guards, guarded cases, frames, actor roles, model operations,
+projections, and fixed or generated arguments so adapters can reject unsupported
+features explicitly.
+
+The descriptor alone is insufficient to reproduce Writ's refinement and
+invariant semantics safely. A later Writ API should expose a versioned in-process
 semantic operation—either `state-graph-explorer-plan`, returning ephemeral
 `apply!` callbacks, or a `classify-and-check` callback associated with a
 descriptor. Writ must own state classification, operation qualification and

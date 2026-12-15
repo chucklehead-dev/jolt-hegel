@@ -52,11 +52,15 @@ mutations, not claims that the pinned targets have those defects.
 Each Instaparse and yyjson positive run requests 200 valid cases, seed 424242,
 no database, and `:phases [:generate]`. The deterministic Writ/Hegel comparison
 uses one 30-step case, with coverage requiring the grouped `step` rule to apply.
+It reads graph topology through Writ's versioned `graph-descriptors` API and
+keeps only the refinement-classification callback pack-local.
 Named coverage requirements ensure important input categories or commands
 occurred; reports retain actual hit counts. This is presence evidence, not
 exhaustive coverage or a distribution-quality guarantee.
-Control runs enable normal shrinking/confirmation and must fail at the intended
-assertion without flakiness. An unexpected crash does not satisfy a control.
+The property-pack control runs enable normal shrinking and confirmation. The
+deterministic Writ control uses generation only and checks the complete failing
+prefix. Every control must fail at the intended assertion without flakiness; an
+unexpected crash does not satisfy it.
 
 The script then launches a **new process** for replay. The property packs reject
 a deliberately mismatched generator revision without executing the body and

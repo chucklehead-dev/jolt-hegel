@@ -5,11 +5,11 @@
             [hegel.writ :as hegel-writ]
             [pilot.writ.counter :as counter]
             [pilot.writ.counter-drift :as drift]
+            [pilot.writ.counter-wrong-edge :as wrong-edge]
             [pilot.writ.counter-spec]
             [pilot.writ.explorer :as explorer]
             [pilot.runner :as runner]
             [writ.spec :as spec]
-            [writ.spec.graph :as writ-graph]
             [writ.trace :as writ-trace]))
 
 (def run-options
@@ -36,39 +36,57 @@
     nil))
 
 (defn- counter-plan [step]
-  ;; This exact-SHA experiment is the only place that reads Writ's registry.
-  ;; A supported adapter requires the versioned public descriptor proposed in
-  ;; docs/WRIT_INTEGRATION.md.
-  (let [[graph graph-data :as raw]
-        (first (:graphs (get @spec/registry 'pilot.writ.counter-spec)))
-        edges (vec (writ-graph/graph-edges raw))
-        grouped (group-by :f edges)]
+  ;; Writ owns topology and feature classification. Type-state execution is
+  ;; still a pack-local semantic adapter until Writ exposes a runtime operation
+  ;; for target-aware landing classification.
+  (let [descriptor (spec/graph-descriptors 'pilot.writ.counter-spec)
+        graph-data (first (:graphs descriptor))
+        rules (:rules graph-data)
+        grouped (group-by #(get-in % [:operation :name]) rules)]
     (require! :writ-plan-shape
-              (and (= 'counter graph)
+              (and (= 1 (:writ/graph-descriptors descriptor))
+                   (= 'counter (:id graph-data))
+                   (= 'pilot.writ.counter (:target descriptor))
+                   (= :type-state (:kind graph-data))
+                   (= #{:declarative} (:capabilities graph-data))
+                   (= :adapter-required (:execution graph-data))
+                   (empty? (:features graph-data))
+                   (empty? (:invariants graph-data))
+                   (empty? (:final graph-data))
                    (= [:low [:Low 0]] (:start graph-data))
-                   (= 30 (:depth graph-data))
+                   (= 30 (get-in graph-data [:testing :depth]))
                    (= #{'step} (set (keys grouped)))
-                   (every? (comp empty? :args) edges))
-              {:graph raw :edges edges})
+                   (every? #(and (= :target (get-in % [:operation :kind]))
+                                 (= 'pilot.writ.counter (get-in % [:operation :target]))
+                                 (empty? (get-in % [:operation :arguments])))
+                           rules))
+              {:descriptor descriptor})
     {:writ/explorer-plan 1
      :kind :state-graph
-     :graph graph
+     :graph (:id graph-data)
      :initial {:state (first (:start graph-data))
                :value (second (:start graph-data))}
-     :max-steps (:depth graph-data)
-     :states (set (keys (:states graph-data)))
+     :max-steps (get-in graph-data [:testing :depth])
+     :states (set (map :id (:states graph-data)))
      ;; Edges for one operation are one Hegel rule. Splitting Low and High
      ;; would let swarm selection remove a mandatory half of this path.
      :rules
      (mapv
       (fn [[operation operation-edges]]
-        (let [apply-step
-              (fn [{:keys [value]}]
-                (let [actual (step value)]
-                  (if-let [landing (state-id actual)]
+        (let [allowed-targets
+              (reduce (fn [allowed {:keys [from targets]}]
+                        (update allowed from (fnil into #{}) targets))
+                      {} operation-edges)
+              apply-step
+              (fn [{:keys [state value]}]
+                (let [actual (step value)
+                      landing (state-id actual)]
+                  (if (contains? (get allowed-targets state #{}) landing)
                     {:state landing :value actual}
-                    (throw (ex-info "counter left its declared Writ state"
+                    (throw (ex-info "counter violated its declared Writ edge"
                                     {:hegel/origin "writ/counter-invalid-landing"
+                                     :from state
+                                     :allowed (get allowed-targets state #{})
                                      :actual actual})))))]
           {:id (str operation)
            :from (set (map :from operation-edges))
@@ -110,7 +128,9 @@
                              (assoc writ-opts :target 'pilot.writ.counter-drift))
         hegel-good (hegel-result counter/step)
         hegel-bad (hegel-result drift/step)
+        hegel-wrong-edge (hegel-result wrong-edge/step)
         failure (first (:failures hegel-bad))
+        wrong-edge-failure (first (:failures hegel-wrong-edge))
         events (journal/fixture failure)
         trace (hegel-writ/failure->trace failure)]
     (require! :writ-good (:ok writ-good) (graph-result writ-good))
@@ -135,6 +155,13 @@
                    (:reproduced? failure)
                    (not (:caveat failure)))
               (select-keys hegel-bad [:status :failures :stateful-coverage]))
+    (require! :hegel-valid-state-wrong-edge
+              (and (= :failed (:status hegel-wrong-edge))
+                   (= "writ/counter-invalid-landing" (:origin wrong-edge-failure))
+                   (= [:Low 0] (:actual (ex-data (:exception wrong-edge-failure))))
+                   (= :high (:from (ex-data (:exception wrong-edge-failure))))
+                   (= #{:high} (:allowed (ex-data (:exception wrong-edge-failure)))))
+              (select-keys hegel-wrong-edge [:status :failures :stateful-coverage]))
     (require! :minimal-command-path (= 23 (count events)) events)
     (require! :writ-trace (= trace (writ-trace/valid! trace)) trace)
     {:writ {:good (select-keys writ-good [:ok])
@@ -144,7 +171,11 @@
                    :bad {:status (:status hegel-bad)
                          :origin (:origin failure)
                          :invalid-state (:actual (ex-data (:exception failure)))
-                         :commands (count events)}}
+                         :commands (count events)}
+                   :valid-state-wrong-edge
+                   {:status (:status hegel-wrong-edge)
+                    :origin (:origin wrong-edge-failure)
+                    :landing (:actual (ex-data (:exception wrong-edge-failure)))}}
      :trace trace}))
 
 (defn -main [mode output]
@@ -161,5 +192,8 @@
         (require! :saved-trace (= trace (writ-trace/valid! trace)) trace)
         (require! :saved-invalid-state
                   (= [:High 96] (get-in report [:exploration :bad :invalid-state]))
+                  report)
+        (require! :saved-wrong-edge
+                  (= [:Low 0] (get-in report [:exploration :valid-state-wrong-edge :landing]))
                   report)
         (println "PASS saved Hegel path remains a valid Writ trace:" path)))))
