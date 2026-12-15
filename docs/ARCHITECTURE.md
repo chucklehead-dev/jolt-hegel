@@ -30,7 +30,7 @@ confined to resource/process discovery and a narrow native boundary.
 | `hegel.stateful` | Rules, invariants, swarm-driven state machines, and pools |
 | `hegel.stateful.journal` | Bounded command capture and terminal comparisons inside a property |
 | `hegel.stateful.history` | Engine-free history validation, legacy conversion, and ordered scenario matching |
-| `hegel.writ` | Dependency-free projection of stateful histories and failure journals into Writ v1 paths |
+| `hegel.writ` | Dependency-free Writ v1 trace projection and value-state descriptor adapter |
 | `hegel.clojure-test` | `clojure.test` capture and final publication |
 | `hegel.report` | Framework-independent counting and reporting |
 | `hegel.malli` | Optional Malli AST adapter built from shared generators |

@@ -5,8 +5,9 @@ The maintained Writ pilot answers two separate questions:
 1. Can Hegel evidence be exchanged with Writ? `hegel.writ` projects successful
    histories and confirmed failure journals as Writ v1 paths.
 2. Can Hegel explore Writ state graphs? The pilot demonstrates that
-   workflow for one pinned graph through Writ's versioned descriptor. Generic
-   type-state execution still needs a Writ-owned runtime classification seam.
+   workflow through Writ's versioned descriptor. Value-state graphs use a
+   dependency-free public adapter; generic type-state execution still needs a
+   Writ-owned runtime classification seam.
 
 ## Current qualified experiment
 
@@ -18,6 +19,14 @@ correct implementation passes. A planted step from `[:High 95]` to invalid
 prefix required to reach the defect, and its projected failure path passes
 `writ.trace/valid!`. A second control lands from High in `[:Low 0]`, which is a
 valid state but an invalid target for that edge; Hegel must reject that too.
+
+The pack also qualifies a value-state turnstile whose state and event domains
+are inferred from Writ data declarations. `hegel.writ/value-state-machine`
+compiles its descriptor into one Hegel rule per event. The correct target
+passes; a planted `Kick` then `Coin` history fails because an unlisted event
+must keep Broken but the target returns Unlocked. Writ independently checks all
+12 state/event pairs, while Hegel supplies generated-history and replay
+evidence. Neither result is mislabeled as the other.
 
 The pack reads topology only through `writ.spec/graph-descriptors`; it no longer
 reads Writ's registry or graph internals. It rejects descriptor features the
@@ -80,11 +89,18 @@ structured invalid-landing evidence. A companion adapter can combine that
 semantic operation with the defensive topology data. jolt-hegel should own
 sequence generation, shrinking, replay, rule coverage, and bounded journals.
 
-Value-state descriptors should expose resolved state and event domains plus an
-explicit `:default-transition :keep`. Behavior graphs should initially expose
-routing with `:capabilities #{:whole-run}`; joins, environment events, nested
-specs, shared variables, effects, liveness and concurrency are not faithfully
-representable as independent rules from routing data alone.
+Value-state descriptors expose resolved state and event domains plus an
+explicit `:default-transition :keep`. `hegel.writ/value-state-machine` validates
+the complete v1 envelope, resolves the declared operation once, and returns an
+ordinary `hegel.stateful` machine plus rule/event provenance. It checks explicit
+transitions and default keeps along generated histories. Its provenance states
+that it does not establish exhaustive state/event coverage, final reachability,
+or path constraints; Writ remains authoritative for those checks.
+
+Behavior graphs expose routing with `:capabilities #{:whole-run}`; joins,
+environment events, nested specs, shared variables, effects, liveness and
+concurrency are not faithfully representable as independent rules from routing
+data alone.
 
 ## Deliberate limits
 
@@ -101,7 +117,7 @@ The existing Writ walker, model checker and proof stages remain authoritative.
 Hegel exploration supplements them and reports `:evidence :generated`; a pass
 must never upgrade an unproved Writ obligation.
 
-## Qualification still required before a public adapter
+## Qualification still required before a type-state adapter
 
 A public integration should demonstrate:
 

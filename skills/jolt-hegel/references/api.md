@@ -13,7 +13,7 @@
 - [Core controls](#core-controls)
 - [Observations and coverage](#observations-and-coverage)
 - [Stateful testing](#stateful-testing)
-  - [Writ trace projection](#writ-trace-projection)
+  - [Writ integration](#writ-integration)
 - [Semantic trace rules](#semantic-trace-rules)
 - [Canonical event profile](#canonical-event-profile)
 - [Bounded linearizability](#bounded-linearizability)
@@ -634,7 +634,7 @@ first.
 invariant. Invalid state-machine declarations are setup errors: they abort the
 run immediately instead of becoming counterexamples to shrink.
 
-### Writ trace projection
+### Writ integration
 
 `hegel.writ` projects a validated successful stateful history, or a confirmed
 failure journal, into Writ's version-1 trace data without making Writ a runtime
@@ -659,6 +659,32 @@ know the input, passed value, or terminal outcome semantics of a particular
 Writ behavior graph. Use the projection for display, corpus exchange, and
 regression evidence; graph-aware replay belongs in a later graph compiler.
 Consumers that already supply Writ can call `writ.trace/valid!` on the result.
+
+`value-state-machine` consumes the complete version-1 descriptor envelope and
+adds no Writ dependency:
+
+```clojure
+(let [{:keys [machine provenance]}
+      (hw/value-state-machine
+       (writ.spec/graph-descriptors 'screens.core-spec)
+       {:graph 'screens
+        :resolve-operation
+        (fn [{:keys [target name]}]
+          (requiring-resolve (symbol (str target) (str name))))})]
+  (hs/run! machine))
+```
+
+The resolver runs exactly once after descriptor validation. The machine has one
+stable rule per event and checks the explicit transition, or the current state
+when Writ's `:default-transition` is `:keep`. Mismatches and target throws have
+distinct stable origins. When wrapped in `journal/run!` or `history!`, rules
+record only `:matched`, `:mismatch`, or `:threw`; raw states and events are not
+automatically serialized. `:provenance :rule-events` maps rule IDs back to
+events.
+
+This is generated-history evidence. `:provenance :not-checked` explicitly names
+exhaustive state/event pairs, final reachability, and path constraints; Writ's
+own check remains authoritative for those semantics.
 
 ### Value pools
 

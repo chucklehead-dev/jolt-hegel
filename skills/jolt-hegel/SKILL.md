@@ -235,6 +235,10 @@ Use `hegel.writ/history->trace` or `failure->trace` when the consumer needs a
 Writ v1 path for display or corpus exchange. These generic projections are not
 Writ `recorded` graph runs; do not claim graph replay semantics without a
 graph-aware adapter.
+Use `hegel.writ/value-state-machine` with a complete Writ v1 descriptor when a
+value-state graph should drive generated histories. Keep Writ's exhaustive
+pair, final-reachability, and path checks enabled; the returned provenance names
+those deliberate limits.
 Keep a separate
 independent corpus pin when promoting the result. On v0.7.0, use string rule
 IDs in scenario patterns and the declaration’s original key in coverage

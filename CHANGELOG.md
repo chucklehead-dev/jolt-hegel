@@ -9,11 +9,14 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 - Project successful stateful histories and confirmed failure journals into
   dependency-free Writ v1 path data with `hegel.writ`. The generic projection
   retains caller-projected command evidence but deliberately does not claim
-  Writ `recorded` graph replay semantics. A pinned Writ/Jolt 0.8.34 external
-  pilot compares a valid counter graph and a rare planted transition defect.
-  Its pack-local explorer-plan experiment groups one operation across source
-  states, rejects malformed plans before native work, and records generated
-  evidence without adding a public graph API ahead of a stable Writ seam.
+  Writ `recorded` graph replay semantics.
+- Compile Writ v1 value-state descriptors into ordinary Hegel state machines
+  with `hegel.writ/value-state-machine`. The dependency-free adapter validates
+  the envelope before resolving its operation, checks explicit transitions and
+  default keeps, records bounded outcome-only journals, and reports exactly
+  which exhaustive and structural Writ semantics remain unchecked. A pinned
+  Writ/Jolt 0.8.34 pilot qualifies both this adapter and the separate pack-local
+  type-state experiment against planted transition defects.
 
 ## [0.10.0] - 2026-12-15
 

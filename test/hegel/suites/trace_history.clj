@@ -422,7 +422,7 @@
 
 (defn writ-trace-projection [context]
   (let [result (t/run-tests 'hegel.writ-test)]
-    (support/check! context "Writ trace projection contracts"
+    (support/check! context "Writ integration contracts"
                     (zero? (+ (:fail result) (:error result))))))
 
 (defn event-contract-characterization [context]

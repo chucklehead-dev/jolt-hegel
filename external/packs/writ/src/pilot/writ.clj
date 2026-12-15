@@ -1,6 +1,7 @@
 (ns pilot.writ
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
+            [hegel.core :as h]
             [hegel.stateful.journal :as journal]
             [hegel.writ :as hegel-writ]
             [pilot.writ.counter :as counter]
@@ -8,6 +9,9 @@
             [pilot.writ.counter-wrong-edge :as wrong-edge]
             [pilot.writ.counter-spec]
             [pilot.writ.explorer :as explorer]
+            [pilot.writ.turnstile :as turnstile]
+            [pilot.writ.turnstile-drift :as turnstile-drift]
+            [pilot.writ.turnstile-spec]
             [pilot.runner :as runner]
             [writ.spec :as spec]
             [writ.trace :as writ-trace]))
@@ -20,6 +24,14 @@
    :phases [:generate]
    :stateful-coverage
    {:rules {"step" {:min-applied 23 :min-applied-cases 1}}}})
+
+(def value-run-options
+  {:test-cases 80
+   :seed 424242
+   :database ""
+   :verbosity :quiet
+   :phases [:generate]
+   :stateful-step-count 6})
 
 (defn- require! [label predicate evidence]
   (when-not predicate
@@ -99,6 +111,22 @@
 (defn- graph-result [result]
   (first (:graphs result)))
 
+(defn- turnstile-result [operation]
+  (let [descriptor (spec/graph-descriptors 'pilot.writ.turnstile-spec)
+        {:keys [machine provenance]}
+        (hegel-writ/value-state-machine
+         descriptor
+         {:resolve-operation
+          (fn [declared]
+            (require! :turnstile-operation
+                      (= {:name 'step :target 'pilot.writ.turnstile} declared)
+                      declared)
+            operation)})]
+    {:descriptor descriptor
+     :provenance provenance
+     :result (h/run-test! value-run-options
+                          (fn [_] (journal/run! {} machine)))}))
+
 (defn- run-pilot []
   (let [good-plan (counter-plan counter/step)
         callback-called? (atom false)
@@ -126,11 +154,18 @@
         writ-good (spec/check 'pilot.writ.counter-spec writ-opts)
         writ-bad (spec/check 'pilot.writ.counter-spec
                              (assoc writ-opts :target 'pilot.writ.counter-drift))
+        turnstile-writ-good (spec/check 'pilot.writ.turnstile-spec writ-opts)
+        turnstile-writ-bad
+        (spec/check 'pilot.writ.turnstile-spec
+                    (assoc writ-opts :target 'pilot.writ.turnstile-drift))
         hegel-good (hegel-result counter/step)
         hegel-bad (hegel-result drift/step)
         hegel-wrong-edge (hegel-result wrong-edge/step)
         failure (first (:failures hegel-bad))
         wrong-edge-failure (first (:failures hegel-wrong-edge))
+        turnstile-good (turnstile-result turnstile/step)
+        turnstile-bad (turnstile-result turnstile-drift/step)
+        turnstile-failure (first (get-in turnstile-bad [:result :failures]))
         events (journal/fixture failure)
         trace (hegel-writ/failure->trace failure)]
     (require! :writ-good (:ok writ-good) (graph-result writ-good))
@@ -142,6 +177,13 @@
                    (= :failed (:status (graph-result writ-bad)))
                    (str/includes? (:message writ-bad) "[:High 96]"))
               (select-keys writ-bad [:ok :message :graphs]))
+    (require! :writ-turnstile-good
+              (:ok turnstile-writ-good)
+              turnstile-writ-good)
+    (require! :writ-turnstile-drift
+              (and (not (:ok turnstile-writ-bad))
+                   (str/includes? (:message turnstile-writ-bad) "[:Unlocked]"))
+              (select-keys turnstile-writ-bad [:ok :message :machines]))
     (require! :hegel-good (:passed? hegel-good)
               (select-keys hegel-good [:status :failures :stateful-coverage]))
     (require! :grouped-operation-coverage
@@ -162,6 +204,19 @@
                    (= :high (:from (ex-data (:exception wrong-edge-failure))))
                    (= #{:high} (:allowed (ex-data (:exception wrong-edge-failure)))))
               (select-keys hegel-wrong-edge [:status :failures :stateful-coverage]))
+    (require! :hegel-turnstile-good
+              (get-in turnstile-good [:result :passed?])
+              (:result turnstile-good))
+    (require! :hegel-turnstile-default-keep-drift
+              (let [data (ex-data (:exception turnstile-failure))]
+                (and (= :failed (get-in turnstile-bad [:result :status]))
+                     (= "hegel.writ/value-state-mismatch" (:origin turnstile-failure))
+                     (= [:Broken] (:state data))
+                     (= [:Coin] (:event data))
+                     (= [:Broken] (:expected data))
+                     (= [:Unlocked] (:actual data))
+                     (false? (:listed? data))))
+              (:result turnstile-bad))
     (require! :minimal-command-path (= 23 (count events)) events)
     (require! :writ-trace (= trace (writ-trace/valid! trace)) trace)
     {:writ {:good (select-keys writ-good [:ok])
@@ -176,6 +231,15 @@
                    {:status (:status hegel-wrong-edge)
                     :origin (:origin wrong-edge-failure)
                     :landing (:actual (ex-data (:exception wrong-edge-failure)))}}
+     :value-state
+     {:good (select-keys (:result turnstile-good) [:status])
+      :bad {:status (get-in turnstile-bad [:result :status])
+            :origin (:origin turnstile-failure)
+            :state (:state (ex-data (:exception turnstile-failure)))
+            :event (:event (ex-data (:exception turnstile-failure)))
+            :expected (:expected (ex-data (:exception turnstile-failure)))
+            :actual (:actual (ex-data (:exception turnstile-failure)))}
+      :provenance (:provenance turnstile-good)}
      :trace trace}))
 
 (defn -main [mode output]
@@ -195,5 +259,11 @@
                   report)
         (require! :saved-wrong-edge
                   (= [:Low 0] (get-in report [:exploration :valid-state-wrong-edge :landing]))
+                  report)
+        (require! :saved-value-state-control
+                  (= {:state [:Broken] :event [:Coin]
+                      :expected [:Broken] :actual [:Unlocked]}
+                     (select-keys (get-in report [:value-state :bad])
+                                  [:state :event :expected :actual]))
                   report)
         (println "PASS saved Hegel path remains a valid Writ trace:" path)))))

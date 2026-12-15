@@ -1,6 +1,8 @@
 (ns hegel.writ-test
   (:require [clojure.edn :as edn]
             [clojure.test :refer [deftest is testing]]
+            [hegel.core :as h]
+            [hegel.stateful :as hs]
             [hegel.stateful.journal :as journal]
             [hegel.writ :as writ]))
 
@@ -88,3 +90,183 @@
     (is (= "store/durable" (get-in trace [:meta :hegel/origin])))
     (is (= events (mapv :value (:states trace))))
     (is (not (.contains (pr-str trace) "secret exception text")))))
+
+(def turnstile-descriptor
+  {:writ/graph-descriptors 1
+   :spec 'example.turnstile-spec
+   :target 'example.turnstile
+   :graphs
+   [{:id 'turnstile
+     :kind :value-state
+     :operation {:name 'step :target 'example.turnstile}
+     :states [[:Locked] [:Unlocked] [:Broken]]
+     :events [[:Coin] [:Push] [:Kick] [:Repair]]
+     :start [:Locked]
+     :final [[:Locked]]
+     :default-transition :keep
+     :rules [{:id [[:Locked] [:Coin]] :from [:Locked] :event [:Coin] :to [:Unlocked]}
+             {:id [[:Locked] [:Kick]] :from [:Locked] :event [:Kick] :to [:Broken]}
+             {:id [[:Unlocked] [:Push]] :from [:Unlocked] :event [:Push] :to [:Locked]}
+             {:id [[:Unlocked] [:Kick]] :from [:Unlocked] :event [:Kick] :to [:Broken]}]
+     :path-constraints {:before [[[:Locked] [:Unlocked]]]}
+     :capabilities #{:stepwise :exhaustive-domain}}]})
+
+(defn- turnstile-step [state event]
+  (get { [[:Locked] [:Coin]] [:Unlocked]
+         [[:Locked] [:Kick]] [:Broken]
+         [[:Unlocked] [:Push]] [:Locked]
+         [[:Unlocked] [:Kick]] [:Broken]}
+       [state event] state))
+
+(defn- repair-unlocks [state event]
+  (if (= [:Repair] event) [:Unlocked] (turnstile-step state event)))
+
+(def value-state-run-options
+  {:seed 424242 :test-cases 50 :stateful-step-count 6 :database "" :verbosity :quiet})
+
+(deftest value-state-descriptors-compile-to-ordinary-state-machines
+  (let [resolved (atom [])
+        compiled (writ/value-state-machine
+                  turnstile-descriptor
+                  {:resolve-operation (fn [operation]
+                                        (swap! resolved conj operation)
+                                        #'turnstile-step)})]
+    (is (= [{:name 'step :target 'example.turnstile}] @resolved))
+    (is (= [:Locked] (get-in compiled [:machine :initial-state])))
+    (is (= ["writ/example.turnstile-spec/turnstile/event-0"
+            "writ/example.turnstile-spec/turnstile/event-1"
+            "writ/example.turnstile-spec/turnstile/event-2"
+            "writ/example.turnstile-spec/turnstile/event-3"]
+           (mapv :name (get-in compiled [:machine :rules]))))
+    (is (= [{:rule "writ/example.turnstile-spec/turnstile/event-0" :event [:Coin]}
+            {:rule "writ/example.turnstile-spec/turnstile/event-1" :event [:Push]}
+            {:rule "writ/example.turnstile-spec/turnstile/event-2" :event [:Kick]}
+            {:rule "writ/example.turnstile-spec/turnstile/event-3" :event [:Repair]}]
+           (get-in compiled [:provenance :rule-events])))
+    (is (= #{:all-state-event-pairs :final-reachability :path-constraints}
+           (get-in compiled [:provenance :not-checked])))
+    (is (:passed? (h/run-test! value-state-run-options
+                               (fn [_] (hs/run! (:machine compiled))))))))
+
+(deftest value-state-default-keeps-fail-with-structured-evidence-and-safe-journal
+  (let [{:keys [machine]}
+        (writ/value-state-machine turnstile-descriptor
+                                  {:resolve-operation (constantly repair-unlocks)})
+        result (h/run-test! value-state-run-options
+                            (fn [_] (journal/run! {} machine)))
+        failure (first (:failures result))
+        data (ex-data (:exception failure))
+        events (journal/fixture failure)]
+    (is (= :failed (:status result)))
+    (is (= "hegel.writ/value-state-mismatch" (:origin failure)))
+    (is (= [:Repair] (:event data)))
+    (is (= [:Locked] (:expected data)))
+    (is (= [:Unlocked] (:actual data)))
+    (is (false? (:listed? data)))
+    (is (= :mismatch (:outcome (last events))))
+    (is (every? #(every? #{:rule :outcome} (keys %)) events))))
+
+(deftest value-state-operation-errors-remain-distinct
+  (let [{:keys [machine]}
+        (writ/value-state-machine
+         turnstile-descriptor
+         {:resolve-operation (constantly (fn [_ _] (throw (ex-info "target boom" {}))))})
+        result (h/run-test! (assoc value-state-run-options :test-cases 1)
+                            (fn [_] (journal/run! {} machine)))
+        failure (first (:failures result))]
+    (is (= "hegel.writ/value-state-operation" (:origin failure)))
+    (is (= :threw (:outcome (last (journal/fixture failure)))))))
+
+(deftest invalid-value-state-descriptors-fail-before-resolution
+  (doseq [[reason descriptor opts]
+          [[:unsupported-version (assoc turnstile-descriptor :writ/graph-descriptors 2) {}]
+           [:duplicate-domain-value
+            (assoc-in turnstile-descriptor [:graphs 0 :events]
+                      [[:Coin] [:Coin]]) {}]
+           [:duplicate-transition
+            (update-in turnstile-descriptor [:graphs 0 :rules]
+                       conj (first (get-in turnstile-descriptor [:graphs 0 :rules]))) {}]
+           [:invalid-operation
+            (assoc-in turnstile-descriptor [:graphs 0 :operation :target] 'other.target) {}]
+           [:invalid-graph-id
+            (assoc-in turnstile-descriptor [:graphs 0 :id] nil) {}]]]
+    (let [calls (atom 0)
+          error (error-of #(writ/value-state-machine
+                            descriptor
+                            (merge {:resolve-operation (fn [_] (swap! calls inc) turnstile-step)}
+                                   opts)))]
+      (is (= reason (:reason (ex-data error))))
+      (is (zero? @calls)))))
+
+(deftest false-is-a-valid-value-state-and-final
+  (let [descriptor
+        {:writ/graph-descriptors 1
+         :spec 'example.boolean-spec
+         :target 'example.boolean
+         :graphs [{:id 'boolean
+                   :kind :value-state
+                   :operation {:name 'step :target 'example.boolean}
+                   :states [true false]
+                   :events [:toggle]
+                   :start false
+                   :final [false]
+                   :default-transition :keep
+                   :rules []
+                   :capabilities #{:stepwise :exhaustive-domain}}]}
+        compiled (writ/value-state-machine
+                  descriptor {:resolve-operation (constantly (fn [state _] state))})]
+    (is (false? (get-in compiled [:machine :initial-state])))
+    (is (= :passed
+           (:status (h/run-test! (assoc value-state-run-options :test-cases 1)
+                                 (fn [_] (hs/run! (:machine compiled)))))))))
+
+(deftest resolver-failures-retain-their-cause
+  (let [cause (ex-info "missing target" {:private :detail})
+        error (error-of #(writ/value-state-machine
+                          turnstile-descriptor
+                          {:resolve-operation (fn [_] (throw cause))}))]
+    (is (= :operation-resolution-failed (:reason (ex-data error))))
+    (is (identical? cause (ex-cause error)))))
+
+(deftest resolver-must-return-an-operation-not-a-callable-data-value
+  (let [error (error-of #(writ/value-state-machine
+                          turnstile-descriptor
+                          {:resolve-operation (constantly 'turnstile-step)}))]
+    (is (= :invalid-resolved-operation (:reason (ex-data error))))))
+
+(deftest resolved-operations-propagate-runner-control-signals
+  (testing "assumption rejection remains a rejected rule"
+    (let [{:keys [machine]}
+          (writ/value-state-machine
+           turnstile-descriptor
+           {:resolve-operation (constantly (fn [_ _] (h/assume! false)))})
+          result (h/run-test! (assoc value-state-run-options
+                                     :test-cases 1 :stateful-step-count 1)
+                              (fn [_] (hs/run! machine)))]
+      (is (:passed? result))
+      (is (not-any? #(= "hegel.writ/value-state-operation" (:origin %))
+                    (:failures result)))))
+  (testing "usage signals are not relabeled as operation defects"
+    (let [{:keys [machine]}
+          (writ/value-state-machine
+           turnstile-descriptor
+           {:resolve-operation
+            (constantly (fn [_ _]
+                          (throw (ex-info "bad setup" {:hegel/usage-error? true}))))})
+          error (error-of #(h/run-test! (assoc value-state-run-options
+                                               :test-cases 1 :stateful-step-count 1)
+                                        (fn [_] (hs/run! machine))))]
+      (is (:hegel/usage-error? (ex-data error)))
+      (is (not= "hegel.writ/value-state-operation"
+                (:hegel/origin (ex-data error)))))))
+
+(deftest value-state-graph-selection-is-explicit-when-ambiguous
+  (let [second-graph (assoc (first (:graphs turnstile-descriptor)) :id 'other)
+        descriptor (update turnstile-descriptor :graphs conj second-graph)
+        ambiguous (error-of #(writ/value-state-machine
+                              descriptor {:resolve-operation (constantly turnstile-step)}))
+        selected (writ/value-state-machine
+                  descriptor {:graph 'other
+                              :resolve-operation (constantly turnstile-step)})]
+    (is (= :ambiguous-value-graph (:reason (ex-data ambiguous))))
+    (is (= 'other (get-in selected [:provenance :graph])))))

@@ -35,10 +35,11 @@ relabeling an old replay blob.
 | JSON Unicode | Independent minimal/raw and fully escaped encoders, including surrogate pairs; compare both decodings with original input | Replace supplementary characters with U+FFFD |
 | JSON error offset | Raw NUL after a safe ASCII/multibyte prefix; independent UTF-8 byte count, plus successful subsequent parse | Use character count as a byte offset |
 | Writ state graph | Deterministic Low/High counter graph; compare valid and invalid states, verdicts, minimized Hegel path, and Writ trace validation | At the rare state `[:High 95]`, advance to invalid `[:High 96]` |
+| Writ value-state graph | Inferred turnstile state/event domains; Writ checks all pairs while Hegel explores histories and default keeps | After `Kick` reaches Broken, let unlisted `Coin` incorrectly unlock it |
 
-The Writ graph compiler remains pack-local and exact-SHA-pinned because Writ
-does not yet expose a versioned graph descriptor. The proposed stable boundary,
-and the features intentionally deferred, are documented in
+The type-state semantic adapter remains pack-local and exact-SHA-pinned because
+Writ does not yet expose runtime classification. Topology and value-state
+execution use the versioned descriptor boundary documented in
 [Writ integration](../docs/WRIT_INTEGRATION.md).
 
 The JSON identity contract deliberately excludes floats, BigDecimal, ratios,
