@@ -14,7 +14,7 @@ internal static class Program
         }
 
         Bridge.Load(args[0]);
-        Require("all descriptor symbols loaded", Bridge.ExpectedSymbols.Count == 233);
+        Require("all descriptor symbols loaded", Bridge.ExpectedSymbols.Count == 243);
         CheckLayouts();
         CheckMemory();
         CheckNativeCalls();

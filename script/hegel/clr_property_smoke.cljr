@@ -202,9 +202,9 @@
       (throw (ex-info "Clojure grammar DSL smoke failed" {:value value})))
     (println "PASS Clojure grammar DSL and Unicode literals"))
   (let [report (abi/backend-report)]
-    (require! "canonical ABI coverage is 233/233"
+    (require! "canonical ABI coverage is 243/243"
               (and (:supported? report)
-                   (= {:supported 233 :unsupported 0 :total 233}
+                   (= {:supported 243 :unsupported 0 :total 243}
                       (:summary report)))
               {:report report}))
   (check-primitive-and-composite-generators!)
