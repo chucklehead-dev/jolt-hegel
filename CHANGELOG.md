@@ -6,6 +6,15 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+- Upgrade the native engine to libhegel 0.53.6 and audit all 243 exported
+  functions, including the new observability settings, callbacks, phase masks,
+  and per-case data and metadata APIs.
+- Add bounded per-run engine observability. Callers can request native JSONL
+  files or receive records through `:engine-observability`, with explicit
+  phase selection, redaction, record-count, per-record, and total-byte limits.
+  Callback records are delivered only after the native run has been freed;
+  generated inputs are not serialized automatically.
+
 ## [0.9.2] - 2026-12-01
 
 - `journal/entry!` accepts a zero-argument function to construct expensive

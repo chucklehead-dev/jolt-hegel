@@ -7,4 +7,4 @@
 
 (def libhegel-version
   "The libhegel release whose C header and ABI this project targets."
-  "0.53.2")
+  "0.53.6")

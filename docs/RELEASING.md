@@ -6,7 +6,7 @@ not publishable until its public pull request and public `main` workflows pass.
 
 ## Current release
 
-The v0.9.2 release uses libhegel 0.53.2 and JDK 25 for JVM Clojure.
+The v0.9.2 release uses libhegel 0.53.2; current source targets 0.53.6 and JDK 25 for JVM Clojure.
 Jolt 0.8.32 is the primary release runtime with a 0.8.1 minimum lane.
 The annotated tag, source declaration and GitHub release identify 0.9.2.
 
@@ -88,6 +88,6 @@ full Linux x86_64 Jolt 0.8.1 minimum-version lane; the release workflow uses
 The ordinary Linux asset is required; the static Linux asset has neither
 dynamic-library loading nor the libffi route required by libhegel aggregates.
 JVM Clojure uses `org.babashka/ffi` 0.1.3 and requires JDK 25 or later.
-libhegel 0.53.2 release hashes are pinned in `hegel.install`. Experimental CLR
+libhegel 0.53.6 release hashes are pinned in `hegel.install`. Experimental CLR
 CI pins ClojureCLR 1.12.6 and .NET 8. The release workflow also rejects a tag
 that does not match `hegel.version/jolt-hegel-version`.

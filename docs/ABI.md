@@ -10,9 +10,9 @@ authoritative header, named types, and named functions:
 ```clojure
 {:schema-version 1
  :library {:name "libhegel"
-           :version "0.53.2"
+           :version "0.53.6"
            :header {:repository "hegeldev/hegel"
-                    :tag "libhegel/0.53.2"
+                    :tag "libhegel/0.53.6"
                     :commit "..."
                     :path "libhegel/include/hegel.h"}}
  :types {...}
@@ -140,7 +140,7 @@ The report is intended for CI, diagnostics, and ABI upgrades. Application code
 should not branch on the route.
 
 The supported Jolt, Babashka, and JVM backends describe all functions in the
-current libhegel 0.53.2 descriptor. The jank and ClojureCLR generators also cover
+current libhegel 0.53.6 descriptor. The jank and ClojureCLR generators also cover
 the complete descriptor at code-generation time, but those hosts currently run
 focused experimental semantic suites rather than the full supported-host parity
 matrix. Descriptor coverage therefore answers "can this backend express every

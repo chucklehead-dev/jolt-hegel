@@ -49,6 +49,10 @@ That release targets libhegel 0.53.2, Jolt 0.8.31 and Babashka
 | Hegel 0.53 added temporal precision and calendar filters. | Time and datetime draws land directly on the selected clock tick. Date generation can select weekdays and months inside an inclusive range. The engine can target leap days, year boundaries and clock limits during exploration. |
 | Hegel 0.53.1 raised the minimum probability for sampled invariants to 1%. | The public state-machine API checks invariants on every eligible step. The 1% floor affects callers who explicitly select native sampling. |
 | Hegel 0.53.2 changed mutation shrinking. | After five consecutive continuations exhaust the recorded choices, the engine moves on from that mutation. Expensive properties can avoid repeat executions of an unproductive candidate. |
+| Hegel 0.53.3 corrected the `[0.0,-0.0]` floating-point bounds failure. | The native float32 and double regression now requires the ordinary invalid-argument result instead of an internal engine error. |
+| Hegel 0.53.4 made span-label ordering independent of label hashes. | Renaming a generator label no longer perturbs mutation selection through hash iteration. Seeds intentionally produce a one-time different sequence across this engine upgrade, so durable native replay remains version-pinned. |
+| Hegel 0.53.5 corrected statistics and unsatisfiable-run diagnostics. | Native statistics omit irrelevant nondeterminism handling and supplied test names reach unsatisfiable-run errors. |
+| Hegel 0.53.6 added per-case JSON observations and final run summaries. | `:engine-observability` exposes bounded native file or callback records, phase selection, deferred redaction, and safe static metadata without automatically serializing generated inputs. |
 
 ## Calendar and clock properties
 
@@ -90,7 +94,7 @@ depending on their date-time classes.
 ## Native data and replay across the upgrade
 
 Run the installer from the same Git checkout as the binding. It selects the
-0.53.2 library for the host and verifies the asset digest. Update any explicit
+0.53.6 library for the host and verifies the asset digest. Update any explicit
 `HEGEL_LIBHEGEL_LIBRARY` override to that release. A saved failure bundle
 whose manifest names an earlier engine version will report `:incompatible`.
 Keep the old deployment to replay its saved choices, or run the original
@@ -102,7 +106,7 @@ use the plain EDN input retained by `hegel.report/failure-fixtures`.
 
 | Area | Adoption |
 | --- | --- |
-| Native ABI | The descriptor covers the released 0.53.2 header (233 exported functions); UTF-8 views, owned strings, aggregate returns, state-machine builders and generated jank/CLR adapters migrated. |
+| Native ABI | The descriptor covers the released 0.53.6 header (243 exported functions); UTF-8 views, owned strings, aggregate returns, state-machine builders, observability callbacks, and generated jank/CLR adapters are audited. |
 | Capture and replay | Follow native capture/confirmation and blob replay; retain caveats; expose stop-on-first-failure and nondeterminism strictness. Strictness defaults to `:error`. |
 | FFI correctness | Check Jolt 0.8.27's stack-argument ABI probe when available. Older supported Jolt releases lack that probe. |
 | Native distribution | Optional `packaging/jolt` dependency uses lazy `:jolt/native`, a checksum-verified build task, and static archives on Linux/macOS. Preloaded/static symbols avoid redundant shared-library loading. |

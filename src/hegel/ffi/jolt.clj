@@ -212,6 +212,24 @@
 (def null ffi/null)
 (defn null? [pointer] (ffi/null? pointer))
 (defn with-native-scope [call] (call))
+(defn with-output-callback
+  "Keep a synchronous output callback alive for the full lexical call.
+
+  Resolve the callback API at use time so Jolt releases predating 0.8.28 can
+  still load jolt-hegel when engine observability is not requested."
+  [callback call]
+  (let [arena-fn (ns-resolve 'jolt.ffi 'confined-arena)
+        callback-fn (ns-resolve 'jolt.ffi 'callback)]
+    (when-not (and arena-fn callback-fn)
+      (throw (ex-info "engine observability callbacks require Jolt 0.8.28 or newer"
+                      {:type ::unsupported-output-callback
+                       :minimum-jolt-version "0.8.28"})))
+    (with-open [arena (arena-fn)]
+      (call (callback-fn arena
+                         (fn [_user-data data length]
+                           (callback data length))
+                         [:pointer :pointer :size_t]
+                         :void)))))
 (defn alloc [size] (ffi/alloc size))
 (defn free [pointer] (ffi/free pointer))
 (defn sizeof [type] (ffi/sizeof type))

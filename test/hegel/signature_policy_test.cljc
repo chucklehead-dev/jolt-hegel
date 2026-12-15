@@ -148,11 +148,11 @@
         types (abi/types)
         functions (abi/functions)]
     (is (= 1 (:schema-version descriptor)))
-    (is (= 233 (count functions))
+    (is (= 243 (count functions))
         "the canonical descriptor is the only inventory of libhegel functions")
-    (is (= 61 (count types)))
+    (is (= 63 (count types)))
     (is (= {:void 1 :boolean 1 :integer 9 :float 2 :string 1
-            :opaque 23 :struct 19 :function-pointer 5}
+            :opaque 23 :struct 19 :function-pointer 7}
            (frequencies (map :kind (vals types)))))
     (is (= 12 (count (filter #(contains? #{:boolean :integer :float} (:kind %))
                              (vals types))))
@@ -209,11 +209,11 @@
                                                  (:args function))
                                        function-id))
                                    functions))]
-    (is (= 798 (count argument-forms)))
-    (is (= {:pointer 600 :scalar 112 :by-value 80 :string 1 :callback 5}
+    (is (= 831 (count argument-forms)))
+    (is (= {:pointer 625 :scalar 114 :by-value 82 :string 1 :callback 9}
            (frequencies (map #(form-class types %) argument-forms))))
-    (is (= 233 (count return-forms)))
-    (is (= {:scalar 230 :pointer 1 :callback 1 :by-value 1}
+    (is (= 243 (count return-forms)))
+    (is (= {:scalar 240 :pointer 1 :callback 1 :by-value 1}
            (frequencies (map #(form-class types %) return-forms))))
     ;; Borrowed UTF-8 diagnostics return a struct by value. Every adapter
     ;; normalizes this to a caller-owned destination as the first argument.
@@ -222,9 +222,13 @@
     (is (empty? (filter #(= :aggregate (form-class types %)) return-forms)))
     (doseq [id [:generate-date :generate-time :generate-datetime]]
       (is (= 2 (count (filter #(= :by-value (form-class types %)) (:args (get functions id)))))))
-    (is (= [:run-start :run-start-blob :test-case-from-blob :zone-source-set-loader] callback-users)
-        "run output and timezone loaders take callbacks directly")
-    (is (= [:hegel/output-callback :hegel/zone-loader :hegel/zone-loader-release
+    (is (= [:add-observability-callback :remove-observability-callback
+            :run-set-observability-callback :run-start :run-start-blob
+            :test-case-from-blob :zone-source-set-loader]
+           callback-users)
+        "run output, observability and timezone loaders take callbacks directly")
+    (is (= [:hegel/observability-callback :hegel/observability-release
+            :hegel/output-callback :hegel/zone-loader :hegel/zone-loader-release
             :hegel/zone-next-transition-fn :hegel/zone-offset-fn]
            (type-ids-of-kind types :function-pointer)))))
 
@@ -295,8 +299,8 @@
       (is (= (expected-type types return)
              (adapter/native-type return descriptor))
           (str function-id " return " (pr-str return))))
-    (is (= 1031 @translated)
-        "798 argument forms and 233 return forms were each translated")))
+    (is (= 1074 @translated)
+        "831 argument forms and 243 return forms were each translated")))
 
 (deftest the-adapter-signature-composition-matches-the-public-translation
   (let [descriptor (abi/descriptor)

@@ -46,11 +46,11 @@ jobs:
           - name: Linux x86_64
             runner: ubuntu-24.04
             library-name: libhegel_c.so
-            library-sha256: ce6cc514aac3d2c6e557bf9520b3af6280b3bb735a4d736e882d0344b1476bd2
+            library-sha256: 30706b6e9d98a03ac1a5e3c68b1e298290bc98eb65661bba4fa53644abadc533
           - name: macOS arm64
             runner: macos-26
             library-name: libhegel_c.dylib
-            library-sha256: bc1956d1514ad95dbe8099bf785a142f3b99de47cd26838a4ad9af4358217975
+            library-sha256: 53ec08b53b66e2e56c2a739a0ffbdc386c114ea9a54b9718f48da960f8a09121
 
     env:
       HEGEL_CACHE_DIR: ${{ github.workspace }}/.hegel-lib

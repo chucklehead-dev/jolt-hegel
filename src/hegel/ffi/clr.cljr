@@ -198,6 +198,9 @@
                       {:function function-id}))))
 
 (defn with-native-scope [call] (call))
+(defn with-output-callback [_callback _call]
+  (throw (ex-info "engine observability callbacks are not yet supported on CLR"
+                  {:type ::unsupported-observability-callback})))
 (defn alloc [size] (bridge-call "Alloc" (ulong size)))
 (defn free [pointer] (bridge-call "Free" pointer) nil)
 

@@ -17,31 +17,31 @@
 (def ^:private libhegel-assets
   {[:linux "amd64"]
    {:name "libhegel-linux-amd64.so"
-    :sha256 "ce6cc514aac3d2c6e557bf9520b3af6280b3bb735a4d736e882d0344b1476bd2"}
+    :sha256 "30706b6e9d98a03ac1a5e3c68b1e298290bc98eb65661bba4fa53644abadc533"}
 
    [:linux "arm64"]
    {:name "libhegel-linux-arm64.so"
-    :sha256 "b5b95a80af4bdee0e70b7dc89428bde13c1afa8e21a17374cfcbd45ea986115b"}
+    :sha256 "2a1bb6b911af148ef4ca74aa7591b97da74d4b5b569a479fb9fddb2d9ba9b594"}
 
    [:darwin "arm64"]
    {:name "libhegel-darwin-arm64.dylib"
-    :sha256 "bc1956d1514ad95dbe8099bf785a142f3b99de47cd26838a4ad9af4358217975"}
+    :sha256 "53ec08b53b66e2e56c2a739a0ffbdc386c114ea9a54b9718f48da960f8a09121"}
 
    [:windows "amd64"]
    {:name "libhegel-windows-amd64.dll"
-    :sha256 "b545b523a52b2ab0737f2f8cc8df36950042991d5e45263860465319d00d9acc"}
+    :sha256 "bc1fa9bc4e1089177d6e79263582b2c5ea021c6382da0b8af43a1f5871be3cb1"}
 
    [:windows "arm64"]
    {:name "libhegel-windows-arm64.dll"
-    :sha256 "79768b1d171da6255af082fdafc5817d2e9ea0b984eb27dce746d2888435de57"}})
+    :sha256 "b65073e0af4de419d6f1629ee98a2095e1894d1bc6e29329cfc6724b9642abd7"}})
 
 (def ^:private libhegel-static-assets
   {[:linux "amd64"] {:name "libhegel-linux-amd64.a"
-                     :sha256 "8099b23baafdf1fc2efe01979d9795e1effa43db9cad4182ffff934b14a4e0cb"}
+                     :sha256 "944b8b1663a8425562261b29286561a0458ba41f3182dbd22f0037b743f93a87"}
    [:linux "arm64"] {:name "libhegel-linux-arm64.a"
-                     :sha256 "5bfc734c01fe1720c50393a0bf0686a0d5f95534d49a51d8a6e965c599858903"}
+                     :sha256 "9b69634e5b66ea23e00666393d59b8336b119c946c0f08e177fd73cada4cfa6b"}
    [:darwin "arm64"] {:name "libhegel-darwin-arm64.a"
-                      :sha256 "4afe8a37bad7ae3ae105293d8900ef2037f885e52fbb92a49d7306426e6869b8"}})
+                      :sha256 "fede8c9be3cc8909ec476d256b4c68bfa400550aec6fdc5e694a82c17794c8f7"}})
 
 (def ^:private jolt? (= :jolt (host/runtime)))
 

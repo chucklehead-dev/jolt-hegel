@@ -69,6 +69,21 @@
     (is (:passed? result))
     (is (pos? @counted))))
 
+(deftest reversed-signed-zero-bounds-are-an-argument-error
+  ;; libhegel 0.53.3 fixed this domain from an internal engine error to the
+  ;; ordinary invalid-argument contract. It applies to both float widths.
+  (doseq [generator [(g/float32 {:min 0.0 :max -0.0})
+                     (g/double {:min 0.0 :max -0.0})]]
+    (let [error (try
+                  (h/run-test! (assoc opts :test-cases 1)
+                               (fn [_] (h/draw! generator)))
+                  nil
+                  (catch Throwable error error))]
+      (is (= :hegel.ffi/error (:type (ex-data error))))
+      (is (= :generate-float (:operation (ex-data error))))
+      (is (= -5 (:result (ex-data error))))
+      (is (re-find #"min_value.*max_value" (:diagnostic (ex-data error)))))))
+
 (deftest native-exclusive-subnormal-boundary
   (let [result (h/run-test! opts
                  (fn [_]

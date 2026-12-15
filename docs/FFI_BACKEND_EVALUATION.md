@@ -15,16 +15,13 @@ and drift controls, not a second signature definition. Citations below name
 `deftest`s rather than line numbers, which drift independently of the facts
 they support as the file is edited:
 
-- 103 functions, 34 types, and the type-kind census -- 1 void, 1 boolean, 9
-  integer, 2 float, 1 string, 13 opaque, 6 struct, 1 function-pointer --
+- 243 functions, 63 types, and the type-kind census -- 1 void, 1 boolean, 9
+  integer, 2 float, 1 string, 23 opaque, 19 struct, 7 function-pointers --
   asserted in `the-canonical-abi-is-the-single-definition-of-the-native-surface`.
-- 365 argument forms (277 `:pointer`, 70 scalar, 10 `:c/string`, 6
-  `:by-value`, 2 `:callback`), 103 return forms (101 scalar, 1 pointer, 1
-  string; zero `:by-value` or aggregate returns), all 6 by-value aggregate
-  arguments being date/time bounds (2 each on `:generate-date`,
-  `:generate-time`, `:generate-datetime`), and the one callback type
-  `:hegel/output-callback` being used by exactly two functions (`:run-start`
-  and `:test-case-from-blob`) -- all asserted in
+- 831 argument forms (625 `:pointer`, 114 scalar, 82 `:by-value`, 1
+  `:c/string`, 9 callbacks) and 243 return forms (240 scalar, 1 pointer,
+  1 callback, 1 `:by-value`; zero aggregate returns). The seven callback
+  users cover run output, observability, and time-zone loading. These are all asserted in
   `canonical-argument-and-return-forms-have-an-exact-census`.
 
 ## Adapter comparison (`src/hegel/ffi/jolt.clj`, `src/hegel/ffi/babashka.clj`)
@@ -52,7 +49,7 @@ the `the-two-target-policies-differ-only-where-intended` deftest:
    asserted as genuinely different call conventions, not a naming variant, in
    the `by-value-form` helper and its callers.
 
-Pointers, all 13 opaque handles, and the one function-pointer type collapse to
+Pointers, all 23 opaque handles, and the seven function-pointer types collapse to
 a single `:pointer` on both targets (`jolt.clj:37-38,50`;
 `babashka.clj:47,60`; asserted in
 `every-declared-type-id-translates-under-every-canonical-form`).

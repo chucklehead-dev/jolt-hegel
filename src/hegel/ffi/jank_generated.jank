@@ -5,7 +5,19 @@
 (def pointer-size 8)
 
 (def binding-specs
-{:collection-free
+{:add-observability-callback
+ {:args
+  [[:pointer :hegel/context]
+   :hegel/observability-callback
+   [:pointer :c/void]
+   :c/bool
+   :hegel/observability-release],
+  :cpp-function-type "hegel_jank_fn_add_observability_callback",
+  :native-ready? false,
+  :return :c/int32,
+  :route :jank/generated,
+  :symbol "hegel_add_observability_callback"},
+ :collection-free
  {:args [[:pointer :hegel/context] [:pointer :hegel/collection]],
   :cpp-function-type "hegel_jank_fn_collection_free",
   :native-ready? false,
@@ -939,6 +951,13 @@
   :return :c/int32,
   :route :jank/generated,
   :symbol "hegel_reflow_options_new"},
+ :remove-observability-callback
+ {:args [[:pointer :hegel/context] :hegel/observability-callback [:pointer :c/void]],
+  :cpp-function-type "hegel_jank_fn_remove_observability_callback",
+  :native-ready? false,
+  :return :c/int32,
+  :route :jank/generated,
+  :symbol "hegel_remove_observability_callback"},
  :repeat-failed
  {:args [[:pointer :hegel/context] [:pointer :hegel/test-case] [:pointer :hegel/repeat]],
   :cpp-function-type "hegel_jank_fn_repeat_failed",
@@ -1030,6 +1049,14 @@
   :return :c/int32,
   :route :jank/generated,
   :symbol "hegel_run_result_status"},
+ :run-set-observability-callback
+ {:args
+  [[:pointer :hegel/context] [:pointer :hegel/run] :hegel/output-callback [:pointer :c/void]],
+  :cpp-function-type "hegel_jank_fn_run_set_observability_callback",
+  :native-ready? false,
+  :return :c/int32,
+  :route :jank/generated,
+  :symbol "hegel_run_set_observability_callback"},
  :run-start
  {:args
   [[:pointer :hegel/context]
@@ -1111,6 +1138,20 @@
   :return :c/int32,
   :route :jank/generated,
   :symbol "hegel_settings_get_nondeterminism_strictness"},
+ :settings-get-observability
+ {:args [[:pointer :hegel/context] [:pointer :hegel/settings] [:pointer [:pointer :hegel/string]]],
+  :cpp-function-type "hegel_jank_fn_settings_get_observability",
+  :native-ready? false,
+  :return :c/int32,
+  :route :jank/generated,
+  :symbol "hegel_settings_get_observability"},
+ :settings-get-observability-phases
+ {:args [[:pointer :hegel/context] [:pointer :hegel/settings] [:pointer :c/uint32]],
+  :cpp-function-type "hegel_jank_fn_settings_get_observability_phases",
+  :native-ready? false,
+  :return :c/int32,
+  :route :jank/generated,
+  :symbol "hegel_settings_get_observability_phases"},
  :settings-get-phases
  {:args [[:pointer :hegel/context] [:pointer :hegel/settings] [:pointer :c/uint32]],
   :cpp-function-type "hegel_jank_fn_settings_get_phases",
@@ -1250,6 +1291,20 @@
   :return :c/int32,
   :route :jank/generated,
   :symbol "hegel_settings_set_nondeterminism_strictness"},
+ :settings-set-observability
+ {:args [[:pointer :hegel/context] [:pointer :hegel/settings] [:pointer :hegel/string]],
+  :cpp-function-type "hegel_jank_fn_settings_set_observability",
+  :native-ready? false,
+  :return :c/int32,
+  :route :jank/generated,
+  :symbol "hegel_settings_set_observability"},
+ :settings-set-observability-phases
+ {:args [[:pointer :hegel/context] [:pointer :hegel/settings] :c/uint32],
+  :cpp-function-type "hegel_jank_fn_settings_set_observability_phases",
+  :native-ready? false,
+  :return :c/int32,
+  :route :jank/generated,
+  :symbol "hegel_settings_set_observability_phases"},
  :settings-set-phases
  {:args [[:pointer :hegel/context] [:pointer :hegel/settings] :c/uint32],
   :cpp-function-type "hegel_jank_fn_settings_set_phases",
@@ -1588,6 +1643,20 @@
   :return :c/int32,
   :route :jank/generated,
   :symbol "hegel_test_case_printer"},
+ :test-case-set-observation-data
+ {:args [[:pointer :hegel/context] [:pointer :hegel/test-case] [:by-value :hegel/string]],
+  :cpp-function-type "hegel_jank_fn_test_case_set_observation_data",
+  :native-ready? false,
+  :return :c/int32,
+  :route :jank/generated,
+  :symbol "hegel_test_case_set_observation_data"},
+ :test-case-set-observation-metadata
+ {:args [[:pointer :hegel/context] [:pointer :hegel/test-case] [:by-value :hegel/string]],
+  :cpp-function-type "hegel_jank_fn_test_case_set_observation_metadata",
+  :native-ready? false,
+  :return :c/int32,
+  :route :jank/generated,
+  :symbol "hegel_test_case_set_observation_metadata"},
  :test-case-set-worker
  {:args [[:pointer :hegel/context] [:pointer :hegel/test-case] :c/int64],
   :cpp-function-type "hegel_jank_fn_test_case_set_worker",
@@ -1602,6 +1671,13 @@
   :return :c/int32,
   :route :jank/generated,
   :symbol "hegel_test_case_wants_detail"},
+ :test-case-wants-observation
+ {:args [[:pointer :hegel/context] [:pointer :hegel/test-case] [:pointer :c/bool]],
+  :cpp-function-type "hegel_jank_fn_test_case_wants_observation",
+  :native-ready? false,
+  :return :c/int32,
+  :route :jank/generated,
+  :symbol "hegel_test_case_wants_observation"},
  :test-case-wants-output
  {:args [[:pointer :hegel/context] [:pointer :hegel/test-case] [:pointer :c/bool]],
   :cpp-function-type "hegel_jank_fn_test_case_wants_output",
@@ -2033,6 +2109,8 @@
   :fields {[:nanoseconds] {:offset 8, :type :c/int32}, [:seconds] {:offset 0, :type :c/int64}},
   :size 16,
   :type :hegel/duration},
+ :hegel/observability-callback {:alignment 8, :size 8, :type :hegel/observability-callback},
+ :hegel/observability-release {:alignment 8, :size 8, :type :hegel/observability-release},
  :hegel/offset
  {:alignment 4,
   :fields {[:known] {:offset 4, :type :c/bool}, [:seconds] {:offset 0, :type :c/int32}},
@@ -2229,6 +2307,15 @@
   :size 56,
   :type :hegel/zoned-datetime}}
 )
+
+(defn invoke-add_observability_callback [& values]
+  (let [native-bindings (cpp/hegel_jank_current_bindings)]
+    (cpp/hegel_jank_call_add_observability_callback native-bindings
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_context) (cpp/unbox (:* cpp/void) (nth values 0)))
+     (cpp/unsafe-cast cpp/hegel_jank_hegel_observability_callback (cpp/unbox (:* cpp/void) (nth values 1)))
+     (cpp/unsafe-cast (:* cpp/void) (cpp/unbox (:* cpp/void) (nth values 2)))
+     (cpp/cast cpp/std.uint8_t (nth values 3))
+     (cpp/unsafe-cast cpp/hegel_jank_hegel_observability_release (cpp/unbox (:* cpp/void) (nth values 4))))))
 
 (defn invoke-collection_free [& values]
   (let [native-bindings (cpp/hegel_jank_current_bindings)]
@@ -3032,6 +3119,13 @@
      (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_context) (cpp/unbox (:* cpp/void) (nth values 0)))
      (cpp/unsafe-cast (:* (:* cpp/hegel_jank_hegel_reflow_options)) (cpp/unbox (:* cpp/void) (nth values 1))))))
 
+(defn invoke-remove_observability_callback [& values]
+  (let [native-bindings (cpp/hegel_jank_current_bindings)]
+    (cpp/hegel_jank_call_remove_observability_callback native-bindings
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_context) (cpp/unbox (:* cpp/void) (nth values 0)))
+     (cpp/unsafe-cast cpp/hegel_jank_hegel_observability_callback (cpp/unbox (:* cpp/void) (nth values 1)))
+     (cpp/unsafe-cast (:* cpp/void) (cpp/unbox (:* cpp/void) (nth values 2))))))
+
 (defn invoke-repeat_failed [& values]
   (let [native-bindings (cpp/hegel_jank_current_bindings)]
     (cpp/hegel_jank_call_repeat_failed native-bindings
@@ -3109,6 +3203,14 @@
      (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_run_result) (cpp/unbox (:* cpp/void) (nth values 1)))
      (cpp/unsafe-cast (:* cpp/std.int32_t) (cpp/unbox (:* cpp/void) (nth values 2))))))
 
+(defn invoke-run_set_observability_callback [& values]
+  (let [native-bindings (cpp/hegel_jank_current_bindings)]
+    (cpp/hegel_jank_call_run_set_observability_callback native-bindings
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_context) (cpp/unbox (:* cpp/void) (nth values 0)))
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_run) (cpp/unbox (:* cpp/void) (nth values 1)))
+     (cpp/unsafe-cast cpp/hegel_jank_hegel_output_callback (cpp/unbox (:* cpp/void) (nth values 2)))
+     (cpp/unsafe-cast (:* cpp/void) (cpp/unbox (:* cpp/void) (nth values 3))))))
+
 (defn invoke-run_start [& values]
   (let [native-bindings (cpp/hegel_jank_current_bindings)]
     (cpp/hegel_jank_call_run_start native-bindings
@@ -3179,6 +3281,20 @@
      (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_context) (cpp/unbox (:* cpp/void) (nth values 0)))
      (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_settings) (cpp/unbox (:* cpp/void) (nth values 1)))
      (cpp/unsafe-cast (:* cpp/std.int32_t) (cpp/unbox (:* cpp/void) (nth values 2))))))
+
+(defn invoke-settings_get_observability [& values]
+  (let [native-bindings (cpp/hegel_jank_current_bindings)]
+    (cpp/hegel_jank_call_settings_get_observability native-bindings
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_context) (cpp/unbox (:* cpp/void) (nth values 0)))
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_settings) (cpp/unbox (:* cpp/void) (nth values 1)))
+     (cpp/unsafe-cast (:* (:* cpp/hegel_jank_hegel_string)) (cpp/unbox (:* cpp/void) (nth values 2))))))
+
+(defn invoke-settings_get_observability_phases [& values]
+  (let [native-bindings (cpp/hegel_jank_current_bindings)]
+    (cpp/hegel_jank_call_settings_get_observability_phases native-bindings
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_context) (cpp/unbox (:* cpp/void) (nth values 0)))
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_settings) (cpp/unbox (:* cpp/void) (nth values 1)))
+     (cpp/unsafe-cast (:* cpp/std.uint32_t) (cpp/unbox (:* cpp/void) (nth values 2))))))
 
 (defn invoke-settings_get_phases [& values]
   (let [native-bindings (cpp/hegel_jank_current_bindings)]
@@ -3310,6 +3426,20 @@
 (defn invoke-settings_set_nondeterminism_strictness [& values]
   (let [native-bindings (cpp/hegel_jank_current_bindings)]
     (cpp/hegel_jank_call_settings_set_nondeterminism_strictness native-bindings
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_context) (cpp/unbox (:* cpp/void) (nth values 0)))
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_settings) (cpp/unbox (:* cpp/void) (nth values 1)))
+     (cpp/cast cpp/std.uint32_t (nth values 2)))))
+
+(defn invoke-settings_set_observability [& values]
+  (let [native-bindings (cpp/hegel_jank_current_bindings)]
+    (cpp/hegel_jank_call_settings_set_observability native-bindings
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_context) (cpp/unbox (:* cpp/void) (nth values 0)))
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_settings) (cpp/unbox (:* cpp/void) (nth values 1)))
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_string) (cpp/unbox (:* cpp/void) (nth values 2))))))
+
+(defn invoke-settings_set_observability_phases [& values]
+  (let [native-bindings (cpp/hegel_jank_current_bindings)]
+    (cpp/hegel_jank_call_settings_set_observability_phases native-bindings
      (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_context) (cpp/unbox (:* cpp/void) (nth values 0)))
      (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_settings) (cpp/unbox (:* cpp/void) (nth values 1)))
      (cpp/cast cpp/std.uint32_t (nth values 2)))))
@@ -3610,6 +3740,20 @@
      (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_printer_options) (cpp/unbox (:* cpp/void) (nth values 2)))
      (cpp/unsafe-cast (:* (:* cpp/hegel_jank_hegel_printer)) (cpp/unbox (:* cpp/void) (nth values 3))))))
 
+(defn invoke-test_case_set_observation_data [& values]
+  (let [native-bindings (cpp/hegel_jank_current_bindings)]
+    (cpp/hegel_jank_call_test_case_set_observation_data native-bindings
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_context) (cpp/unbox (:* cpp/void) (nth values 0)))
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_test_case) (cpp/unbox (:* cpp/void) (nth values 1)))
+     (cpp/* (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_string) (cpp/unbox (:* cpp/void) (nth values 2)))))))
+
+(defn invoke-test_case_set_observation_metadata [& values]
+  (let [native-bindings (cpp/hegel_jank_current_bindings)]
+    (cpp/hegel_jank_call_test_case_set_observation_metadata native-bindings
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_context) (cpp/unbox (:* cpp/void) (nth values 0)))
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_test_case) (cpp/unbox (:* cpp/void) (nth values 1)))
+     (cpp/* (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_string) (cpp/unbox (:* cpp/void) (nth values 2)))))))
+
 (defn invoke-test_case_set_worker [& values]
   (let [native-bindings (cpp/hegel_jank_current_bindings)]
     (cpp/hegel_jank_call_test_case_set_worker native-bindings
@@ -3620,6 +3764,13 @@
 (defn invoke-test_case_wants_detail [& values]
   (let [native-bindings (cpp/hegel_jank_current_bindings)]
     (cpp/hegel_jank_call_test_case_wants_detail native-bindings
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_context) (cpp/unbox (:* cpp/void) (nth values 0)))
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_test_case) (cpp/unbox (:* cpp/void) (nth values 1)))
+     (cpp/unsafe-cast (:* cpp/std.uint8_t) (cpp/unbox (:* cpp/void) (nth values 2))))))
+
+(defn invoke-test_case_wants_observation [& values]
+  (let [native-bindings (cpp/hegel_jank_current_bindings)]
+    (cpp/hegel_jank_call_test_case_wants_observation native-bindings
      (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_context) (cpp/unbox (:* cpp/void) (nth values 0)))
      (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_test_case) (cpp/unbox (:* cpp/void) (nth values 1)))
      (cpp/unsafe-cast (:* cpp/std.uint8_t) (cpp/unbox (:* cpp/void) (nth values 2))))))
@@ -3961,7 +4112,8 @@
      (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_zoned_spec) (cpp/unbox (:* cpp/void) (nth values 1))))))
 
 (def invokers
-{:collection-free invoke-collection_free,
+{:add-observability-callback invoke-add_observability_callback,
+ :collection-free invoke-collection_free,
  :collection-more invoke-collection_more,
  :collection-reject invoke-collection_reject,
  :context-free invoke-context_free,
@@ -4068,6 +4220,7 @@
  :recursion-retry invoke-recursion_retry,
  :reflow-options-free invoke-reflow_options_free,
  :reflow-options-new invoke-reflow_options_new,
+ :remove-observability-callback invoke-remove_observability_callback,
  :repeat-failed invoke-repeat_failed,
  :repeat-free invoke-repeat_free,
  :repeat-more invoke-repeat_more,
@@ -4079,6 +4232,7 @@
  :run-result-failure-count invoke-run_result_failure_count,
  :run-result-free invoke-run_result_free,
  :run-result-status invoke-run_result_status,
+ :run-set-observability-callback invoke-run_set_observability_callback,
  :run-start invoke-run_start,
  :run-start-blob invoke-run_start_blob,
  :set-default-profile invoke-set_default_profile,
@@ -4089,6 +4243,8 @@
  :settings-get-database invoke-settings_get_database,
  :settings-get-derandomize invoke-settings_get_derandomize,
  :settings-get-nondeterminism-strictness invoke-settings_get_nondeterminism_strictness,
+ :settings-get-observability invoke-settings_get_observability,
+ :settings-get-observability-phases invoke-settings_get_observability_phases,
  :settings-get-phases invoke-settings_get_phases,
  :settings-get-print-blob invoke-settings_get_print_blob,
  :settings-get-report-multiple-failures invoke-settings_get_report_multiple_failures,
@@ -4108,6 +4264,8 @@
  :settings-set-derandomize invoke-settings_set_derandomize,
  :settings-set-from-string invoke-settings_set_from_string,
  :settings-set-nondeterminism-strictness invoke-settings_set_nondeterminism_strictness,
+ :settings-set-observability invoke-settings_set_observability,
+ :settings-set-observability-phases invoke-settings_set_observability_phases,
  :settings-set-phases invoke-settings_set_phases,
  :settings-set-print-blob invoke-settings_set_print_blob,
  :settings-set-report-multiple-failures invoke-settings_set_report_multiple_failures,
@@ -4146,8 +4304,11 @@
  :test-case-free invoke-test_case_free,
  :test-case-from-blob invoke-test_case_from_blob,
  :test-case-printer invoke-test_case_printer,
+ :test-case-set-observation-data invoke-test_case_set_observation_data,
+ :test-case-set-observation-metadata invoke-test_case_set_observation_metadata,
  :test-case-set-worker invoke-test_case_set_worker,
  :test-case-wants-detail invoke-test_case_wants_detail,
+ :test-case-wants-observation invoke-test_case_wants_observation,
  :test-case-wants-output invoke-test_case_wants_output,
  :timezone-info invoke-timezone_info,
  :timezone-info-in invoke-timezone_info_in,

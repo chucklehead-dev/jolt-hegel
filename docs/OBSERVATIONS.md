@@ -22,7 +22,7 @@ below count cases containing an event.
 Always inspect the returned `:passed?` (or use `hegel.clojure-test/with`).
 A returned `false` from the property body still means a passing case.
 
-## Two different observation facilities
+## Application observations and native engine diagnostics
 
 - `h/event!` records a categorical label. Repetition counts once per case.
 - `h/observe!` takes a finite numeric value, then a label. It does not guide
@@ -38,6 +38,43 @@ A returned `false` from the property body still means a passing case.
   of native printing. `:coverage` implicitly enables the same collection even
   if `:observations?` is false. Ordinary runs without either option retain
   their existing result shape.
+
+libhegel 0.53.6 also exposes structured engine diagnostics. This is a separate,
+opt-in facility for understanding generation and shrinking rather than proving
+application coverage:
+
+```clojure
+(h/run-test!
+ {:test-cases 100
+  :engine-observability
+  {:phases [:generate :shrink]
+   :record-fn #(spit "engine.jsonl" (str % "\n") :append true)
+   :redact-fn redact-engine-record
+   :max-record-bytes 262144
+   :max-total-bytes 4194304
+   :max-records 1024}}
+ property)
+```
+
+`:engine-observability` is a closed map and requires `:record-fn` or
+`:directory`. `:directory :default` asks libhegel to choose its default output
+directory; a nonblank string selects one explicitly. `:phases` accepts the same
+phase names as the run setting. File output is native JSONL. Callback records
+are UTF-8 JSON strings and the result reports retained `:records` and `:bytes`.
+
+Records are copied and bounded while the callback's native memory is valid,
+then passed through `:redact-fn` and `:record-fn` only after the native run has
+been freed. A redactor returns a string or nil to discard a record. Callback
+exceptions never cross the C boundary and are rethrown after cleanup. The
+frontend deliberately supplies `{}` as the native argument object and only
+static jolt-hegel metadata: arbitrary generated values, model state, and
+secrets are never serialized automatically. Bounds apply to the native records
+before caller-controlled redaction or processing.
+
+Callback delivery is supported by current Jolt, Babashka, and JVM Clojure.
+Jolt requires 0.8.28 or newer only for this callback option; older supported
+Jolt versions still load and can use native directory output. The experimental
+jank and CLR backends currently support directory output but reject callbacks.
 
 Labels must be stable, nonblank strings without NUL or malformed Unicode, at
 most 256 UTF-16 code units on every host. Do not derive labels from secrets,
@@ -71,7 +108,7 @@ These are case-level observations: a generator retry or discarded draw within
 an eventually valid case does not roll them back. Put final-value coverage
 events after the generator has returned when that is the intended obligation.
 
-libhegel's printed statistics cover **generation-phase** cases. Its C 0.53.2
+libhegel's printed statistics cover **generation-phase** cases. Its C 0.53.6
 ABI does not expose the native subphase of each returned test case. Therefore:
 
 - An explicitly configured `:phases [:generate]` run has frontend scope

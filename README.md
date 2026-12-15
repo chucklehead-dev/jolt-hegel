@@ -29,7 +29,7 @@ to enumerate.
 | jank | Experimental on Linux x86_64 and macOS arm64. |
 | ClojureCLR 1.12.6 on .NET 8 | Experimental on Linux, Windows, and macOS. |
 
-The supported hosts call the same libhegel 0.53.2 C ABI through `jolt.ffi` or
+The supported hosts call the same libhegel 0.53.6 C ABI through `jolt.ffi` or
 `babashka.ffi`. The experimental ports reuse the shared implementation, but
 their focused CI suites are not yet the supported release contract.
 
@@ -162,9 +162,9 @@ and is not silently enabled by this API.
 
 - [Grammars as Clojure data](docs/GRAMMARS.md) generate parser inputs while
   retaining native shrinking. Existing Lark source can use `g/grammar-str`.
-- [Observations and coverage](docs/OBSERVATIONS.md) record categorical events
-  and numeric measurements, and can fail a run whose required behavior was not
-  exercised.
+- [Observations and coverage](docs/OBSERVATIONS.md) record application events
+  and measurements, enforce coverage, and optionally capture bounded native
+  engine diagnostics without retaining generated inputs.
 - [Trace rules](docs/TRACE_AND_HISTORY.md) check lifecycle, ordering, causal,
   event-model, and bounded linearizability contracts over application events.
 - [Malli integration](skills/jolt-hegel/references/api.md#optional-malli-adapter)

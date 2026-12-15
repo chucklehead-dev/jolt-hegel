@@ -187,6 +187,10 @@ internal static partial class NativeMethods
 {
     internal const string LibraryName = "hegel";
 
+    [LibraryImport(LibraryName, EntryPoint = "hegel_add_observability_callback")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int AddObservabilityCallback(IntPtr arg0, IntPtr arg1, IntPtr arg2, byte arg3, IntPtr arg4);
+
     [LibraryImport(LibraryName, EntryPoint = "hegel_collection_free")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial int CollectionFree(IntPtr arg0, IntPtr arg1);
@@ -615,6 +619,10 @@ internal static partial class NativeMethods
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial int ReflowOptionsNew(IntPtr arg0, IntPtr arg1);
 
+    [LibraryImport(LibraryName, EntryPoint = "hegel_remove_observability_callback")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int RemoveObservabilityCallback(IntPtr arg0, IntPtr arg1, IntPtr arg2);
+
     [LibraryImport(LibraryName, EntryPoint = "hegel_repeat_failed")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial int RepeatFailed(IntPtr arg0, IntPtr arg1, IntPtr arg2);
@@ -659,6 +667,10 @@ internal static partial class NativeMethods
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial int RunResultStatus(IntPtr arg0, IntPtr arg1, IntPtr arg2);
 
+    [LibraryImport(LibraryName, EntryPoint = "hegel_run_set_observability_callback")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int RunSetObservabilityCallback(IntPtr arg0, IntPtr arg1, IntPtr arg2, IntPtr arg3);
+
     [LibraryImport(LibraryName, EntryPoint = "hegel_run_start")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial int RunStart(IntPtr arg0, IntPtr arg1, IntPtr arg2, IntPtr arg3, IntPtr arg4);
@@ -698,6 +710,14 @@ internal static partial class NativeMethods
     [LibraryImport(LibraryName, EntryPoint = "hegel_settings_get_nondeterminism_strictness")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial int SettingsGetNondeterminismStrictness(IntPtr arg0, IntPtr arg1, IntPtr arg2);
+
+    [LibraryImport(LibraryName, EntryPoint = "hegel_settings_get_observability")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int SettingsGetObservability(IntPtr arg0, IntPtr arg1, IntPtr arg2);
+
+    [LibraryImport(LibraryName, EntryPoint = "hegel_settings_get_observability_phases")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int SettingsGetObservabilityPhases(IntPtr arg0, IntPtr arg1, IntPtr arg2);
 
     [LibraryImport(LibraryName, EntryPoint = "hegel_settings_get_phases")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -774,6 +794,14 @@ internal static partial class NativeMethods
     [LibraryImport(LibraryName, EntryPoint = "hegel_settings_set_nondeterminism_strictness")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial int SettingsSetNondeterminismStrictness(IntPtr arg0, IntPtr arg1, uint arg2);
+
+    [LibraryImport(LibraryName, EntryPoint = "hegel_settings_set_observability")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int SettingsSetObservability(IntPtr arg0, IntPtr arg1, IntPtr arg2);
+
+    [LibraryImport(LibraryName, EntryPoint = "hegel_settings_set_observability_phases")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int SettingsSetObservabilityPhases(IntPtr arg0, IntPtr arg1, uint arg2);
 
     [LibraryImport(LibraryName, EntryPoint = "hegel_settings_set_phases")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -927,6 +955,14 @@ internal static partial class NativeMethods
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial int TestCasePrinter(IntPtr arg0, IntPtr arg1, IntPtr arg2, IntPtr arg3);
 
+    [LibraryImport(LibraryName, EntryPoint = "hegel_test_case_set_observation_data")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int TestCaseSetObservationData(IntPtr arg0, IntPtr arg1, HegelString arg2);
+
+    [LibraryImport(LibraryName, EntryPoint = "hegel_test_case_set_observation_metadata")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int TestCaseSetObservationMetadata(IntPtr arg0, IntPtr arg1, HegelString arg2);
+
     [LibraryImport(LibraryName, EntryPoint = "hegel_test_case_set_worker")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial int TestCaseSetWorker(IntPtr arg0, IntPtr arg1, long arg2);
@@ -934,6 +970,10 @@ internal static partial class NativeMethods
     [LibraryImport(LibraryName, EntryPoint = "hegel_test_case_wants_detail")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial int TestCaseWantsDetail(IntPtr arg0, IntPtr arg1, IntPtr arg2);
+
+    [LibraryImport(LibraryName, EntryPoint = "hegel_test_case_wants_observation")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int TestCaseWantsObservation(IntPtr arg0, IntPtr arg1, IntPtr arg2);
 
     [LibraryImport(LibraryName, EntryPoint = "hegel_test_case_wants_output")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1124,6 +1164,7 @@ public static partial class Bridge
 {
     public static IReadOnlyList<string> ExpectedSymbols { get; } = new string[]
     {
+        "hegel_add_observability_callback",
         "hegel_collection_free",
         "hegel_collection_more",
         "hegel_collection_reject",
@@ -1231,6 +1272,7 @@ public static partial class Bridge
         "hegel_recursion_retry",
         "hegel_reflow_options_free",
         "hegel_reflow_options_new",
+        "hegel_remove_observability_callback",
         "hegel_repeat_failed",
         "hegel_repeat_free",
         "hegel_repeat_more",
@@ -1242,6 +1284,7 @@ public static partial class Bridge
         "hegel_run_result_failure_count",
         "hegel_run_result_free",
         "hegel_run_result_status",
+        "hegel_run_set_observability_callback",
         "hegel_run_start",
         "hegel_run_start_blob",
         "hegel_set_default_profile",
@@ -1252,6 +1295,8 @@ public static partial class Bridge
         "hegel_settings_get_database",
         "hegel_settings_get_derandomize",
         "hegel_settings_get_nondeterminism_strictness",
+        "hegel_settings_get_observability",
+        "hegel_settings_get_observability_phases",
         "hegel_settings_get_phases",
         "hegel_settings_get_print_blob",
         "hegel_settings_get_report_multiple_failures",
@@ -1271,6 +1316,8 @@ public static partial class Bridge
         "hegel_settings_set_derandomize",
         "hegel_settings_set_from_string",
         "hegel_settings_set_nondeterminism_strictness",
+        "hegel_settings_set_observability",
+        "hegel_settings_set_observability_phases",
         "hegel_settings_set_phases",
         "hegel_settings_set_print_blob",
         "hegel_settings_set_report_multiple_failures",
@@ -1309,8 +1356,11 @@ public static partial class Bridge
         "hegel_test_case_free",
         "hegel_test_case_from_blob",
         "hegel_test_case_printer",
+        "hegel_test_case_set_observation_data",
+        "hegel_test_case_set_observation_metadata",
         "hegel_test_case_set_worker",
         "hegel_test_case_wants_detail",
+        "hegel_test_case_wants_observation",
         "hegel_test_case_wants_output",
         "hegel_timezone_info",
         "hegel_timezone_info_in",
@@ -1364,6 +1414,7 @@ public static partial class Bridge
         var args = values ?? Array.Empty<object?>();
         return functionId switch
         {
+            "add-observability-callback" => InvokeAddObservabilityCallback(args),
             "collection-free" => InvokeCollectionFree(args),
             "collection-more" => InvokeCollectionMore(args),
             "collection-reject" => InvokeCollectionReject(args),
@@ -1471,6 +1522,7 @@ public static partial class Bridge
             "recursion-retry" => InvokeRecursionRetry(args),
             "reflow-options-free" => InvokeReflowOptionsFree(args),
             "reflow-options-new" => InvokeReflowOptionsNew(args),
+            "remove-observability-callback" => InvokeRemoveObservabilityCallback(args),
             "repeat-failed" => InvokeRepeatFailed(args),
             "repeat-free" => InvokeRepeatFree(args),
             "repeat-more" => InvokeRepeatMore(args),
@@ -1482,6 +1534,7 @@ public static partial class Bridge
             "run-result-failure-count" => InvokeRunResultFailureCount(args),
             "run-result-free" => InvokeRunResultFree(args),
             "run-result-status" => InvokeRunResultStatus(args),
+            "run-set-observability-callback" => InvokeRunSetObservabilityCallback(args),
             "run-start" => InvokeRunStart(args),
             "run-start-blob" => InvokeRunStartBlob(args),
             "set-default-profile" => InvokeSetDefaultProfile(args),
@@ -1492,6 +1545,8 @@ public static partial class Bridge
             "settings-get-database" => InvokeSettingsGetDatabase(args),
             "settings-get-derandomize" => InvokeSettingsGetDerandomize(args),
             "settings-get-nondeterminism-strictness" => InvokeSettingsGetNondeterminismStrictness(args),
+            "settings-get-observability" => InvokeSettingsGetObservability(args),
+            "settings-get-observability-phases" => InvokeSettingsGetObservabilityPhases(args),
             "settings-get-phases" => InvokeSettingsGetPhases(args),
             "settings-get-print-blob" => InvokeSettingsGetPrintBlob(args),
             "settings-get-report-multiple-failures" => InvokeSettingsGetReportMultipleFailures(args),
@@ -1511,6 +1566,8 @@ public static partial class Bridge
             "settings-set-derandomize" => InvokeSettingsSetDerandomize(args),
             "settings-set-from-string" => InvokeSettingsSetFromString(args),
             "settings-set-nondeterminism-strictness" => InvokeSettingsSetNondeterminismStrictness(args),
+            "settings-set-observability" => InvokeSettingsSetObservability(args),
+            "settings-set-observability-phases" => InvokeSettingsSetObservabilityPhases(args),
             "settings-set-phases" => InvokeSettingsSetPhases(args),
             "settings-set-print-blob" => InvokeSettingsSetPrintBlob(args),
             "settings-set-report-multiple-failures" => InvokeSettingsSetReportMultipleFailures(args),
@@ -1549,8 +1606,11 @@ public static partial class Bridge
             "test-case-free" => InvokeTestCaseFree(args),
             "test-case-from-blob" => InvokeTestCaseFromBlob(args),
             "test-case-printer" => InvokeTestCasePrinter(args),
+            "test-case-set-observation-data" => InvokeTestCaseSetObservationData(args),
+            "test-case-set-observation-metadata" => InvokeTestCaseSetObservationMetadata(args),
             "test-case-set-worker" => InvokeTestCaseSetWorker(args),
             "test-case-wants-detail" => InvokeTestCaseWantsDetail(args),
+            "test-case-wants-observation" => InvokeTestCaseWantsObservation(args),
             "test-case-wants-output" => InvokeTestCaseWantsOutput(args),
             "timezone-info" => InvokeTimezoneInfo(args),
             "timezone-info-in" => InvokeTimezoneInfoIn(args),
@@ -1599,6 +1659,12 @@ public static partial class Bridge
             "zoned-spec-validate" => InvokeZonedSpecValidate(args),
             _ => throw new ArgumentOutOfRangeException(nameof(functionId), functionId, "Unknown libhegel function"),
         };
+    }
+
+    private static object? InvokeAddObservabilityCallback(object?[] args)
+    {
+        RequireArity("add-observability-callback", args, 5);
+        return NativeMethods.AddObservabilityCallback(ToIntPtr(args[0]), ToIntPtr(args[1]), ToIntPtr(args[2]), ToByte(args[3]), ToIntPtr(args[4]));
     }
 
     private static object? InvokeCollectionFree(object?[] args)
@@ -2245,6 +2311,12 @@ public static partial class Bridge
         return NativeMethods.ReflowOptionsNew(ToIntPtr(args[0]), ToIntPtr(args[1]));
     }
 
+    private static object? InvokeRemoveObservabilityCallback(object?[] args)
+    {
+        RequireArity("remove-observability-callback", args, 3);
+        return NativeMethods.RemoveObservabilityCallback(ToIntPtr(args[0]), ToIntPtr(args[1]), ToIntPtr(args[2]));
+    }
+
     private static object? InvokeRepeatFailed(object?[] args)
     {
         RequireArity("repeat-failed", args, 3);
@@ -2311,6 +2383,12 @@ public static partial class Bridge
         return NativeMethods.RunResultStatus(ToIntPtr(args[0]), ToIntPtr(args[1]), ToIntPtr(args[2]));
     }
 
+    private static object? InvokeRunSetObservabilityCallback(object?[] args)
+    {
+        RequireArity("run-set-observability-callback", args, 4);
+        return NativeMethods.RunSetObservabilityCallback(ToIntPtr(args[0]), ToIntPtr(args[1]), ToIntPtr(args[2]), ToIntPtr(args[3]));
+    }
+
     private static object? InvokeRunStart(object?[] args)
     {
         RequireArity("run-start", args, 5);
@@ -2369,6 +2447,18 @@ public static partial class Bridge
     {
         RequireArity("settings-get-nondeterminism-strictness", args, 3);
         return NativeMethods.SettingsGetNondeterminismStrictness(ToIntPtr(args[0]), ToIntPtr(args[1]), ToIntPtr(args[2]));
+    }
+
+    private static object? InvokeSettingsGetObservability(object?[] args)
+    {
+        RequireArity("settings-get-observability", args, 3);
+        return NativeMethods.SettingsGetObservability(ToIntPtr(args[0]), ToIntPtr(args[1]), ToIntPtr(args[2]));
+    }
+
+    private static object? InvokeSettingsGetObservabilityPhases(object?[] args)
+    {
+        RequireArity("settings-get-observability-phases", args, 3);
+        return NativeMethods.SettingsGetObservabilityPhases(ToIntPtr(args[0]), ToIntPtr(args[1]), ToIntPtr(args[2]));
     }
 
     private static object? InvokeSettingsGetPhases(object?[] args)
@@ -2483,6 +2573,18 @@ public static partial class Bridge
     {
         RequireArity("settings-set-nondeterminism-strictness", args, 3);
         return NativeMethods.SettingsSetNondeterminismStrictness(ToIntPtr(args[0]), ToIntPtr(args[1]), Convert.ToUInt32(args[2], CultureInfo.InvariantCulture));
+    }
+
+    private static object? InvokeSettingsSetObservability(object?[] args)
+    {
+        RequireArity("settings-set-observability", args, 3);
+        return NativeMethods.SettingsSetObservability(ToIntPtr(args[0]), ToIntPtr(args[1]), ToIntPtr(args[2]));
+    }
+
+    private static object? InvokeSettingsSetObservabilityPhases(object?[] args)
+    {
+        RequireArity("settings-set-observability-phases", args, 3);
+        return NativeMethods.SettingsSetObservabilityPhases(ToIntPtr(args[0]), ToIntPtr(args[1]), Convert.ToUInt32(args[2], CultureInfo.InvariantCulture));
     }
 
     private static object? InvokeSettingsSetPhases(object?[] args)
@@ -2713,6 +2815,18 @@ public static partial class Bridge
         return NativeMethods.TestCasePrinter(ToIntPtr(args[0]), ToIntPtr(args[1]), ToIntPtr(args[2]), ToIntPtr(args[3]));
     }
 
+    private static object? InvokeTestCaseSetObservationData(object?[] args)
+    {
+        RequireArity("test-case-set-observation-data", args, 3);
+        return NativeMethods.TestCaseSetObservationData(ToIntPtr(args[0]), ToIntPtr(args[1]), Marshal.PtrToStructure<HegelString>(ToIntPtr(args[2])));
+    }
+
+    private static object? InvokeTestCaseSetObservationMetadata(object?[] args)
+    {
+        RequireArity("test-case-set-observation-metadata", args, 3);
+        return NativeMethods.TestCaseSetObservationMetadata(ToIntPtr(args[0]), ToIntPtr(args[1]), Marshal.PtrToStructure<HegelString>(ToIntPtr(args[2])));
+    }
+
     private static object? InvokeTestCaseSetWorker(object?[] args)
     {
         RequireArity("test-case-set-worker", args, 3);
@@ -2723,6 +2837,12 @@ public static partial class Bridge
     {
         RequireArity("test-case-wants-detail", args, 3);
         return NativeMethods.TestCaseWantsDetail(ToIntPtr(args[0]), ToIntPtr(args[1]), ToIntPtr(args[2]));
+    }
+
+    private static object? InvokeTestCaseWantsObservation(object?[] args)
+    {
+        RequireArity("test-case-wants-observation", args, 3);
+        return NativeMethods.TestCaseWantsObservation(ToIntPtr(args[0]), ToIntPtr(args[1]), ToIntPtr(args[2]));
     }
 
     private static object? InvokeTestCaseWantsOutput(object?[] args)
