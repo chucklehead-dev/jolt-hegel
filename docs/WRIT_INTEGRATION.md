@@ -5,15 +5,15 @@ The maintained Writ pilot answers two separate questions:
 1. Can Hegel evidence be exchanged with Writ? `hegel.writ` projects successful
    histories and confirmed failure journals as Writ v1 paths.
 2. Can Hegel explore Writ state graphs? The pilot demonstrates that
-   workflow through Writ's versioned descriptor. Value-state graphs use a
-   dependency-free public adapter; generic type-state execution still needs a
-   Writ-owned runtime classification seam.
+   workflow through Writ's versioned descriptor and ephemeral execution plan.
+   Value-state graphs use a dependency-free descriptor adapter; supported
+   type-state graphs use Writ-owned callbacks for runtime semantics.
 
 ## Current qualified experiment
 
 The external pack uses the seam prototype from the `casselc/writ` fork at
-commit `4f9b20f383f4cb98facaebee45f41547d7d2c0a5` and Jolt 0.8.34. It checks the
-same counter under Writ's graph walker and a pack-local Hegel explorer. The
+commit `0417f6422b230d4dac8242bc216e7667aaa81deb` and Jolt 0.8.34. It checks the
+same counter under Writ's graph walker and jolt-hegel's type-state adapter. The
 correct implementation passes. A planted step from `[:High 95]` to invalid
 `[:High 96]` fails both; the deterministic run records the 23-command failing
 prefix required to reach the defect, and its projected failure path passes
@@ -28,14 +28,14 @@ must keep Broken but the target returns Unlocked. Writ independently checks all
 12 state/event pairs, while Hegel supplies generated-history and replay
 evidence. Neither result is mislabeled as the other.
 
-The pack reads topology only through `writ.spec/graph-descriptors`; it no longer
-reads Writ's registry or graph internals. It rejects descriptor features the
-counter adapter does not support, then uses a manually authored semantic
-adapter for the Low/High refinements. All declared edges for one operation are
-one Hegel rule. Low and High therefore remain one `step` rule; splitting them
-would let swarm selection remove a mandatory part of the path.
+The pack reads topology through `writ.spec/graph-descriptors` and obtains
+executable semantics through `writ.spec/state-graph-explorer-plan`; it never
+reads Writ's registry, evaluates source forms, or reimplements refinements.
+All declared edges for one operation become one Hegel rule. Low and High
+therefore remain one `step` rule; splitting them would let swarm selection
+remove a mandatory part of the path.
 
-## Implemented descriptor seam
+## Implemented Writ seams
 
 The fork prototype adds the smallest supportable public defensive projection:
 
@@ -80,14 +80,20 @@ distinguishes guards, guarded cases, frames, actor roles, model operations,
 projections, and fixed or generated arguments so adapters can reject unsupported
 features explicitly.
 
-The descriptor alone is insufficient to reproduce Writ's refinement and
-invariant semantics safely. A later Writ API should expose a versioned in-process
-semantic operation—either `state-graph-explorer-plan`, returning ephemeral
-`apply!` callbacks, or a `classify-and-check` callback associated with a
-descriptor. Writ must own state classification, operation qualification and
-structured invalid-landing evidence. A companion adapter can combine that
-semantic operation with the defensive topology data. jolt-hegel should own
-sequence generation, shrinking, replay, rule coverage, and bounded journals.
+The descriptor alone is insufficient to reproduce Writ's refinement semantics
+safely. The fork's `state-graph-explorer-plan` therefore returns a versioned
+ephemeral plan with `apply!` callbacks bound to the descriptor, target, graph,
+and operation. Writ evaluates the start, resolves target Vars, classifies values
+with its real type environment, applies edge-local allowed targets in Writ
+order, and distinguishes unclassified values, valid-but-disallowed states, and
+target exceptions. `hegel.writ/type-state-machine` validates the plan against
+its descriptor before constructing Hegel rules. jolt-hegel owns sequence
+generation, shrinking, replay, rule coverage, and bounded outcome-only journals.
+
+Version 1 rejects guards, cases, frames, actors, models, projections, extra or
+generated arguments, nonzero state positions, and invariants before executing
+the start or a target operation. This is a deliberate semantic boundary, not a
+claim that those Writ features are unsupported in principle.
 
 Value-state descriptors expose resolved state and event domains plus an
 explicit `:default-transition :keep`. `hegel.writ/value-state-machine` validates
@@ -117,14 +123,14 @@ The existing Writ walker, model checker and proof stages remain authoritative.
 Hegel exploration supplements them and reports `:evidence :generated`; a pass
 must never upgrade an unproved Writ obligation.
 
-## Qualification still required before a type-state adapter
+## Qualified type-state boundary
 
-A public integration should demonstrate:
+The maintained pilot demonstrates:
 
 - unchanged Writ results when no explorer is configured;
 - one grouped Hegel rule for one operation spanning several source states;
-- explicit rejection of extra generated arguments and unsupported guards;
+- explicit rejection of extra arguments and unsupported graph features;
 - structured distinction between bad target behavior and integration errors;
 - non-vacuous per-rule coverage;
-- exact replay of the minimized counter defect; and
+- deterministic fresh-process reproduction of the minimized counter defect;
 - no Writ dependency or namespace load for ordinary jolt-hegel consumers.

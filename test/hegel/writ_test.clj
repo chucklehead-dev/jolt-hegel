@@ -270,3 +270,150 @@
                               :resolve-operation (constantly turnstile-step)})]
     (is (= :ambiguous-value-graph (:reason (ex-data ambiguous))))
     (is (= 'other (get-in selected [:provenance :graph])))))
+
+(def type-state-descriptor
+  {:writ/graph-descriptors 1
+   :spec 'example.counter-spec
+   :target 'example.counter
+   :graphs
+   [{:id 'counter
+     :kind :type-state
+     :states [{:id :low :type 'Low} {:id :high :type 'High}]
+     :start [:low 'start-value]
+     :final []
+     :rules
+     [{:id [:low 'step]
+       :from :low
+       :operation {:kind :target :name 'step :target 'example.counter
+                   :arity 1 :state-position 0 :arguments []}
+       :targets [:low :high]}
+      {:id [:high 'step]
+       :from :high
+       :operation {:kind :target :name 'step :target 'example.counter
+                   :arity 1 :state-position 0 :arguments []}
+       :targets [:high]}]
+     :invariants []
+     :testing {:depth 3}
+     :features #{}
+     :execution :adapter-required
+     :capabilities #{:declarative}}]})
+
+(defn- type-state-plan [apply!]
+  {:writ/state-graph-explorer-plan 1
+   :descriptor type-state-descriptor
+   :graph 'counter
+   :initial {:state :low :value [:Low 0]}
+   :max-steps 3
+   :states #{:low :high}
+   :rules [{:id "step"
+            :operation {:kind :target :name 'step :target 'example.counter
+                        :arity 1 :state-position 0 :arguments []}
+            :from #{:low :high}
+            :apply! apply!}]})
+
+(deftest type-state-plans-compile-to-grouped-machines
+  (let [compiled (writ/type-state-machine
+                  (type-state-plan
+                   (fn [{:keys [state value]}]
+                     {:state state :value (update value 1 inc)})))]
+    (is (= ["step"] (mapv :name (get-in compiled [:machine :rules]))))
+    (is (= {:stateful-step-count 3} (:run-options compiled)))
+    (is (= :writ/type-state (get-in compiled [:provenance :source])))
+    (is (= #{:all-paths :final-reachability :writ-proof-obligations}
+           (get-in compiled [:provenance :not-checked])))
+    (is (:passed? (h/run-test! (assoc value-state-run-options
+                                      :test-cases 1 :stateful-step-count 3)
+                               (fn [_] (hs/run! (:machine compiled))))))))
+
+(deftest type-state-plan-failures-have-stable-origins-and-safe-journals
+  (testing "invalid landings remain property failures"
+    (let [{:keys [machine]}
+          (writ/type-state-machine
+           (type-state-plan
+            (fn [_]
+              (throw (ex-info "Writ landing"
+                              {:writ/error :invalid-landing
+                               :reason :disallowed-state
+                               :rule "step" :from :low :allowed [:high]
+                               :matching-states [:low] :actual [:Low 0]})))))
+          result (h/run-test! (assoc value-state-run-options
+                                     :test-cases 1 :stateful-step-count 1)
+                              (fn [_] (journal/run! {} machine)))
+          failure (first (:failures result))]
+      (is (= "hegel.writ/type-state-mismatch" (:origin failure)))
+      (is (= :disallowed-state (:reason (ex-data (:exception failure)))))
+      (is (= [{:rule "step" :outcome :mismatch}]
+             (journal/fixture failure)))))
+  (testing "target exceptions are distinct and retain their Writ wrapper"
+    (let [cause (ex-info "target secret" {:secret true})
+          {:keys [machine]}
+          (writ/type-state-machine
+           (type-state-plan
+            (fn [_]
+              (throw (ex-info "Writ target"
+                              {:writ/error :target-threw :rule "step" :from :low}
+                              cause)))))
+          result (h/run-test! (assoc value-state-run-options
+                                     :test-cases 1 :stateful-step-count 1)
+                              (fn [_] (journal/run! {} machine)))
+          failure (first (:failures result))]
+      (is (= "hegel.writ/type-state-operation" (:origin failure)))
+      (is (some #(= {:secret true} (ex-data %))
+                (take-while some? (iterate ex-cause (:exception failure)))))
+      (is (= :threw (:outcome (last (journal/fixture failure))))))))
+
+(deftest type-state-plan-usage-signals-abort-runs
+  (let [{:keys [machine]}
+        (writ/type-state-machine
+         (type-state-plan
+          (fn [_]
+            (throw (ex-info "bad Writ callback input"
+                            {:writ/usage-error? true :reason :invalid-current})))))
+        error (error-of #(h/run-test! (assoc value-state-run-options
+                                             :test-cases 1 :stateful-step-count 1)
+                                      (fn [_] (hs/run! machine))))]
+    (is (:hegel/usage-error? (ex-data error)))
+    (is (= :invalid-current (:reason (ex-data error))))))
+
+(deftest malformed-type-state-plans-fail-before-callbacks-run
+  (let [calls (atom 0)
+        plan (type-state-plan (fn [state] (swap! calls inc) state))
+        error (error-of #(writ/type-state-machine
+                          (assoc plan :states #{:low})))]
+    (is (= :descriptor-states-mismatch (:reason (ex-data error))))
+    (is (zero? @calls))))
+
+(deftest type-state-plans-require-one-rule-per-operation
+  (let [plan (type-state-plan identity)
+        duplicate (assoc (first (:rules plan)) :id "step-again")
+        error (error-of #(writ/type-state-machine
+                          (update plan :rules conj duplicate)))]
+    (is (= :duplicate-rule-operations (:reason (ex-data error))))))
+
+(deftest wrapped-runner-control-signals-propagate-through-writ
+  (doseq [[label control]
+          [[:assumption (fn [] (h/assume! false))]
+           [:usage (fn [] (throw (ex-info "setup" {:hegel/usage-error? true})))]]]
+    (testing (name label)
+      (let [{:keys [machine]}
+            (writ/type-state-machine
+             (type-state-plan
+              (fn [_]
+                (try (control)
+                     (catch Throwable signal
+                       (throw (ex-info "Writ target wrapper"
+                                       {:writ/error :target-threw
+                                        :rule "step" :from :low}
+                                       signal)))))))]
+        (if (= :assumption label)
+          (let [result (h/run-test! (assoc value-state-run-options
+                                           :test-cases 1 :stateful-step-count 1)
+                                    (fn [_] (hs/run! machine)))]
+            (is (:passed? result))
+            (is (not-any? #(= "hegel.writ/type-state-operation" (:origin %))
+                          (:failures result))))
+          (let [error (error-of #(h/run-test! (assoc value-state-run-options
+                                                     :test-cases 1
+                                                     :stateful-step-count 1)
+                                              (fn [_] (hs/run! machine))))]
+            (is (:hegel/usage-error? (ex-data error)))))))))

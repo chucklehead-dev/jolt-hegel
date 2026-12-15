@@ -14,9 +14,14 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
   with `hegel.writ/value-state-machine`. The dependency-free adapter validates
   the envelope before resolving its operation, checks explicit transitions and
   default keeps, records bounded outcome-only journals, and reports exactly
-  which exhaustive and structural Writ semantics remain unchecked. A pinned
-  Writ/Jolt 0.8.34 pilot qualifies both this adapter and the separate pack-local
-  type-state experiment against planted transition defects.
+  which exhaustive and structural Writ semantics remain unchecked.
+- Explore supported Writ type-state graphs with
+  `hegel.writ/type-state-machine` and Writ's ephemeral
+  `state-graph-explorer-plan`. Writ retains refinement classification, target
+  resolution, edge-local landing checks, and structured target failures;
+  jolt-hegel supplies generated sequences, shrinking, replay, coverage, and
+  outcome-only journals. The pinned Writ/Jolt 0.8.34 pilot qualifies both graph
+  adapters against planted transition defects.
 
 ## [0.10.0] - 2026-12-15
 

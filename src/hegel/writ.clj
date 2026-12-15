@@ -294,3 +294,169 @@
       :operation operation
       :rule-events rule-events
       :not-checked #{:all-state-event-pairs :final-reachability :path-constraints}}}))
+
+;; --- Writ type-state explorer plans -----------------------------------------
+
+(defn- invalid-explorer-plan! [reason data]
+  (validation/usage-error!
+   ::invalid-explorer-plan
+   "cannot compile Writ state-graph explorer plan"
+   (assoc data :reason reason)))
+
+(defn- type-state-descriptor! [descriptor graph-id]
+  (when-not (and (map? descriptor)
+                 (= 1 (:writ/graph-descriptors descriptor))
+                 (symbol? (:spec descriptor))
+                 (symbol? (:target descriptor))
+                 (vector? (:graphs descriptor)))
+    (invalid-explorer-plan! :invalid-descriptor {}))
+  (let [matches (filterv #(and (= :type-state (:kind %))
+                               (= graph-id (:id %)))
+                         (:graphs descriptor))]
+    (when-not (= 1 (count matches))
+      (invalid-explorer-plan! :descriptor-graph-mismatch
+                              {:graph graph-id :matches (mapv :id matches)}))
+    (first matches)))
+
+(defn- explorer-rule-contexts! [rules graph states]
+  (when-not (and (vector? rules) (seq rules))
+    (invalid-explorer-plan! :invalid-rules {}))
+  (let [declared (group-by #(get-in % [:operation :name]) (:rules graph))
+        contexts
+        (mapv
+         (fn [{:keys [id operation from apply!] :as rule}]
+           (when-not (= #{:id :operation :from :apply!} (set (keys rule)))
+             (invalid-explorer-plan! :invalid-rule-fields {:rule id}))
+           (let [rule-id (hs/rule-id id)
+                 declarations (get declared (:name operation))]
+             (when-not (and (map? operation) (seq declarations)
+                            (every? #(= operation (:operation %)) declarations))
+               (invalid-explorer-plan! :rule-operation-mismatch {:rule rule-id}))
+             (let [declared-from (set (map :from declarations))]
+               (when-not (and (set? from) (seq from)
+                              (= declared-from from)
+                              (every? states from))
+                 (invalid-explorer-plan! :rule-state-mismatch {:rule rule-id})))
+             (when-not (fn? apply!)
+               (invalid-explorer-plan! :invalid-rule-callback {:rule rule-id}))
+             {:rule rule-id :operation operation :from from :apply! apply!}))
+         rules)
+        ids (mapv :rule contexts)
+        operations (mapv (comp :name :operation) contexts)]
+    (when-not (= (count ids) (count (distinct ids)))
+      (invalid-explorer-plan! :duplicate-rule-ids {:rules ids}))
+    (when-not (= (set operations) (set (keys declared)))
+      (invalid-explorer-plan! :missing-rule-operations
+                              {:operations operations}))
+    (when-not (= (count operations) (count (distinct operations)))
+      (invalid-explorer-plan! :duplicate-rule-operations
+                              {:operations operations}))
+    contexts))
+
+(defn- explorer-context! [plan]
+  (when-not (map? plan)
+    (invalid-explorer-plan! :invalid-plan {}))
+  (when-not (= #{:writ/state-graph-explorer-plan :descriptor :graph :initial
+                 :max-steps :states :rules}
+               (set (keys plan)))
+    (invalid-explorer-plan! :invalid-plan-fields {}))
+  (when-not (= 1 (:writ/state-graph-explorer-plan plan))
+    (invalid-explorer-plan! :unsupported-version
+                            {:version (:writ/state-graph-explorer-plan plan)}))
+  (when-not (symbol? (:graph plan))
+    (invalid-explorer-plan! :invalid-graph {:graph (:graph plan)}))
+  (when-not (and (set? (:states plan)) (seq (:states plan)))
+    (invalid-explorer-plan! :invalid-states {}))
+  (when-not (and (integer? (:max-steps plan))
+                 (<= 1 (:max-steps plan) Long/MAX_VALUE))
+    (invalid-explorer-plan! :invalid-max-steps {:max-steps (:max-steps plan)}))
+  (let [graph (type-state-descriptor! (:descriptor plan) (:graph plan))
+        states (:states plan)
+        descriptor-states (set (map :id (:states graph)))
+        initial (:initial plan)]
+    (when-not (= states descriptor-states)
+      (invalid-explorer-plan! :descriptor-states-mismatch {}))
+    (when-not (and (map? initial) (= #{:state :value} (set (keys initial)))
+                   (contains? states (:state initial))
+                   (= (:state initial) (first (:start graph))))
+      (invalid-explorer-plan! :invalid-initial {:initial initial}))
+    (when-not (= (:max-steps plan) (get-in graph [:testing :depth]))
+      (invalid-explorer-plan! :max-steps-mismatch
+                              {:max-steps (:max-steps plan)}))
+    {:plan plan
+     :graph graph
+     :rules (explorer-rule-contexts! (:rules plan) graph states)}))
+
+(defn- type-state-callback-error [error]
+  (let [propagating (some #(when (signal/propagate? %) %)
+                          (take-while some? (iterate ex-cause error)))
+        _ (when propagating (throw propagating))
+        data (ex-data error)]
+    (cond
+      (:writ/usage-error? data)
+      (throw (ex-info "Writ explorer callback rejected its invocation"
+                      (assoc (select-keys data [:reason :rule :state])
+                             :type ::explorer-callback-usage
+                             :hegel/usage-error? true)
+                      error))
+      (= :invalid-landing (:writ/error data))
+      (do
+        (journal/entry! (fn [] {:outcome :mismatch}))
+        (throw (ex-info "Writ type-state transition mismatch"
+                        (merge
+                         {:type ::type-state-mismatch
+                          :hegel/origin "hegel.writ/type-state-mismatch"}
+                         (select-keys data [:reason :rule :from :allowed
+                                            :matching-states :actual]))
+                        error)))
+      (= :target-threw (:writ/error data))
+      (do
+        (journal/entry! (fn [] {:outcome :threw}))
+        (throw (ex-info "Writ type-state operation threw"
+                        (merge {:type ::type-state-operation
+                                :hegel/origin "hegel.writ/type-state-operation"}
+                               (select-keys data [:rule :from]))
+                        error)))
+      :else
+      (throw (ex-info "Writ explorer callback failed"
+                      {:type ::explorer-callback-failed
+                       :hegel/usage-error? true}
+                      error)))))
+
+(defn- apply-type-state-rule [states {:keys [apply!]} current]
+  (let [next-state (try (apply! current)
+                        (catch Throwable error
+                          (type-state-callback-error error)))]
+    (when-not (and (map? next-state)
+                   (= #{:state :value} (set (keys next-state)))
+                   (contains? states (:state next-state)))
+      (invalid-explorer-plan! :invalid-callback-result {}))
+    (journal/entry! (fn [] {:outcome :applied}))
+    next-state))
+
+(defn type-state-machine
+  "Compile a Writ v1 state-graph explorer plan into a Hegel state machine.
+
+  The plan is ephemeral and must come from Writ's
+  `state-graph-explorer-plan`; its callbacks retain Writ's refinement and
+  edge semantics. Returns a machine, the Writ depth as recommended run options,
+  and provenance. Journals record outcomes only, never raw state values."
+  [plan]
+  (let [{:keys [graph rules]} (explorer-context! plan)
+        states (:states plan)
+        machine-rules
+        (mapv (fn [{:keys [rule from] :as context}]
+                (hs/rule rule {:precondition #(contains? from (:state %))}
+                         #(apply-type-state-rule states context %)))
+              rules)]
+    {:machine {:initial-state (:initial plan) :rules machine-rules}
+     :run-options {:stateful-step-count (:max-steps plan)}
+     :provenance
+     {:source :writ/type-state
+      :plan-version 1
+      :descriptor-version 1
+      :spec (get-in plan [:descriptor :spec])
+      :target (get-in plan [:descriptor :target])
+      :graph (:id graph)
+      :rules (mapv #(select-keys % [:rule :operation :from]) rules)
+      :not-checked #{:all-paths :final-reachability :writ-proof-obligations}}}))

@@ -686,6 +686,32 @@ This is generated-history evidence. `:provenance :not-checked` explicitly names
 exhaustive state/event pairs, final reachability, and path constraints; Writ's
 own check remains authoritative for those semantics.
 
+For the supported type-state subset, Writ supplies the executable semantics:
+
+```clojure
+(let [plan (writ.spec/state-graph-explorer-plan
+            'counter.core-spec {:target 'counter.core})
+      {:keys [machine run-options provenance]}
+      (hw/type-state-machine plan)]
+  (h/run-test! (merge property-options run-options)
+               (fn [_] (hs/run! machine))))
+```
+
+The plan is ephemeral: do not serialize its callbacks. Writ evaluates and
+validates the initial value, resolves each target Var once, classifies landings
+with its actual refinement environment, and checks targets against the current
+edge. jolt-hegel verifies that the plan and descriptor agree, keeps all source
+states of one operation in one Hegel rule, and distinguishes invalid landings,
+target exceptions, setup errors, and Hegel control signals. Journals retain only
+`:applied`, `:mismatch`, or `:threw` unless the caller adds an explicit safe
+projection.
+
+Explorer-plan version 1 accepts unary target operations with the state in
+position zero and a concrete start. Writ rejects guards, cases, frames, actors,
+models, projections, extra arguments, and invariants before execution. Generated
+paths do not establish all-path, final-reachability, or Writ proof obligations;
+keep Writ's own checks enabled.
+
 ### Value pools
 
 | Form | Behavior |

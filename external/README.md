@@ -37,10 +37,10 @@ relabeling an old replay blob.
 | Writ state graph | Deterministic Low/High counter graph; compare valid and invalid states, verdicts, minimized Hegel path, and Writ trace validation | At the rare state `[:High 95]`, advance to invalid `[:High 96]` |
 | Writ value-state graph | Inferred turnstile state/event domains; Writ checks all pairs while Hegel explores histories and default keeps | After `Kick` reaches Broken, let unlisted `Coin` incorrectly unlock it |
 
-The type-state semantic adapter remains pack-local and exact-SHA-pinned because
-Writ does not yet expose runtime classification. Topology and value-state
-execution use the versioned descriptor boundary documented in
-[Writ integration](../docs/WRIT_INTEGRATION.md).
+The Writ fork is exact-SHA-pinned. Type-state execution uses Writ's versioned,
+ephemeral explorer plan so refinement classification and edge semantics remain
+Writ-owned; value-state execution uses the portable descriptor directly. The
+boundary is documented in [Writ integration](../docs/WRIT_INTEGRATION.md).
 
 The JSON identity contract deliberately excludes floats, BigDecimal, ratios,
 sets and keyword keys. Their normalization and numeric semantics need separate
@@ -54,7 +54,8 @@ Each Instaparse and yyjson positive run requests 200 valid cases, seed 424242,
 no database, and `:phases [:generate]`. The deterministic Writ/Hegel comparison
 uses one 30-step case, with coverage requiring the grouped `step` rule to apply.
 It reads graph topology through Writ's versioned `graph-descriptors` API and
-keeps only the refinement-classification callback pack-local.
+receives type-state execution callbacks through Writ's
+`state-graph-explorer-plan` API. No pack-local refinement classifier remains.
 Named coverage requirements ensure important input categories or commands
 occurred; reports retain actual hit counts. This is presence evidence, not
 exhaustive coverage or a distribution-quality guarantee.
@@ -67,8 +68,10 @@ The script then launches a **new process** for replay. The property packs reject
 a deliberately mismatched generator revision without executing the body and
 check minimized ordinary values against correct and broken behavior. The Writ
 pack reads its separately written report, validates the projected Hegel path as
-a version-1 `writ.trace`, and checks the planted invalid state. Every process
-has a configurable wall-clock timeout (240 seconds by default).
+a version-1 `writ.trace`, then reruns the pinned type-state target and confirms
+the same 23-command defect. This is deterministic fresh-process reproduction,
+not a replay-bundle claim. Every process has a configurable wall-clock timeout
+(240 seconds by default).
 
 `target/external-pilot/` holds:
 

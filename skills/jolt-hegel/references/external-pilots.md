@@ -38,8 +38,9 @@ The maintained examples and commands are in the repository's
 The Writ pack compares one deterministic behavior graph with a Hegel stateful
 model and validates the minimized Hegel failure path as a `writ.trace`; the
 [integration boundary](../../../docs/WRIT_INTEGRATION.md) consumes Writ's
-versioned defensive topology descriptor. Type-state execution remains
-exact-SHA-pinned and pack-local until Writ exposes a semantic runtime callback.
+versioned defensive topology descriptor and its ephemeral, Writ-owned
+type-state explorer plan. The fork remains exact-SHA-pinned while the seam is
+prototyped.
 The [study results](../../../external/study/RESULTS.md) distinguish reference runs,
 agent reports and independently rerun evidence. Existing blobs retain their
 original source revision and must not be relabelled after a change.

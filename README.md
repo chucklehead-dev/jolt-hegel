@@ -171,9 +171,8 @@ and is not silently enabled by this API.
   derives Hegel generators for a bounded schema subset when the consumer
   already depends on Malli.
 - [Writ integration](skills/jolt-hegel/references/api.md#writ-integration)
-  turns stateful evidence into portable Writ paths and compiles value-state
-  graph descriptors into generated Hegel histories, without adding Writ as a
-  runtime dependency.
+  turns stateful evidence into portable Writ paths and explores value-state or
+  type-state graphs through versioned, Writ-owned semantics.
 - [Structured counterexamples](docs/COUNTEREXAMPLES.md) control retained labels,
   rendering, redaction, and evidence bounds.
 
