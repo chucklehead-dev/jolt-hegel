@@ -8,4 +8,4 @@
   :yyjson {:url "https://github.com/jlt-commons/yyjson-jolt"
            :sha "e9562890a5f74b1cfd8added087860e7533df605"}
   :writ {:url "https://github.com/casselc/writ"
-         :sha "0417f6422b230d4dac8242bc216e7667aaa81deb"}}}
+         :sha "7da5479b1cf1c23e6a901a3a32bee2fe2b1321a7"}}}

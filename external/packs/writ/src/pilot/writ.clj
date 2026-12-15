@@ -1,16 +1,15 @@
 (ns pilot.writ
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
-            [hegel.core :as h]
-            [hegel.stateful.journal :as journal]
-            [hegel.writ :as hegel-writ]
             [pilot.writ.counter-spec]
-            [pilot.writ.turnstile :as turnstile]
-            [pilot.writ.turnstile-drift :as turnstile-drift]
+            [pilot.writ.ensemble-life-spec]
             [pilot.writ.turnstile-spec]
-            [pilot.runner :as runner]
+            [writ.hegel :as writ-hegel]
             [writ.spec :as spec]
             [writ.trace :as writ-trace]))
+
+(defn- call [sym & args]
+  (apply (requiring-resolve sym) args))
 
 (def run-options
   {:test-cases 1
@@ -28,6 +27,14 @@
    :verbosity :quiet
    :phases [:generate]
    :stateful-step-count 6})
+
+(def ensemble-run-options
+  {:test-cases 160
+   :seed 8675309
+   :database ""
+   :verbosity :quiet
+   :phases [:generate]
+   :stateful-step-count 12})
 
 (defn- require! [label predicate evidence]
   (when-not predicate
@@ -56,32 +63,34 @@
               {:descriptor descriptor})
     plan))
 
+(defn- exploration-report [target]
+  (writ-hegel/explore 'pilot.writ.counter-spec
+                      {:kind :type-state
+                       :target target :run-options run-options}))
+
 (defn- hegel-result [target]
-  (let [{:keys [machine] recommended :run-options}
-        (hegel-writ/type-state-machine (counter-plan target))]
-    (h/run-test! (merge run-options recommended)
-                 (fn [_] (journal/run! {} machine)))))
+  (:result (exploration-report target)))
 
 (defn- graph-result [result]
   (first (:graphs result)))
 
-(defn- turnstile-result [operation]
-  (let [descriptor (spec/graph-descriptors 'pilot.writ.turnstile-spec)
-        {:keys [machine provenance]}
-        (hegel-writ/value-state-machine
-         descriptor
-         {:resolve-operation
-          (fn [declared]
-            (require! :turnstile-operation
-                      (= {:name 'step :target 'pilot.writ.turnstile} declared)
-                      declared)
-            operation)})]
-    {:descriptor descriptor
-     :provenance provenance
-     :result (h/run-test! value-run-options
-                          (fn [_] (journal/run! {} machine)))}))
+(defn- turnstile-result [target]
+  (writ-hegel/explore 'pilot.writ.turnstile-spec
+                      {:graph 'turnstile
+                       :kind :value-state
+                       :target target
+                       :run-options value-run-options}))
 
-(defn- run-pilot []
+(defn- ensemble-life-result [target]
+  ;; Deliberately omit :stateful-coverage: this qualifies the Writ facade's
+  ;; default non-vacuity obligation through the real Hegel backend.
+  (writ-hegel/explore 'pilot.writ.ensemble-life-spec
+                      {:graph 'life
+                       :kind :value-state
+                       :target target
+                       :run-options ensemble-run-options}))
+
+(defn- run-pilot [good-report]
   (let [good-plan (counter-plan 'pilot.writ.counter)
         callback-called? (atom false)
         invalid-plan (-> good-plan
@@ -91,7 +100,8 @@
                                       (fn [state]
                                         (reset! callback-called? true)
                                         (apply! state)))))
-        integration-error (error-of #(hegel-writ/type-state-machine invalid-plan))
+        integration-error
+        (error-of #(call 'hegel.writ/type-state-machine invalid-plan))
         _ (require! :unknown-plan-field-is-setup-error
                     (and (:hegel/usage-error? (ex-data integration-error))
                          (= :invalid-plan-fields (:reason (ex-data integration-error)))
@@ -103,7 +113,8 @@
          [:invalid-rule-callback (assoc-in good-plan [:rules 0 :apply!] :callable-keyword)]
          [:rule-state-mismatch (assoc-in good-plan [:rules 0 :from] #{:high})]]
         _ (doseq [[reason plan] malformed-plans]
-            (let [error (error-of #(hegel-writ/type-state-machine plan))]
+            (let [error (error-of
+                         #(call 'hegel.writ/type-state-machine plan))]
               (require! :malformed-plan-classification
                         (and (:hegel/usage-error? (ex-data error))
                              (= reason (:reason (ex-data error))))
@@ -116,16 +127,19 @@
         turnstile-writ-bad
         (spec/check 'pilot.writ.turnstile-spec
                     (assoc writ-opts :target 'pilot.writ.turnstile-drift))
-        hegel-good (hegel-result 'pilot.writ.counter)
+        hegel-good (:result good-report)
         hegel-bad (hegel-result 'pilot.writ.counter-drift)
         hegel-wrong-edge (hegel-result 'pilot.writ.counter-wrong-edge)
         failure (first (:failures hegel-bad))
         wrong-edge-failure (first (:failures hegel-wrong-edge))
-        turnstile-good (turnstile-result turnstile/step)
-        turnstile-bad (turnstile-result turnstile-drift/step)
+        turnstile-good (turnstile-result 'pilot.writ.turnstile)
+        turnstile-bad (turnstile-result 'pilot.writ.turnstile-drift)
         turnstile-failure (first (get-in turnstile-bad [:result :failures]))
-        events (journal/fixture failure)
-        trace (hegel-writ/failure->trace failure)]
+        ensemble-good (ensemble-life-result 'ensemble.life)
+        ensemble-bad (ensemble-life-result 'pilot.writ.ensemble-life-drift)
+        ensemble-failure (first (get-in ensemble-bad [:result :failures]))
+        events (call 'hegel.stateful.journal/fixture failure)
+        trace (call 'hegel.writ/failure->trace failure)]
     (require! :writ-good (:ok writ-good) (graph-result writ-good))
     (require! :writ-good-runs
               (= 50 (:runs (graph-result writ-good)))
@@ -144,6 +158,15 @@
               (select-keys turnstile-writ-bad [:ok :message :machines]))
     (require! :hegel-good (:passed? hegel-good)
               (select-keys hegel-good [:status :failures :stateful-coverage]))
+    (require! :writ-owned-exploration-envelope
+              (and (= 1 (:writ/hegel good-report))
+                   (= :generated (:evidence good-report))
+                   (= :type-state (:kind good-report))
+                   (= 'counter (:graph good-report))
+                   (= 'pilot.writ.counter (:target good-report))
+                   (not (contains? good-report :plan))
+                   (not (contains? good-report :run-options)))
+              good-report)
     (require! :grouped-operation-coverage
               (= #{"step"}
                  (set (keys (get-in hegel-good [:stateful-coverage :rules]))))
@@ -178,6 +201,28 @@
                      (= [:Unlocked] (:actual data))
                      (false? (:listed? data))))
               (:result turnstile-bad))
+    (require! :ensemble-life-target
+              (and (:ok ensemble-good)
+                   (= :value-state (:kind ensemble-good))
+                   (= :writ/value-state
+                      (get-in ensemble-good [:provenance :source]))
+                   (= #{:all-state-event-pairs :final-reachability
+                        :path-constraints}
+                      (get-in ensemble-good [:provenance :not-checked]))
+                   (= 5 (count (get-in ensemble-good
+                                       [:result :stateful-coverage :rules]))))
+              ensemble-good)
+    (require! :ensemble-life-default-keep-drift
+              (let [data (ex-data (:exception ensemble-failure))]
+                (and (= :failed (get-in ensemble-bad [:result :status]))
+                     (= "hegel.writ/value-state-mismatch"
+                        (:origin ensemble-failure))
+                     (= [:Dead] (:state data))
+                     (= [:Mail] (:event data))
+                     (= [:Dead] (:expected data))
+                     (= [:Running] (:actual data))
+                     (false? (:listed? data))))
+              (:result ensemble-bad))
     (require! :minimal-command-path (= 23 (count events)) events)
     (require! :writ-trace (= trace (writ-trace/valid! trace)) trace)
     {:writ {:good (select-keys writ-good [:ok])
@@ -201,40 +246,61 @@
             :expected (:expected (ex-data (:exception turnstile-failure)))
             :actual (:actual (ex-data (:exception turnstile-failure)))}
       :provenance (:provenance turnstile-good)}
+     :ensemble-life
+     {:target {:status (get-in ensemble-good [:result :status])
+               :coverage (get-in ensemble-good [:result :stateful-coverage])}
+      :control {:status (get-in ensemble-bad [:result :status])
+                :state (:state (ex-data (:exception ensemble-failure)))
+                :event (:event (ex-data (:exception ensemble-failure)))}
+      :migration :retired-machine-to-value-graph}
      :trace trace}))
 
 (defn -main [mode output]
-  (runner/check-pins! :writ)
-  (when-not (contains? #{"run" "replay"} mode)
-    (throw (ex-info "expected run or replay" {:mode mode})))
-  (let [path (str output "/counter-report.edn")]
-    (if (= "run" mode)
-      (let [report (run-pilot)]
-        (spit path (str (pr-str report) "\n"))
-        (println "PASS Writ and Hegel agree on the counter drift; evidence:" path))
-      (let [report (edn/read-string (slurp path))
-            trace (:trace report)
-            rerun (hegel-result 'pilot.writ.counter-drift)
-            rerun-failure (first (:failures rerun))]
-        (require! :saved-trace (= trace (writ-trace/valid! trace)) trace)
-        (require! :saved-invalid-state
-                  (= [:High 96] (get-in report [:exploration :bad :invalid-state]))
-                  report)
-        (require! :saved-wrong-edge
-                  (= [:Low 0] (get-in report [:exploration :valid-state-wrong-edge :landing]))
-                  report)
-        (require! :saved-value-state-control
-                  (= {:state [:Broken] :event [:Coin]
-                      :expected [:Broken] :actual [:Unlocked]}
-                     (select-keys (get-in report [:value-state :bad])
-                                  [:state :event :expected :actual]))
-                  report)
-        (require! :fresh-counter-reproduction
-                  (and (= :failed (:status rerun))
-                       (= "hegel.writ/type-state-mismatch" (:origin rerun-failure))
-                       (= [:High 96] (:actual (ex-data (:exception rerun-failure))))
-                       (= 23 (count (journal/fixture rerun-failure)))
-                       (:reproduced? rerun-failure)
-                       (not (:caveat rerun-failure)))
-                  (select-keys rerun [:status :failures :stateful-coverage]))
-        (println "PASS saved path validates and the pinned defect reproduces:" path)))))
+  (try
+    (when-not (contains? #{"run" "replay"} mode)
+      (throw (ex-info "expected run or replay" {:mode mode})))
+    (require! :facade-is-lazy-before-first-call
+              (and (nil? (find-ns 'hegel.core))
+                   (nil? (find-ns 'hegel.writ)))
+              {:hegel-core (find-ns 'hegel.core)
+               :hegel-writ (find-ns 'hegel.writ)})
+    (let [good-report (exploration-report 'pilot.writ.counter)
+          _ (require! :facade-loads-backend-on-first-call
+                      (and (find-ns 'hegel.core) (find-ns 'hegel.writ))
+                      {:hegel-core (find-ns 'hegel.core)
+                       :hegel-writ (find-ns 'hegel.writ)})
+          _ (call 'pilot.runner/check-pins! :writ)
+          path (str output "/counter-report.edn")]
+      (if (= "run" mode)
+        (let [report (run-pilot good-report)]
+          (spit path (str (pr-str report) "\n"))
+          (println "PASS Writ and Hegel agree on the counter drift; evidence:" path))
+        (let [report (edn/read-string (slurp path))
+              trace (:trace report)
+              rerun (hegel-result 'pilot.writ.counter-drift)
+              rerun-failure (first (:failures rerun))]
+          (require! :saved-trace (= trace (writ-trace/valid! trace)) trace)
+          (require! :saved-invalid-state
+                    (= [:High 96] (get-in report [:exploration :bad :invalid-state]))
+                    report)
+          (require! :saved-wrong-edge
+                    (= [:Low 0] (get-in report [:exploration :valid-state-wrong-edge :landing]))
+                    report)
+          (require! :saved-value-state-control
+                    (= {:state [:Broken] :event [:Coin]
+                        :expected [:Broken] :actual [:Unlocked]}
+                       (select-keys (get-in report [:value-state :bad])
+                                    [:state :event :expected :actual]))
+                    report)
+          (require! :fresh-counter-reproduction
+                    (and (= :failed (:status rerun))
+                         (= "hegel.writ/type-state-mismatch" (:origin rerun-failure))
+                         (= [:High 96] (:actual (ex-data (:exception rerun-failure))))
+                         (= 23 (count (call 'hegel.stateful.journal/fixture
+                                            rerun-failure)))
+                         (:reproduced? rerun-failure)
+                         (not (:caveat rerun-failure)))
+                    (select-keys rerun [:status :failures :stateful-coverage]))
+          (println "PASS saved path validates and the pinned defect reproduces:" path))))
+    (finally
+      (shutdown-agents))))

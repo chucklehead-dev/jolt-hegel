@@ -4,15 +4,16 @@ The maintained Writ pilot answers two separate questions:
 
 1. Can Hegel evidence be exchanged with Writ? `hegel.writ` projects successful
    histories and confirmed failure journals as Writ v1 paths.
-2. Can Hegel explore Writ state graphs? The pilot demonstrates that
-   workflow through Writ's versioned descriptor and ephemeral execution plan.
+2. Can Hegel explore Writ state graphs? The pilot demonstrates that workflow
+   through the Writ-owned `writ.hegel/explore` facade, versioned descriptor,
+   and ephemeral execution plan.
    Value-state graphs use a dependency-free descriptor adapter; supported
    type-state graphs use Writ-owned callbacks for runtime semantics.
 
 ## Current qualified experiment
 
 The external pack uses the seam prototype from the `casselc/writ` fork at
-commit `0417f6422b230d4dac8242bc216e7667aaa81deb` and Jolt 0.8.34. It checks the
+commit `7da5479b1cf1c23e6a901a3a32bee2fe2b1321a7` and Jolt 0.8.34. It checks the
 same counter under Writ's graph walker and jolt-hegel's type-state adapter. The
 correct implementation passes. A planted step from `[:High 95]` to invalid
 `[:High 96]` fails both; the deterministic run records the 23-command failing
@@ -28,12 +29,27 @@ must keep Broken but the target returns Unlocked. Writ independently checks all
 12 state/event pairs, while Hegel supplies generated-history and replay
 evidence. Neither result is mislabeled as the other.
 
+A second value-state qualification runs the pinned `ensemble.life/step` target.
+Ensemble's pinned spec still uses Writ's retired `machine` form, so the pack
+contains an explicitly labeled, mechanical migration of its transition table to
+the current `graph` form. This tests the real target without claiming unchanged
+source compatibility. A pack-local mutation revives `[:Dead]` on `[:Mail]` and
+must be rejected. Its successful run also qualifies facade-supplied default
+coverage for all five event rules. Writ's `never` and `before` constraints remain
+authoritative and are reported as not checked by generated exploration.
+
 The pack reads topology through `writ.spec/graph-descriptors` and obtains
 executable semantics through `writ.spec/state-graph-explorer-plan`; it never
 reads Writ's registry, evaluates source forms, or reimplements refinements.
 All declared edges for one operation become one Hegel rule. Low and High
 therefore remain one `step` rule; splitting them would let swarm selection
 remove a mandatory part of the path.
+
+`writ.hegel` has no compile-time Hegel dependency. The pilot begins with no
+`hegel.*` namespace loaded, calls the facade, and then verifies that the optional
+backend loaded and returned a Writ-owned generated-evidence envelope. `:kind`
+explicitly selects a projection when one graph name has both type-state and
+value-state descriptors; ambiguity is never resolved by a hidden preference.
 
 ## Implemented Writ seams
 
@@ -133,4 +149,5 @@ The maintained pilot demonstrates:
 - structured distinction between bad target behavior and integration errors;
 - non-vacuous per-rule coverage;
 - deterministic fresh-process reproduction of the minimized counter defect;
-- no Writ dependency or namespace load for ordinary jolt-hegel consumers.
+- no Writ dependency or namespace load for ordinary jolt-hegel consumers; and
+- no Hegel namespace load merely from requiring Writ's optional facade.
