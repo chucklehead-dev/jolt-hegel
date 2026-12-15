@@ -6,6 +6,8 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+## [0.10.0] - 2026-12-15
+
 - Upgrade the native engine to libhegel 0.53.6 and audit all 243 exported
   functions, including the new observability settings, callbacks, phase masks,
   and per-case data and metadata APIs.
@@ -279,6 +281,7 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 - Require FFI-capable Babashka 1.13.220 or later and JDK 22 or later for the
   supported JVM host.
 
+[0.10.0]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.8.0...v0.9.0
