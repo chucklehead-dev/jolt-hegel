@@ -9,10 +9,10 @@
             :seed 1
             :database (Database/disabled)
             :verbosity :quiet}
-    [_ (g/composite
-        (throw (ex-info "reference generator exploded"
-                        {:hegel/origin "reference/clojure-test-generator"})))]
-    (t/is (= :unreachable :reached))))
+    [generated (g/composite
+                (throw (ex-info "reference generator exploded"
+                                {:hegel/origin "reference/clojure-test-generator"})))]
+    (t/is (= :unreachable generated))))
 
 (defn -main [& _]
   (let [events (atom [])]
