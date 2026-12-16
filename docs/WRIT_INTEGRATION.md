@@ -236,6 +236,22 @@ also does not reproduce Writ's fitted/related
 test.check generators or adequacy phase. A successful run is
 `:evidence :generated`, never proof or a replacement for `writ.spec/check`.
 
+Applications that already own Malli schemas can instead use
+`writ.generated/check-laws`. Its `:domains` map assigns one `{:malli schema}`
+descriptor to every selected law binding, and `:backend` selects
+`:test-check` or `:hegel` without changing that map. Writ validates exact law
+and binding coverage before resolving either optional adapter, retains the
+original proposition as the oracle, and returns a common Writ verdict envelope
+with backend-specific details under `:backend-report`. The test.check path uses
+Malli's stock generator on the JVM. The Hegel path calls
+`hegel.malli/generator` directly and therefore works on Jolt without loading
+Malli's test.check generator stack.
+
+The maintained pilot uses one closed user schema against both backends. Both
+pass the conforming target and shrink the same planted roundtrip drift to a
+schema-valid user. This is a portability check for one domain and one Writ law,
+not a claim that the two random engines enumerate or shrink identically.
+
 The maintained Relatum qualification runs all seven original query laws. It
 combines automatically derived `Int` binders with whole-input swarms for
 equal/distinct union rows and ascending/equal/descending filter bounds, plus an

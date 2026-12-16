@@ -3,18 +3,15 @@
 
   The JVM/test.check half is in `pilot.writ.malli-test-check`, because Malli's
   stock generator requires clojure.spec.gen.alpha, which Jolt does not supply."
-  (:require [hegel.generator :as hg]
-            [hegel.malli :as hm]
-            [malli.core :as m]
-            [pilot.writ.malli-domain :as domain]
+  (:require [pilot.writ.malli-domain :as domain]
             [pilot.writ.malli-user-spec]
-            [writ.hegel :as writ-hegel]
-            [writ.spec :as spec]))
+            [writ.generated :as generated]))
 
 (def law 'a-user-roundtrips)
 (def spec-ns 'pilot.writ.malli-user-spec)
 (def good-target 'pilot.writ.malli-user)
 (def drift-target 'pilot.writ.malli-user-drift)
+(def domains {law {'user {:malli domain/user-schema}}})
 
 (defn- require! [label predicate evidence]
   (when-not predicate
@@ -22,37 +19,30 @@
                     {:label label :evidence evidence}))))
 
 (defn- hegel-run [target]
-  (writ-hegel/check-laws
+  (generated/check-laws
    spec-ns
-   {:target target
+   {:backend :hegel
+    :target target
     :laws [law]
-    :input-generators
-    {law (hg/tuple* [(hm/generator domain/user-schema)])}
-    :run-options {:test-cases 60
-                  :seed 20261224
-                  :database ""
-                  :verbosity :quiet}}))
+    :domains domains
+    :run-options {:test-cases 60 :seed 20261224}
+    :backend-options {:database "" :verbosity :quiet}}))
 
 (defn- hegel-evidence [report]
-  (let [result (get-in report [:runs 0 :result])
-        failure (or (first (:failures result)) (first (:final result)))
-        data (some-> failure :exception ex-data)
-        input (:input data)]
+  (let [run (get-in report [:runs 0])
+        failure (:failure run)]
     (cond-> {:backend :hegel
              :status (:status report)
              :law law
-             :generator-source
-             (get-in report [:provenance :input-generators :laws law :source])}
+             :domain-kind
+             (get-in report [:provenance :domains law 0 :kind])}
       failure
-      (assoc :input input
-             :schema-valid? (m/validate domain/user-schema (get input 'user))
+      (assoc :input (:input failure)
+             :schema-valid? (get-in failure [:schema :valid?])
              :reproduced? (:reproduced? failure)
-             :origin (:hegel/origin data)))))
+             :origin (:origin failure)))))
 
 (defn qualify []
-  ;; Force the same Writ plan seam used by the JVM half before resolving the
-  ;; optional Hegel facade.
-  (spec/law-execution-plan spec-ns {:target good-target :laws [law]})
   (let [hegel-good-report (hegel-run good-target)
         hegel-bad-report (hegel-run drift-target)
         hegel-good (hegel-evidence hegel-good-report)
@@ -71,7 +61,7 @@
               (and (true? (:schema-valid? hegel-bad))
                    (true? (:reproduced? hegel-bad)))
               evidence)
-    (require! :hegel-used-the-explicit-malli-domain
-              (= :caller (:generator-source hegel-good))
+    (require! :hegel-used-the-writ-owned-malli-domain
+              (= :malli (:domain-kind hegel-good))
               evidence)
     evidence))

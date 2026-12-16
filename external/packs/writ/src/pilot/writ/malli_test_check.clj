@@ -1,39 +1,34 @@
 (ns pilot.writ.malli-test-check
   "The JVM/test.check half of the one-schema Writ qualification."
-  (:require [clojure.test.check :as tc]
-            [clojure.test.check.properties :as prop]
-            [malli.core :as m]
-            [malli.generator :as mg]
-            [pilot.writ.malli-domain :as domain]
+  (:require [pilot.writ.malli-domain :as domain]
             [pilot.writ.malli-user-spec]
-            [writ.spec :as spec]))
+            [writ.generated :as generated]))
 
 (def law 'a-user-roundtrips)
 (def spec-ns 'pilot.writ.malli-user-spec)
 (def good-target 'pilot.writ.malli-user)
 (def drift-target 'pilot.writ.malli-user-drift)
+(def domains {law {'user {:malli domain/user-schema}}})
 
 (defn- run-law [target]
-  (let [{:keys [bindings evaluate!]}
-        (-> (spec/law-execution-plan spec-ns {:target target :laws [law]})
-            :laws first)
-        result (tc/quick-check
-                60
-                (prop/for-all* [(mg/generator domain/user-schema)]
-                  (fn [user]
-                    (= :pass (:result (evaluate! [user])))))
-                :seed 20261224
-                :max-size 40)]
-    (if (:pass? result)
-      {:backend :test-check :status :passed :law law
-       :tests (:num-tests result)}
-      (let [values (vec (get-in result [:shrunk :smallest]))
-            input (zipmap (map :name bindings) values)]
-        {:backend :test-check :status :failed :law law
-         :tests (:num-tests result)
-         :input input
-         :schema-valid? (m/validate domain/user-schema (get input 'user))
-         :writ-result (:result (evaluate! values))}))))
+  (let [report (generated/check-laws
+                spec-ns
+                {:backend :test-check
+                 :target target
+                 :laws [law]
+                 :domains domains
+                 :run-options {:test-cases 60 :seed 20261224}
+                 :backend-options {:max-size 40}})
+        run (get-in report [:runs 0])]
+    (cond-> {:backend :test-check
+             :status (:status report)
+             :law law
+             :tests (:cases run)
+             :domain-kind (get-in report [:provenance :domains law 0 :kind])}
+      (:failure run)
+      (assoc :input (get-in run [:failure :input])
+             :schema-valid? (get-in run [:failure :schema :valid?])
+             :writ-result (get-in run [:failure :writ-verdict :result])))))
 
 (defn -main [& _]
   (let [good (run-law good-target)
