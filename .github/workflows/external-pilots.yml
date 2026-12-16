@@ -68,6 +68,15 @@ jobs:
         run: jolt ../../test/pilot/runner_test.clj "$(mktemp -d)"
       - name: Run properties, broken controls and fresh-process replay
         run: python3 script/check-external-pilots.py --pack "${{ inputs.pack || 'all' }}"
+      - name: Surface bounded pilot diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r log; do
+            message=$(tail -c 3000 "$log" | tr '\n' ' ' | sed 's/%/%25/g; s/\r/%0D/g; s/\n/%0A/g')
+            echo "::error title=$log::$message"
+          done < <(find target/external-pilot -type f -name '*.log' -print | sort)
       - name: Preserve execution and replay evidence
         if: always()
         uses: actions/upload-artifact@v4
