@@ -51,8 +51,12 @@
   ;; 0.8.1 implements `with-meta` on functions by mutating the same object;
   ;; tagging a shared function such as `identity` would otherwise change how
   ;; later public option validation classifies that function.
-  (with-meta (fn [test-case] (f test-case))
-    (assoc (meta f) ::generator true)))
+  ;; Indirect `with-meta` also keeps static analysis from leaking the wrapper's
+  ;; function type through public constructors: generator values are opaque
+  ;; inputs to `draw!`, not ordinary values produced by a property.
+  (apply with-meta
+         [(fn [test-case] (f test-case))
+          (assoc (meta f) ::generator true)]))
 
 (def ^:private primitive-labels
   (into {} (clojure.core/map
