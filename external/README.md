@@ -73,7 +73,9 @@ translated into Hegel properties. All seven relational-identity laws run.
 Four use automatic `Int` generation; filter idempotence explicitly reaches
 `Long/MAX_VALUE`, making its `(inc a)` cross into BigInt; filter-order covers
 ascending, equal, and descending bounds; and union commutativity covers equal
-and distinct rows. A pack-local left-union mutation fails that same original
+and distinct rows. The four unconditional derived-input laws additionally
+require confirmed conclusion checks, exercising the non-implication coverage
+path without inventing premise counts. A pack-local left-union mutation fails that same original
 Writ law and minimizes to `{a 0, b 1}`. The replay process repeats the fixed
 seed in a fresh process and compares the stable minimized law evidence; this is
 requalification, not yet a replay-bundle claim for the law façade.

@@ -36,6 +36,11 @@
    'subtracting-the-empty-relation-changes-nothing
    'a-selection-keeps-exactly-the-columns-it-names])
 
+(def derived-law-coverage
+  (into {}
+        (map (fn [law] [law {:min-conclusion-checks 1}]))
+        derived-laws))
+
 (defn- observed [label generator]
   (g/fmap (fn [value] (h/event! label) value) generator))
 
@@ -114,6 +119,7 @@
         (writ-hegel/check-laws
          'relatum.query-spec
          {:laws derived-laws
+          :law-coverage derived-law-coverage
           :run-options law-run-options})
         filter-order
         (check-query-law
@@ -206,7 +212,12 @@
                         (get-in derived-family
                                 [:provenance :input-generators :laws %
                                  :source]))
-                    derived-laws))
+                    derived-laws)
+                   (every?
+                    #(and (get-in % [:law-coverage :passed?])
+                          (pos? (get-in % [:law-coverage :counts
+                                           :conclusion-checks])))
+                    (:runs derived-family)))
               derived-family)
     (require! :filter-order-categories
               (and (:ok filter-order)
@@ -279,7 +290,15 @@
      :laws
      {:derived {:status (:status derived-family)
                 :laws (mapv #(select-keys % [:law :status])
-                            (:runs derived-family))}
+                            (:runs derived-family))
+                :coverage
+                (into {}
+                      (map (fn [{:keys [law law-coverage]}]
+                             [law (select-keys
+                                   law-coverage
+                                   [:logic :scope :confirmed? :counts
+                                    :requirements :checks :passed?])]))
+                      (:runs derived-family))}
       :filter-order {:status (:status filter-order)
                      :law filter-order-law
                      :coverage (get-in filter-order

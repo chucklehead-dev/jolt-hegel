@@ -3,7 +3,7 @@
  :deps {io.github.chucklehead-dev/jolt-hegel {:local/root "../../.."}
         io.github.casselc/writ
         {:git/url "https://github.com/casselc/writ"
-         :git/sha "c2cddd066c50d3f63385e56e7f2219dbe7cb7ab9"}
+         :git/sha "88263b1b04a59486ce465ff990774b168a6880c5"}
         io.github.yogthos/relatum
         {:git/url "https://github.com/yogthos/relatum"
          :git/sha "123c13584a0e65eb5fcc8bb7e9d18eb0713f3c81"}}}
