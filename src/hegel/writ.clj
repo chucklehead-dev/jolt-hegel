@@ -877,10 +877,10 @@
         (invalid-law-plan! :invalid-discard-ratio {}))))
   requirements)
 
-(defn- all-outcomes [counts]
-  (reduce + 0 (vals counts)))
-
 (def ^:private completed-law-statuses [:valid :invalid :interesting])
+
+(defn- all-outcomes [counts]
+  (reduce + 0 (map #(get counts % 0) completed-law-statuses)))
 
 (defn- validated-law-path-counts! [law logic result path-labels]
   (let [summary (get-in result [:observations :exploration])
@@ -888,8 +888,12 @@
                      (map (fn [[path label]]
                             [path (get-in summary [:events label] {})]))
                      path-labels)
+        known-outcomes?
+        (every? #(set/subset? (set (keys %)) (set completed-law-statuses))
+                (vals counts))
         complete?
-        (case (:kind logic)
+        (and known-outcomes?
+             (case (:kind logic)
           :implication
           (and (zero? (all-outcomes (:unconditional counts)))
                (every? (fn [status]
@@ -906,7 +910,7 @@
                             (get-in counts [:unconditional status] 0)))
                        completed-law-statuses))
 
-          false)]
+          false))]
     (when-not complete?
       (invalid-law-plan! :invalid-law-observations {:law law}))
     counts))

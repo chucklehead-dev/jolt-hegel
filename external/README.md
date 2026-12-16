@@ -146,8 +146,9 @@ Its filter-order and integer-width runs likewise require every named category.
 The Ensemble law runs request 250 premise-satisfying cases from the finite
 20-pair domain, suppress the generic filtering heuristic in favor of explicit
 semantic-path obligations, and require at least one premise-false case in each
-original law's separate generation-only evidence run. The exhaustive oracle
-checks all 20 pairs independently of those random counts.
+original law's separate generation-only evidence run. The exhaustive
+source-proposition enumeration checks all 20 pairs independently of those
+random counts.
 Named coverage requirements ensure important input categories or commands
 occurred; reports retain actual hit counts. This is presence evidence, not
 exhaustive coverage or a distribution-quality guarantee.

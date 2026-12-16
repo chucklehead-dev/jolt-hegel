@@ -836,7 +836,15 @@
              (-> (error-of #(writ/law-coverage property result requirements))
                  ex-data :reason))))
     (is (:passed? (writ/law-coverage
-                   property result {:min-conclusion-checks 1})))))
+                   property result {:min-conclusion-checks 1})))
+    (let [label (get (::writ/path-labels property) :unconditional)
+          forged (assoc-in result
+                           [:observations :exploration :events label :overrun]
+                           1)]
+      (is (= :invalid-law-observations
+             (-> (error-of #(writ/law-coverage
+                             property forged {:min-conclusion-checks 1}))
+                 ex-data :reason))))))
 
 (deftest law-coverage-detects-forged-paths-and-unrelated-results
   (let [labels (atom nil)
