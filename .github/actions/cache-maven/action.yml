@@ -1,5 +1,5 @@
-name: Cache dependency artifacts
-description: Restore Maven and immutable Git dependency stores for Clojure CLI, Babashka and Jolt jobs
+name: Cache Maven dependencies
+description: Restore the Maven local repository for Clojure CLI, Babashka and Jolt jobs
 inputs:
   lane:
     description: Jobs with the same dependency set share an exact cache
@@ -14,16 +14,11 @@ runs:
         echo "digest=$digest" >> "$GITHUB_OUTPUT"
     - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
       with:
-        path: |
-          ~/.m2/repository
-          ~/.gitlibs
-          ~/.jolt/gitlibs
-        key: deps-v3-${{ runner.os }}-${{ runner.arch }}-${{ inputs.lane }}-${{ steps.manifests.outputs.digest }}
+        path: ~/.m2/repository
+        key: m2-v2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.lane }}-${{ steps.manifests.outputs.digest }}
         # Restore a prior manifest's artifacts, then another lane's cache.
-        # The Maven-only fallbacks preserve downloads from older cache layouts.
+        # The v1 fallback also preserves existing Maven downloads.
         restore-keys: |
-          deps-v3-${{ runner.os }}-${{ runner.arch }}-${{ inputs.lane }}-
-          deps-v3-${{ runner.os }}-${{ runner.arch }}-
           m2-v2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.lane }}-
           m2-v2-${{ runner.os }}-${{ runner.arch }}-
           m2-v1-${{ runner.os }}-${{ runner.arch }}-

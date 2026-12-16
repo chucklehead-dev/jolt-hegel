@@ -47,6 +47,9 @@ jobs:
       - uses: ./.github/actions/cache-maven
         with:
           lane: external-pilots
+      - uses: ./.github/actions/cache-git-deps
+        with:
+          lane: external-pilots
       - uses: ./.github/actions/cache-libhegel
       - uses: ./.github/actions/setup-jolt
         with:

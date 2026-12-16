@@ -1,0 +1,23 @@
+name: Cache Git dependencies
+description: Restore immutable Clojure and Jolt Git dependency checkouts
+inputs:
+  lane:
+    description: Jobs with the same dependency set share an exact cache
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: manifests
+      shell: bash
+      run: |
+        digest=$(git ls-files --stage -- 'deps.edn' 'bb.edn' '*/deps.edn' '*/bb.edn' | git hash-object --stdin)
+        echo "digest=$digest" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: |
+          ~/.gitlibs
+          ~/.jolt/gitlibs
+        key: git-deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.lane }}-${{ steps.manifests.outputs.digest }}
+        restore-keys: |
+          git-deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.lane }}-
+          git-deps-v1-${{ runner.os }}-${{ runner.arch }}-
