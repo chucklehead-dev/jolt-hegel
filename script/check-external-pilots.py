@@ -65,6 +65,23 @@ def prepare_ensemble_spec(jolt, env):
     env['PILOT_ENSEMBLE_SPEC_SHA256'] = hashlib.sha256(source.read_bytes()).hexdigest()
 
 
+def prepare_newsroom_spec(jolt, env):
+    """Expose the unchanged pinned Newsroom test-owned Writ spec."""
+    pack = ROOT / 'external/packs/newsroom'
+    classpath = subprocess.check_output([jolt, '-Spath'], cwd=pack, env=env,
+                                        text=True).strip().split(os.pathsep)
+    newsroom_src = next((Path(p) for p in classpath
+                         if 'github.com_yogthos_newsroom' in p
+                         and Path(p).name == 'src'), None)
+    if not newsroom_src:
+        raise SystemExit('cannot locate pinned Newsroom Git source')
+    source = newsroom_src.parent / 'test/newsroom/news_spec.clj'
+    destination = pack / 'target/source-spec/newsroom/news_spec.clj'
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, destination)
+    env['PILOT_NEWSROOM_SPEC_SHA256'] = hashlib.sha256(source.read_bytes()).hexdigest()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--pack', choices=['all', 'instaparse', 'yyjson', 'relatum', 'writ', 'newsroom'], default='all')
@@ -103,6 +120,8 @@ def main():
         prepare_relatum_spec(jolt, env)
     if 'writ' in packs:
         prepare_ensemble_spec(jolt, env)
+    if 'newsroom' in packs:
+        prepare_newsroom_spec(jolt, env)
     try:
         for pack in packs:
             destination = output / pack

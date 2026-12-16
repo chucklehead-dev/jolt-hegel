@@ -1,4 +1,4 @@
-{:paths ["src" "../../support"]
+{:paths ["target/source-spec" "src" "../../support"]
  :jolt/min-version "0.8.34"
  :deps {io.github.chucklehead-dev/jolt-hegel {:local/root "../../.."}
         io.github.casselc/writ

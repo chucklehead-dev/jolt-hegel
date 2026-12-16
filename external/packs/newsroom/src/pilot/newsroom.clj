@@ -68,7 +68,11 @@
         stable (stable-report good bad)
         generator-laws (get-in good [:provenance :input-generators :laws])]
     (runner/require! :newsroom-laws
-                     (and (:ok good)
+                     (and (boolean (re-matches #"[0-9a-f]{64}"
+                                                (or (System/getenv
+                                                     "PILOT_NEWSROOM_SPEC_SHA256")
+                                                    "")))
+                          (:ok good)
                           (= laws (mapv :law (:runs good)))
                           (every? :passed? (vals (coverage-evidence good))))
                      {:report good})
