@@ -113,8 +113,8 @@ two ADT values without an application generator. A fresh process requalifies
 the target, coverage, exhaustive evidence, and control.
 
 The Newsroom pack reads `newsroom.news-spec` from the manifest pin and produces
-a law-only source projection by omitting its two top-level legacy `graph`
-forms; all selected refinements, helpers, and law forms remain unchanged. This
+a law-only source projection by omitting its top-level legacy `graph`, `flow`,
+and graph-owned `calls` forms; all selected refinements, helpers, and law forms remain unchanged. This
 is necessary because current Writ accepts one type-state graph per namespace
 and its mechanical migrator correctly refuses to invent a split for Newsroom's
 `day` and `calendar` graphs. The pilot therefore qualifies the existing laws,

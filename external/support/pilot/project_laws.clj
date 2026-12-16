@@ -10,20 +10,20 @@
           result
           (recur (conj result form)))))))
 
-(defn- graph-form? [form]
-  (and (seq? form) (= 'graph (first form))))
+(defn- behaviour-form? [form]
+  (and (seq? form) (contains? '#{graph flow calls} (first form))))
 
 (defn -main [& [source destination]]
   (when-not (and source destination)
     (throw (ex-info "Expected SOURCE DESTINATION" {})))
   (let [source-forms (forms source)
-        graphs (filter graph-form? source-forms)]
-    (when-not (= 2 (count graphs))
-      (throw (ex-info "Newsroom projection expected exactly two graph forms"
-                      {:graphs (count graphs)})))
+        removed (frequencies (map first (filter behaviour-form? source-forms)))]
+    (when-not (= {'graph 2 'flow 1 'calls 2} removed)
+      (throw (ex-info "Newsroom projection found unexpected behaviour forms"
+                      {:removed removed})))
     (with-open [writer (io/writer destination)]
       (binding [*out* writer]
-        (doseq [form (remove graph-form? source-forms)]
+        (doseq [form (remove behaviour-form? source-forms)]
           (prn form))))))
 
 (apply -main *command-line-args*)
