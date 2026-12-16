@@ -229,6 +229,7 @@
             (first (get-in ensemble-behavior-bad [:result :failures])))
         ensemble-behavior-data
         (ex-data (:exception ensemble-behavior-failure))
+        malli-backends (call 'pilot.writ.malli-backends/qualify)
         events (call 'hegel.stateful.journal/fixture failure)
         trace (call 'hegel.writ/failure->trace failure)]
     (require! :writ-good (:ok writ-good) (graph-result writ-good))
@@ -426,6 +427,7 @@
                  :writ-status (get-in ensemble-behavior-data
                                       [:writ/verdict :report :status])}}
       :migration :retired-machine-to-value-graph}
+     :malli-backends malli-backends
      :trace trace}))
 
 (defn -main [mode output]
@@ -469,6 +471,7 @@
                                            [:result :final]))
                             (first (get-in ensemble-behavior-bad
                                            [:result :failures])))))
+              malli-backends (call 'pilot.writ.malli-backends/qualify)
               fresh-ensemble-laws
               {:target (mapv #(select-keys % [:law :status])
                              (:runs ensemble-law-good))
@@ -522,6 +525,10 @@
                     {:saved (get-in report [:ensemble-life :behavior])
                      :target ensemble-behavior-good
                      :control ensemble-behavior-bad})
+          (require! :fresh-malli-backend-requalification
+                    (= (:malli-backends report) malli-backends)
+                    {:saved (:malli-backends report)
+                     :fresh malli-backends})
           (println "PASS saved path validates and the pinned defect reproduces:" path))))
     (finally
       (shutdown-agents))))

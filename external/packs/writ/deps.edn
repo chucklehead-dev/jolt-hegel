@@ -2,6 +2,7 @@
  :mvn/repos {"central" {:url "https://repo.maven.apache.org/maven2/"}}
  :jolt/min-version "0.8.34"
  :deps {io.github.chucklehead-dev/jolt-hegel {:local/root "../../.."}
+        metosin/malli {:mvn/version "0.20.4"}
         io.github.casselc/writ
         {:git/url "https://github.com/casselc/writ"
          :git/sha "0c3f87cbbe943e3e214c8744b8632120e34dd68a"}
