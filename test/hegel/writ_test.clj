@@ -81,6 +81,17 @@
            (:hegel/origin (ex-data error))))
     (is (= [cleanup] (vec (.getSuppressed ^Throwable error))))))
 
+(deftest behaviour-teardown-failure-propagates-after-successful-execution
+  (let [cleanup (ex-info "cleanup failed" {:phase :teardown})
+        compiled (writ/behavior-property
+                  behaviour-plan
+                  {:input-generator (g/just {:id 1 :active false})
+                   :execute (fn [_ input] {:input input})
+                   :teardown (fn [_] (throw cleanup))})
+        error (with-redefs [h/draw! (fn [& _] {:id 1 :active false})]
+                (error-of #((:property compiled) nil)))]
+    (is (identical? cleanup error))))
+
 (deftest behaviour-plans-require-an-executor
   (let [error (error-of #(writ/behavior-property behaviour-plan {}))]
     (is (= :missing-execute (:reason (ex-data error))))))
