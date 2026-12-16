@@ -68,6 +68,19 @@
            (:hegel/origin (ex-data error))))
     (is (= [:fixture] @torn-down))))
 
+(deftest behaviour-teardown-does-not-hide-the-primary-counterexample
+  (let [cleanup (ex-info "cleanup failed" {:phase :teardown})
+        compiled (writ/behavior-property
+                  behaviour-plan
+                  {:input-generator (g/just {:id 1 :active false})
+                   :execute (fn [_ _] {:input :wrong})
+                   :teardown (fn [_] (throw cleanup))})
+        error (with-redefs [h/draw! (fn [& _] {:id 1 :active false})]
+                (error-of #((:property compiled) nil)))]
+    (is (= "hegel.writ/behaviour-mismatch"
+           (:hegel/origin (ex-data error))))
+    (is (= [cleanup] (vec (.getSuppressed ^Throwable error))))))
+
 (deftest behaviour-plans-require-an-executor
   (let [error (error-of #(writ/behavior-property behaviour-plan {}))]
     (is (= :missing-execute (:reason (ex-data error))))))

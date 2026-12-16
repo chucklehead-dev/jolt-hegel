@@ -815,7 +815,9 @@ bracket every generated and shrink-replayed candidate. The trace must name the
 exact generated input. Writ remains authoritative for graph, temporal, and
 retained value-law conformance. Its `:unchecked` list records source replay
 that is unsafe because a step has external effects; it does not reject an
-otherwise conforming independently observed run.
+otherwise conforming independently observed run. If execution and teardown
+both throw, the execution failure remains primary and the teardown throwable is
+attached through `Throwable.getSuppressed`; teardown-only failures propagate.
 
 ### Value pools
 

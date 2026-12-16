@@ -1167,19 +1167,29 @@
 (defn- behaviour-property-fn [plan {:keys [generator setup execute teardown]}]
   (fn [_]
     (let [input (h/draw! generator "input")
-          fixture (setup)]
+          fixture (setup)
+          primary (atom nil)]
       (try
-        (let [candidate (execute fixture input)
-              verdict ((:check! plan) input candidate)]
-          (when-not (= :pass (:result verdict))
-            (throw (ex-info "Writ behaviour run did not conform"
-                            {:type ::behaviour-mismatch
-                             :hegel/origin "hegel.writ/behaviour-mismatch"
-                             :writ/spec (:spec plan)
-                             :writ/graph (get-in plan [:graph :id])
-                             :writ/verdict verdict}))))
+        (try
+          (let [candidate (execute fixture input)
+                verdict ((:check! plan) input candidate)]
+            (when-not (= :pass (:result verdict))
+              (throw (ex-info "Writ behaviour run did not conform"
+                              {:type ::behaviour-mismatch
+                               :hegel/origin "hegel.writ/behaviour-mismatch"
+                               :writ/spec (:spec plan)
+                               :writ/graph (get-in plan [:graph :id])
+                               :writ/verdict verdict}))))
+          (catch Throwable error
+            (reset! primary error)
+            (throw error)))
         (finally
-          (teardown fixture))))))
+          (try
+            (teardown fixture)
+            (catch Throwable cleanup-error
+              (if-let [primary-error @primary]
+                (.addSuppressed ^Throwable primary-error cleanup-error)
+                (throw cleanup-error)))))))))
 
 (defn behavior-property
   "Compile a Writ behaviour execution plan into one Hegel property.

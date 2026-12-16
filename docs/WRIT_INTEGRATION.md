@@ -254,6 +254,8 @@ input shape and authoritative trace checker. `hegel.writ/behavior-property`
 derives common input shapes (or accepts one caller generator), starts a fresh
 fixture for every generated and shrink-replayed candidate, invokes the caller's
 real executor, and tears the fixture down after execution.
+When execution and cleanup both fail, the semantic execution failure remains
+primary and cleanup is retained as a suppressed throwable.
 
 The executor returns a complete Writ trace whose input must equal the generated
 input. Writ checks routing, outcomes, temporal patterns, and retained value
