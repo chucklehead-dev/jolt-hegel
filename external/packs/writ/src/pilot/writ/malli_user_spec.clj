@@ -1,6 +1,6 @@
 (ns pilot.writ.malli-user-spec
   (:require [pilot.writ.malli-user :refer [roundtrip-user]]
-            [writ.spec :refer [ann forall law spec]]))
+            [writ.spec :refer [ann law spec]]))
 
 (spec pilot.writ.malli-user)
 
