@@ -601,24 +601,59 @@
    "cannot compile Writ law execution plan"
    (assoc data :reason reason)))
 
+(defn- writ-simple-symbol? [value]
+  (and (symbol? value) (nil? (namespace value))))
+
+(defn- validate-law-types! [types]
+  (when-not (map? types)
+    (invalid-law-plan! :invalid-types {}))
+  (doseq [[type {:keys [kind parameters constructors] :as descriptor}] types]
+    (when-not (and (writ-simple-symbol? type)
+                   (map? descriptor)
+                   (= #{:kind :parameters :constructors} (set (keys descriptor)))
+                   (= :data kind)
+                   (vector? parameters)
+                   (every? writ-simple-symbol? parameters)
+                   (= (count parameters) (count (distinct parameters)))
+                   (vector? constructors)
+                   (seq constructors))
+      (invalid-law-plan! :invalid-type-descriptor {:declared-type type}))
+    (doseq [{:keys [tag fields] :as constructor} constructors]
+      (when-not (and (map? constructor)
+                     (= #{:tag :fields} (set (keys constructor)))
+                     (keyword? tag) (nil? (namespace tag))
+                     (vector? fields))
+        (invalid-law-plan! :invalid-constructor-descriptor
+                           {:declared-type type})))
+    (when-not (= (count constructors)
+                 (count (distinct (map :tag constructors))))
+      (invalid-law-plan! :duplicate-constructor-tags
+                         {:declared-type type})))
+  types)
+
 (defn- law-plan-context! [plan]
-  (when-not (and (map? plan)
-                 (= #{:writ/law-execution-plan :spec :target :laws}
-                    (set (keys plan))))
+  (when-not (map? plan)
     (invalid-law-plan! :invalid-plan {}))
-  (when-not (= 1 (:writ/law-execution-plan plan))
-    (invalid-law-plan! :unsupported-version
-                       {:version (:writ/law-execution-plan plan)}))
+  (let [version (:writ/law-execution-plan plan)
+        fields (case version
+                 1 #{:writ/law-execution-plan :spec :target :laws}
+                 2 #{:writ/law-execution-plan :spec :target :types :laws}
+                 (invalid-law-plan! :unsupported-version {:version version}))]
+    (when-not (= fields (set (keys plan)))
+      (invalid-law-plan! :invalid-plan-fields {:version version})))
   (when-not (symbol? (:spec plan))
     (invalid-law-plan! :invalid-spec {:spec (:spec plan)}))
   (when-not (symbol? (:target plan))
     (invalid-law-plan! :invalid-target {:target (:target plan)}))
   (when-not (and (vector? (:laws plan)) (seq (:laws plan)))
     (invalid-law-plan! :invalid-laws {}))
-  (let [laws
+  (let [version (:writ/law-execution-plan plan)
+        laws
         (mapv
-         (fn [{:keys [id bindings evaluate!] :as law}]
-           (when-not (= #{:id :bindings :evaluate!} (set (keys law)))
+         (fn [{:keys [id bindings logic evaluate!] :as law}]
+           (when-not (= (cond-> #{:id :bindings :evaluate!}
+                          (= 2 version) (conj :logic))
+                        (set (keys law)))
              (invalid-law-plan! :invalid-law-fields {:law id}))
            (when-not (symbol? id)
              (invalid-law-plan! :invalid-law-id {:law id}))
@@ -633,12 +668,20 @@
              (invalid-law-plan! :duplicate-bindings {:law id}))
            (when-not (fn? evaluate!)
              (invalid-law-plan! :invalid-evaluator {:law id}))
+           (when (and (= 2 version)
+                      (not (and (map? logic)
+                                (= #{:kind} (set (keys logic)))
+                                (contains? #{:implication :unconditional}
+                                           (:kind logic)))))
+             (invalid-law-plan! :invalid-law-logic {:law id}))
            law)
          (:laws plan))
         ids (mapv :id laws)]
     (when-not (= (count ids) (count (distinct ids)))
       (invalid-law-plan! :duplicate-law-ids {:laws ids}))
-    laws))
+    (when (= 2 version)
+      (validate-law-types! (:types plan)))
+    {:version version :laws laws :types (:types plan)}))
 
 (defn- default-law-generator [type]
   (case type
@@ -655,13 +698,63 @@
     Unit {:generator (g/just nil) :domain {:kind :unit}}
     nil))
 
-(defn- derived-law-input [law]
-  (let [parts (mapv #(default-law-generator (:type %)) (:bindings law))]
+(declare derived-type-generator)
+
+(defn- applied-type [type]
+  (if (and (seq? type) (seq type))
+    [(first type) (vec (rest type))]
+    [type []]))
+
+(defn- substitute-type [type substitution]
+  (cond
+    (symbol? type) (get substitution type type)
+    (seq? type) (apply list (map #(substitute-type % substitution) type))
+    :else type))
+
+(defn- data-type-generator [types type arguments stack]
+  (when-let [{:keys [parameters constructors]} (get types type)]
+    (when (= (count parameters) (count arguments))
+      (when-not (contains? stack [type arguments])
+        (let [substitution (zipmap parameters arguments)
+              constructor-parts
+              (mapv
+               (fn [{:keys [tag fields]}]
+                 (let [parts
+                       (mapv #(derived-type-generator
+                               types (substitute-type % substitution)
+                               (conj stack [type arguments]))
+                             fields)]
+                   (when (every? some? parts)
+                     {:generator
+                      (if (seq parts)
+                        (g/fmap (fn [values] (into [tag] values))
+                                (g/tuple* (mapv :generator parts)))
+                        (g/just [tag]))
+                      :domain {:tag tag :fields (mapv :domain parts)}})))
+               constructors)]
+          (when (every? some? constructor-parts)
+            {:generator (g/one-of (mapv :generator constructor-parts))
+             :domain {:kind :writ-data
+                      :type (if (seq arguments) (apply list type arguments) type)
+                      :constructors (mapv :domain constructor-parts)}}))))))
+
+(defn- derived-type-generator [types type stack]
+  (or (default-law-generator type)
+      (let [[name arguments] (applied-type type)]
+        (when (writ-simple-symbol? name)
+          (data-type-generator types name arguments stack)))))
+
+(defn- derived-law-input [types law]
+  (let [parts (mapv #(derived-type-generator types (:type %) #{})
+                    (:bindings law))]
     (when (every? some? parts)
       {:generator (g/tuple* (mapv :generator parts))
        :domains (mapv :domain parts)})))
 
-(defn- law-input-generators! [laws opts]
+(defn- declared-data-type? [types type]
+  (contains? types (first (applied-type type))))
+
+(defn- law-input-generators! [types laws opts]
   (when-not (map? opts)
     (invalid-law-plan! :invalid-options {:options opts}))
   (validation/reject-unknown-keys!
@@ -682,21 +775,53 @@
                    (let [id (:id law)]
                      (if-let [generator (get supplied id)]
                        [id {:generator generator :source :caller}]
-                       (if-let [derived (derived-law-input law)]
+                       (if-let [derived (derived-law-input types law)]
                          [id (assoc derived :source :derived)]
-                         (invalid-law-plan!
-                          :missing-input-generator
-                          {:law id
-                           :types (mapv :type (:bindings law))})))))
+                         (let [binding-types (mapv :type (:bindings law))]
+                           (if (some #(declared-data-type? types %) binding-types)
+                             (invalid-law-plan!
+                              :unsupported-automatic-generator
+                              {:law id :types binding-types
+                               :limitation :recursive-record-or-unsupported-type-form
+                               :remedy :supply-input-generator})
+                             (invalid-law-plan!
+                              :missing-input-generator
+                              {:law id :types binding-types})))))))
             laws)))))
 
-(defn- law-property [spec {:keys [id bindings evaluate!]} generator]
+(def ^:private law-path-labels
+  {:hypothesis-true "writ.law/hypothesis-true"
+   :hypothesis-false "writ.law/hypothesis-false"
+   :unconditional "writ.law/unconditional"})
+
+(defn- validate-law-verdict! [id logic verdict]
+  (let [result (:result verdict)
+        path (:path verdict)]
+    (when-not (contains? #{:pass :discard :fail} result)
+      (invalid-law-plan! :invalid-evaluator-result {:law id}))
+    (when logic
+      (let [expected (case [(:kind logic) result]
+                       [:implication :discard] :hypothesis-false
+                       [:implication :pass] :hypothesis-true
+                       [:implication :fail] :hypothesis-true
+                       [:unconditional :pass] :unconditional
+                       [:unconditional :fail] :unconditional
+                       nil)]
+        (when-not (= expected path)
+          (invalid-law-plan! :invalid-evaluator-path
+                             {:law id :logic (:kind logic)
+                              :result result :path path})))))
+  verdict)
+
+(defn- law-property [spec {:keys [id bindings logic evaluate!]} generator]
   (fn [_]
     (let [values (h/draw! generator "bindings")]
       (when-not (and (vector? values) (= (count bindings) (count values)))
         (invalid-law-plan! :invalid-generated-bindings
                            {:law id :expected (count bindings)}))
-      (let [verdict (evaluate! values)]
+      (let [verdict (validate-law-verdict! id logic (evaluate! values))]
+        (when-let [label (get law-path-labels (:path verdict))]
+          (h/event! label))
         (case (:result verdict)
         :pass nil
         :discard (h/assume! false)
@@ -709,11 +834,106 @@
                                :detail (:detail verdict)}))
         (invalid-law-plan! :invalid-evaluator-result {:law id}))))))
 
+(def ^:private law-coverage-keys
+  #{:min-hypothesis-true :min-hypothesis-false :min-conclusion-checks
+    :max-discard-ratio})
+
+(defn- checked-law-coverage! [requirements]
+  (when-not (map? requirements)
+    (invalid-law-plan! :invalid-law-coverage {}))
+  (when-let [unknown (seq (remove law-coverage-keys (keys requirements)))]
+    (invalid-law-plan! :unknown-law-coverage
+                       {:options (vec (sort-by str unknown))}))
+  (doseq [key [:min-hypothesis-true :min-hypothesis-false
+               :min-conclusion-checks]
+          :when (contains? requirements key)]
+    (validation/require-integer-range! ::invalid-law-plan key
+                                       (get requirements key)
+                                       1 18446744073709551615N))
+  (when (contains? requirements :max-discard-ratio)
+    (let [ratio (:max-discard-ratio requirements)]
+      (when-not (and (number? ratio)
+                     (<= 0.0 (double ratio) 1.0)
+                     (< ##-Inf (double ratio) ##Inf))
+        (invalid-law-plan! :invalid-discard-ratio {}))))
+  requirements)
+
+(defn- outcome-counts [result label]
+  (get-in result [:observations :exploration :events label] {}))
+
+(defn- all-outcomes [counts]
+  (reduce + 0 (vals counts)))
+
+(defn law-coverage
+  "Summarize confirmed generation-only semantic paths for one compiled law.
+
+  `compiled-law` is one entry returned under `law-properties :properties`.
+  The Hegel run must enable `:observations? true` and explicitly use only the
+  `:generate` phase. This restriction keeps shrinking, targeting and replay
+  attempts out of non-vacuity counts. Requirements may set positive
+  `:min-hypothesis-true`, `:min-hypothesis-false`, or
+  `:min-conclusion-checks` counts and a `:max-discard-ratio` from zero to one.
+
+  The verdict is run-level evidence. It never creates a shrinkable property
+  failure or describes generated evidence as proof."
+  [{:keys [law logic]} result requirements]
+  (checked-law-coverage! requirements)
+  (when-not (and (symbol? law)
+                 (map? logic)
+                 (contains? #{:implication :unconditional} (:kind logic)))
+    (invalid-law-plan! :law-coverage-requires-v2 {:law law}))
+  (when-not (= :generation-only (get-in result [:observations :scope]))
+    (invalid-law-plan! :law-coverage-requires-generation-only {:law law}))
+  (let [true-counts (outcome-counts result (:hypothesis-true law-path-labels))
+        false-counts (outcome-counts result (:hypothesis-false law-path-labels))
+        unconditional-counts (outcome-counts result (:unconditional law-path-labels))
+        hypothesis-true (all-outcomes true-counts)
+        hypothesis-false (all-outcomes false-counts)
+        unconditional (all-outcomes unconditional-counts)
+        conclusion-checks (if (= :implication (:kind logic))
+                            hypothesis-true unconditional)
+        total (+ hypothesis-true hypothesis-false)
+        discard-ratio (when (pos? total) (/ (double hypothesis-false) total))
+        actual {:hypothesis-true hypothesis-true
+                :hypothesis-false hypothesis-false
+                :conclusion-checks conclusion-checks
+                :conclusion-passed (if (= :implication (:kind logic))
+                                     (get true-counts :valid 0)
+                                     (get unconditional-counts :valid 0))
+                :conclusion-failed (if (= :implication (:kind logic))
+                                     (get true-counts :interesting 0)
+                                     (get unconditional-counts :interesting 0))
+                :discard-ratio discard-ratio}
+        checks
+        (mapv
+         (fn [[key expected]]
+           (let [[actual-key comparison]
+                 (case key
+                   :min-hypothesis-true [:hypothesis-true >=]
+                   :min-hypothesis-false [:hypothesis-false >=]
+                   :min-conclusion-checks [:conclusion-checks >=]
+                   :max-discard-ratio [:discard-ratio <=])
+                 observed (get actual actual-key)
+                 passed? (and (some? observed) (comparison observed expected))]
+             {:requirement key :expected expected :actual observed
+              :passed? (boolean passed?)}))
+         (sort-by key requirements))]
+    {:law law
+     :logic (:kind logic)
+     :scope :generation-only
+     :confirmed? true
+     :counts actual
+     :requirements requirements
+     :checks checks
+     :passed? (every? :passed? checks)}))
+
 (defn law-properties
-  "Compile a Writ v1 law execution plan into independent Hegel properties.
+  "Compile a Writ v1 or v2 law execution plan into independent Hegel properties.
 
   Built-in Writ `Int`, `Nat`, `Bool`, `String`, `Char`, and `Unit` binders are
-  mapped to native Hegel generators. Optional `:input-generators` entries
+  mapped to native Hegel generators. V2 finite, nonrecursive Writ data
+  descriptors are also derived, including constructor fields and instantiated
+  type parameters. Optional `:input-generators` entries
   override individual laws with one generator producing the complete vector of
   binder values. A whole-input override permits correlated values and shrinks
   the binding environment as one unit. Writ's callback remains authoritative
@@ -722,17 +942,18 @@
   Returns ephemeral `:properties`, one per law, plus callback-free provenance.
   A generated pass is evidence, never a Writ proof."
   [plan opts]
-  (let [laws (law-plan-context! plan)
-        inputs (law-input-generators! laws opts)]
+  (let [{:keys [version laws types]} (law-plan-context! plan)
+        inputs (law-input-generators! types laws opts)]
     {:properties
      (mapv (fn [law]
              {:law (:id law)
+              :logic (:logic law)
               :property (law-property (:spec plan) law
                                       (get-in inputs [(:id law) :generator]))})
            laws)
      :provenance
      {:source :writ/law
-      :plan-version 1
+      :plan-version version
       :spec (:spec plan)
       :target (:target plan)
       :laws (mapv (fn [{:keys [id bindings]}]

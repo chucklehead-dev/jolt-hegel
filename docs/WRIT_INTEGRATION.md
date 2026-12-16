@@ -197,12 +197,26 @@ The original registered Writ proposition remains the oracle and invokes the
 real target implementation; there is no hand-translated Hegel property.
 
 The backend derives binding generators for Writ's built-in `Int`, `Nat`,
-`Bool`, `String`, `Char`, and `Unit` types. Its provenance records each derived
-finite domain. A caller may override a law with one whole-binding-vector
-generator for application types or correlated values. Writ validates the
-vector and declared types before target invocation. Each law runs separately
-and a failure carries the minimized binding map; callbacks, generators, and
-proposition ASTs do not enter portable provenance.
+`Bool`, `String`, `Char`, and `Unit` types. Version 2 plans also carry portable
+Writ data descriptors. Finite, nonrecursive data constructors, their fields,
+and instantiated type parameters are lowered to native Hegel generators and
+recorded in callback-free provenance. Recursive and record-shaped fields still
+require an explicit generator and fail with an actionable setup error rather
+than silently sampling an incomplete domain. A caller may always override a
+law with one whole-binding-vector generator for correlated values. Writ
+validates the vector and declared types before target invocation. Each law runs
+separately and a failure carries the minimized binding map; callbacks,
+generators, and proposition ASTs do not enter portable provenance.
+
+Version 2 also labels Writ's semantic path for every evaluation:
+`:hypothesis-true`, `:hypothesis-false`, or `:unconditional`.
+`hegel.writ/law-coverage` converts a run's structured observations into
+run-level non-vacuity evidence with optional minimum true, false, and conclusion
+counts plus a maximum discard ratio. It accepts only an explicit
+generation-only run with observations enabled. This prevents targeting,
+shrinking, and confirmation attempts from inflating the evidence. A normal
+shrinking run and this evidence run therefore have separate purposes; coverage
+failure is never presented as a shrinkable counterexample.
 
 Version 1 deliberately rejects closed and existential laws, nested
 quantifiers, deferred termination obligations, external assumptions, and

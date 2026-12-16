@@ -567,6 +567,14 @@
    :target 'shop.query
    :laws [{:id id :bindings bindings :evaluate! evaluate!}]})
 
+(defn- law-plan-v2 [id bindings logic types evaluate!]
+  {:writ/law-execution-plan 2
+   :spec 'shop.query-spec
+   :target 'shop.query
+   :types types
+   :laws [{:id id :bindings bindings :logic {:kind logic}
+           :evaluate! evaluate!}]})
+
 (def law-run-options
   {:test-cases 40 :seed 20261216 :database "" :verbosity :quiet})
 
@@ -575,7 +583,7 @@
               'commutes
               [{:name 'a :type 'Int} {:name 'b :type 'Int}]
               (fn [[a b]]
-                {:result (if (= (+ a b) (+ b a)) :pass :fail)}))
+                {:result (if (= (+' a b) (+' b a)) :pass :fail)}))
         compiled (writ/law-properties plan {})
         result (h/run-test! law-run-options
                             (get-in compiled [:properties 0 :property]))]
@@ -638,3 +646,118 @@
         error (error-of #(writ/law-properties plan {}))]
     (is (= :missing-input-generator (:reason (ex-data error))))
     (is (= ['Order] (:types (ex-data error))))))
+
+(deftest writ-v2-data-descriptors-derive-application-values
+  (let [seen (atom #{})
+        types {'Life {:kind :data :parameters []
+                      :constructors [{:tag :Running :fields []}
+                                     {:tag :Dead :fields []}]}
+               'Event {:kind :data :parameters []
+                       :constructors [{:tag :Mail :fields []}
+                                      {:tag :Exit :fields []}]}}
+        plan (law-plan-v2
+              'life-law
+              [{:name 'life :type 'Life} {:name 'event :type 'Event}]
+              :unconditional types
+              (fn [values]
+                (swap! seen conj values)
+                {:result :pass :path :unconditional}))
+        compiled (writ/law-properties plan {})
+        result (h/run-test! (assoc law-run-options :test-cases 80
+                                   :phases [:generate])
+                            (get-in compiled [:properties 0 :property]))]
+    (is (:passed? result))
+    (is (= #{[[:Running] [:Mail]] [[:Running] [:Exit]]
+             [[:Dead] [:Mail]] [[:Dead] [:Exit]]}
+           @seen))
+    (is (= :writ-data
+           (get-in compiled [:provenance :input-generators :laws 'life-law
+                             :domains 0 :kind])))
+    (is (= 2 (get-in compiled [:provenance :plan-version])))))
+
+(deftest writ-v2-data-descriptors-derive-constructor-fields-and-type-arguments
+  (let [values (atom [])
+        types {'Box {:kind :data :parameters ['a]
+                     :constructors [{:tag :Box :fields ['a]}]}}
+        plan (law-plan-v2
+              'boxed-int
+              [{:name 'box :type '(Box Int)}]
+              :unconditional types
+              (fn [[box]]
+                (swap! values conj box)
+                {:result :pass :path :unconditional}))
+        compiled (writ/law-properties plan {})
+        result (h/run-test! (assoc law-run-options :test-cases 10
+                                   :phases [:generate])
+                            (get-in compiled [:properties 0 :property]))]
+    (is (:passed? result))
+    (is (every? #(and (= :Box (first %)) (integer? (second %))) @values))
+    (is (= '(Box Int)
+           (get-in compiled [:provenance :input-generators :laws 'boxed-int
+                             :domains 0 :type])))))
+
+(deftest recursive-writ-data-asks-for-an-explicit-generator
+  (let [types {'Tree {:kind :data :parameters []
+                      :constructors [{:tag :Leaf :fields []}
+                                     {:tag :Node :fields ['Tree 'Int 'Tree]}]}}
+        plan (law-plan-v2 'tree-law [{:name 'tree :type 'Tree}]
+                          :unconditional types
+                          (constantly {:result :pass :path :unconditional}))
+        error (error-of #(writ/law-properties plan {}))]
+    (is (= :unsupported-automatic-generator (:reason (ex-data error))))
+    (is (= :recursive-record-or-unsupported-type-form
+           (:limitation (ex-data error))))
+    (is (= :supply-input-generator (:remedy (ex-data error))))))
+
+(deftest implication-coverage-counts-only-generation-phase-semantic-paths
+  (let [plan (law-plan-v2
+              'positive-is-nonzero
+              [{:name 'n :type 'Int}]
+              :implication {}
+              (fn [[n]]
+                (if (pos? n)
+                  {:result :pass :path :hypothesis-true}
+                  {:result :discard :path :hypothesis-false})))
+        compiled (writ/law-properties
+                  plan {:input-generators
+                        {'positive-is-nonzero
+                         (g/tuple (g/integer -10 10))}})
+        property (get-in compiled [:properties 0])
+        result (h/run-test! (assoc law-run-options :test-cases 30
+                                   :phases [:generate] :observations? true)
+                            (:property property))
+        evidence (writ/law-coverage
+                  property result
+                  {:min-hypothesis-true 30
+                   :min-hypothesis-false 1
+                   :min-conclusion-checks 30
+                   :max-discard-ratio 0.95})]
+    (is (:passed? result))
+    (is (:confirmed? evidence))
+    (is (:passed? evidence))
+    (is (= 30 (get-in evidence [:counts :hypothesis-true])))
+    (is (pos? (get-in evidence [:counts :hypothesis-false])))
+    (is (= 30 (get-in evidence [:counts :conclusion-passed])))
+    (is (zero? (get-in evidence [:counts :conclusion-failed])))))
+
+(deftest law-coverage-rejects-mixed-exploration-and-invalid-path-metadata
+  (let [bad-plan (law-plan-v2
+                  'bad-path [{:name 'n :type 'Int}] :implication {}
+                  (constantly {:result :pass :path :hypothesis-false}))
+        bad (writ/law-properties
+             bad-plan {:input-generators {'bad-path (g/tuple (g/just 1))}})
+        bad-error (error-of #(h/run-test! (assoc law-run-options :test-cases 1)
+                                          (get-in bad [:properties 0 :property])))
+        good-plan (law-plan-v2
+                   'good-path [{:name 'n :type 'Int}] :implication {}
+                   (constantly {:result :pass :path :hypothesis-true}))
+        good (writ/law-properties
+              good-plan {:input-generators {'good-path (g/tuple (g/just 1))}})
+        mixed-result (h/run-test! (assoc law-run-options :test-cases 1
+                                        :observations? true)
+                                  (get-in good [:properties 0 :property]))]
+    (is (= :invalid-evaluator-path (-> bad-error ex-data :reason)))
+    (is (= :law-coverage-requires-generation-only
+           (-> (error-of #(writ/law-coverage
+                           (get-in good [:properties 0]) mixed-result {}))
+               ex-data :reason)))))
