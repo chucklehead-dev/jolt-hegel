@@ -191,7 +191,7 @@ recording the original source digest.
 
 Graph exploration does not execute Writ `(law ...)` forms. The separate
 `writ.hegel/check-laws` workflow now supplements it: Writ exposes an ephemeral
-version-1 evaluator plan for explicitly selected universal laws, and
+version-2 evaluator plan for explicitly selected universal laws, and
 `hegel.writ/law-properties` supplies native generation, shrinking, and replay.
 The original registered Writ proposition remains the oracle and invokes the
 real target implementation; there is no hand-translated Hegel property.
@@ -224,7 +224,7 @@ completed valid, invalid, or interesting case. The labels prevent accidental
 application-event collisions and detect conflicting paths, but are not a
 security boundary against a deliberately forging target.
 
-Version 1 deliberately rejects closed and existential laws, nested
+The law runner deliberately rejects closed and existential laws, nested
 quantifiers, deferred termination obligations, external assumptions, and
 behaviour variables. It also does not reproduce Writ's fitted/related
 test.check generators or adequacy phase. A successful run is
@@ -239,8 +239,9 @@ left-only union fails the original commutativity proposition and minimizes to
 
 Pinned Ensemble is the second application corpus. Its mechanically migrated
 `life-spec` retains two universal laws over the finite `Life` and `Event` data
-types. A caller generator spans their constructor pairs, both laws demonstrate
-passing and discarded implication cases, and the existing dead-process revival
-mutation fails the original wake law at `Dead + Mail`. This validates custom
-application data and discard semantics while identifying portable finite Writ
-data descriptors as the next useful automatic-generator extension.
+types. Hegel now derives both inputs directly from Writ's constructor
+descriptors. An independent exhaustive pass checks all 20 constructor pairs and
+finds the expected 7/13 and 4/16 true/false premise splits. Confirmed
+generation-only coverage requires both paths and a real conclusion check. The
+existing dead-process revival mutation still fails the original wake law and
+shrinks to `Dead + Mail` without a caller generator.

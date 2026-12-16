@@ -40,7 +40,10 @@
   {:test-cases 250
    :seed 20261218
    :database ""
-   :verbosity :quiet})
+   :verbosity :quiet
+   ;; Both source laws deliberately discard most constructor pairs. Their
+   ;; explicit semantic-path obligations below replace the generic heuristic.
+   :suppress-health-checks [:filter-too-much]})
 
 (def ensemble-laws
   ['waking-is-only-from-hibernation
@@ -50,6 +53,14 @@
   (vec (for [life [[:Running] [:Hibernated] [:Passivated] [:Dead]]
              event [[:Hibernate] [:Passivate] [:Mail] [:Signal] [:Exit]]]
          [life event])))
+
+(def ensemble-law-coverage
+  (into {}
+        (map (fn [law]
+               [law {:min-hypothesis-true 1
+                     :min-hypothesis-false 1
+                     :min-conclusion-checks 1}]))
+        ensemble-laws))
 
 (defn- require! [label predicate evidence]
   (when-not predicate
@@ -105,21 +116,32 @@
                        :target target
                        :run-options ensemble-run-options}))
 
-(defn- ensemble-law-inputs []
-  ;; Keep Dead+Mail first: sampled-from shrinks its choice index toward zero,
-  ;; making the existing revival mutation a compact counterexample.
-  (let [ordered (into [[[:Dead] [:Mail]]]
-                      (remove #{[[:Dead] [:Mail]]}) ensemble-bindings)]
-    (call 'hegel.generator/sampled-from ordered)))
-
 (defn- ensemble-law-result [target laws]
   (writ-hegel/check-laws
    'ensemble.life-spec
    {:target target
     :laws laws
-    :input-generators
-    (into {} (map (fn [law] [law (ensemble-law-inputs)])) laws)
+    :law-coverage (select-keys ensemble-law-coverage laws)
     :run-options ensemble-law-run-options}))
+
+(defn- ensemble-exhaustive-evidence [target]
+  (let [plan (spec/law-execution-plan
+              'ensemble.life-spec {:target target :laws ensemble-laws})]
+    {:types (:types plan)
+     :paths
+     (into {}
+           (map (fn [{:keys [id evaluate!]}]
+                  [id (frequencies
+                       (map (comp :path evaluate!) ensemble-bindings))]))
+           (:laws plan))}))
+
+(defn- ensemble-law-coverage-evidence [report]
+  (into {}
+        (map (fn [{:keys [law law-coverage]}]
+               [law (select-keys law-coverage
+                                 [:law :logic :scope :confirmed? :counts
+                                  :requirements :checks :passed?])]))
+        (:runs report)))
 
 (defn- final-law-failure [report]
   (let [result (get-in report [:runs 0 :result])]
@@ -174,6 +196,7 @@
         ensemble-bad (ensemble-life-result 'pilot.writ.ensemble-life-drift)
         ensemble-failure (first (get-in ensemble-bad [:result :failures]))
         ensemble-law-good (ensemble-law-result 'ensemble.life ensemble-laws)
+        ensemble-exhaustive (ensemble-exhaustive-evidence 'ensemble.life)
         ensemble-law-bad
         (ensemble-law-result 'pilot.writ.ensemble-life-drift
                              ['waking-is-only-from-hibernation])
@@ -267,10 +290,15 @@
     (require! :ensemble-application-laws
               (and (:ok ensemble-law-good)
                    (= ensemble-laws (mapv :law (:runs ensemble-law-good)))
-                   (every? #(and (pos? (get-in % [:result :valid-test-cases]))
-                                 (pos? (get-in % [:result :invalid-test-cases])))
+                   (every? #(and (get-in % [:law-coverage :passed?])
+                                 (pos? (get-in % [:law-coverage :counts
+                                                  :hypothesis-true]))
+                                 (pos? (get-in % [:law-coverage :counts
+                                                  :hypothesis-false]))
+                                 (pos? (get-in % [:law-coverage :counts
+                                                  :conclusion-checks])))
                            (:runs ensemble-law-good))
-                   (every? #(= :caller
+                   (every? #(= :derived
                                (get-in ensemble-law-good
                                        [:provenance :input-generators :laws %
                                         :source]))
@@ -281,6 +309,22 @@
                                      "PILOT_ENSEMBLE_SPEC_SHA256")
                                     ""))))
               ensemble-law-good)
+    (require! :ensemble-automatic-data-descriptors
+              (and (= #{:Running :Hibernated :Passivated :Dead}
+                      (set (map :tag
+                                (get-in ensemble-exhaustive
+                                        [:types 'Life :constructors]))))
+                   (= #{:Hibernate :Passivate :Mail :Signal :Exit}
+                      (set (map :tag
+                                (get-in ensemble-exhaustive
+                                        [:types 'Event :constructors]))))
+                   (= {:hypothesis-true 7 :hypothesis-false 13}
+                      (get-in ensemble-exhaustive
+                              [:paths 'waking-is-only-from-hibernation]))
+                   (= {:hypothesis-true 4 :hypothesis-false 16}
+                      (get-in ensemble-exhaustive
+                              [:paths 'only-a-hibernated-process-is-passivated])))
+              ensemble-exhaustive)
     (require! :ensemble-original-law-control
               (and (not (:ok ensemble-law-bad))
                    (= 'waking-is-only-from-hibernation
@@ -321,6 +365,8 @@
                 :event (:event (ex-data (:exception ensemble-failure)))}
       :laws {:target (mapv #(select-keys % [:law :status])
                            (:runs ensemble-law-good))
+             :coverage (ensemble-law-coverage-evidence ensemble-law-good)
+             :exhaustive ensemble-exhaustive
              :control {:status (:status ensemble-law-bad)
                        :law (:writ/law ensemble-law-data)
                        :input (:input ensemble-law-data)
@@ -363,6 +409,8 @@
               fresh-ensemble-laws
               {:target (mapv #(select-keys % [:law :status])
                              (:runs ensemble-law-good))
+               :coverage (ensemble-law-coverage-evidence ensemble-law-good)
+               :exhaustive (ensemble-exhaustive-evidence 'ensemble.life)
                :control {:status (:status ensemble-law-bad)
                          :law (:writ/law ensemble-law-data)
                          :input (:input ensemble-law-data)

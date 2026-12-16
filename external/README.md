@@ -41,7 +41,7 @@ relabeling an old replay blob.
 | Writ state graph | Deterministic Low/High counter graph; compare valid and invalid states, verdicts, minimized Hegel path, and Writ trace validation | At the rare state `[:High 95]`, advance to invalid `[:High 96]` |
 | Writ value-state graph | Inferred turnstile state/event domains; Writ checks all pairs while Hegel explores histories and default keeps | After `Kick` reaches Broken, let unlisted `Coin` incorrectly unlock it |
 | Ensemble life machine | Pinned real target behind a mechanical migration of the application-owned retired `machine`; exercise five events, default keeps, and facade-supplied coverage | Let `Mail` incorrectly revive a dead process |
-| Ensemble life laws | Mechanically migrated application-owned laws over finite `Life × Event` ADTs; exercise implications, discarded cases, and whole-input application generators | The same revival mutation violates the original wake law and shrinks to `Dead + Mail` |
+| Ensemble life laws | Mechanically migrated application-owned laws over finite `Life × Event` ADTs; automatically derive both constructor generators, exhaust all 20 pairs independently, and require both implication paths | The same revival mutation violates the original wake law and shrinks to `Dead + Mail` |
 
 The Writ fork is exact-SHA-pinned. The pack enters through `writ.hegel/explore`;
 requiring that namespace loads no Hegel code, while the first exploration
@@ -98,14 +98,15 @@ reported rather than hidden by the pilot.
 
 The Writ pack now applies the same application-owned route to pinned
 `ensemble.life-spec`: its retired machine is mechanically migrated and its
-source digest recorded. Both original laws run against `ensemble.life` over a
-bounded generator spanning all `Life × Event` constructor pairs. Their
-implications produce both valid and discarded cases, qualifying Writ's
-`:discard` → Hegel assumption boundary. The existing `Dead + Mail -> Running`
-mutation fails the original wake law and minimizes to exactly those two ADT
-values. A fresh process requalifies the target and control. This is deliberately
-different from Relatum's integer algebra and motivates portable finite-data
-constructor descriptors as the next automatic-generator feature.
+source digest recorded. Both original laws run against `ensemble.life` with
+Hegel generators derived from Writ's `Life` and `Event` descriptors. A separate
+20-pair enumeration checks the source propositions exhaustively: the wake law's
+premise is true/false for 7/13 pairs and the passivation law's for 4/16.
+Generation-only coverage independently requires both semantic paths and a real
+conclusion check, without counting shrink attempts. The existing `Dead + Mail
+-> Running` mutation fails the original wake law and minimizes to exactly those
+two ADT values without an application generator. A fresh process requalifies
+the target, coverage, exhaustive evidence, and control.
 
 The incremental Relatum property is a native replay-bundle qualification. Its
 model owns bounded logical table sets independently of the accumulated Relatum
@@ -140,8 +141,11 @@ The Relatum law run requests 100 cases. Its correlated union input generator
 must report at least one equal and one distinct valid case; generator provenance
 distinguishes that caller override from the automatically derived scalar law.
 Its filter-order and integer-width runs likewise require every named category.
-The Ensemble law runs request 250 cases from the finite 20-pair domain and
-require both valid and implication-discarded cases in each original law.
+The Ensemble law runs request 250 premise-satisfying cases from the finite
+20-pair domain, suppress the generic filtering heuristic in favor of explicit
+semantic-path obligations, and require at least one premise-false case in each
+original law's separate generation-only evidence run. The exhaustive oracle
+checks all 20 pairs independently of those random counts.
 Named coverage requirements ensure important input categories or commands
 occurred; reports retain actual hit counts. This is presence evidence, not
 exhaustive coverage or a distribution-quality guarantee.
