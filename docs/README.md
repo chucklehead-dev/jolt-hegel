@@ -9,6 +9,7 @@ first property. The references below are grouped by the task they support.
 | --- | --- |
 | Set up Jolt, Babashka, or JVM Clojure | [Installation and native packaging](INSTALLATION.md) |
 | Find a generator, option, or integration entry point | [API reference](../skills/jolt-hegel/references/api.md) |
+| Port application-owned test.check-style generators | [test.check-style generators](TEST_CHECK_GENERATORS.md) |
 | Express a parser grammar as Clojure data | [Grammars](GRAMMARS.md) |
 | Require generated behavior to occur | [Observations and coverage](OBSERVATIONS.md) |
 | Test a command model and retain useful evidence | [Stateful evidence](STATEFUL_EVIDENCE.md) |

@@ -1,9 +1,9 @@
 # External Hegel pilot packs
 
 These isolated consumers exercise Hegel against real libraries using their
-public APIs. Six properties cover Instaparse and yyjson-jolt, a Relatum pilot
-qualifies partial operation selection, and Writ pilots exercise Ensemble and
-Newsroom through Writ's optional Hegel facade, all at the exact
+public APIs. The packs cover Instaparse and yyjson-jolt, Relatum operation and
+law checks, and Writ integrations over Ensemble, Newsroom,
+cognitive-hydraulics, and writ-vs-tdd, all at the exact
 commits in [targets.edn](targets.edn). Normal Hegel consumers do not resolve
 these dependencies. The current pilot uses official Jolt 0.8.34 and libhegel
 0.53.6; Linux amd64 and macOS arm64 have dedicated CI jobs. yyjson builds its
@@ -44,6 +44,8 @@ relabeling an old replay blob.
 | Ensemble life laws | Mechanically migrated application-owned laws over finite `Life × Event` ADTs; automatically derive both constructor generators, exhaust all 20 pairs independently, and require both implication paths | The same revival mutation violates the original wake law and shrinks to `Dead + Mail` |
 | Ensemble actor behaviour | Writ routes a real gen-server through start → hibernate → wake → stop; Hegel derives initial states and brackets every candidate with fixture cleanup; Writ validates the observed trace and wake-state law | Wake the real actor but report its stale pre-nap value |
 | Newsroom application laws | Three unchanged application-owned laws cover URL normalization, implication non-vacuity, and ordered deduplication over derived list binders; real assumed helpers execute while their contracts remain the ordinary Writ check's responsibility | Replace `canonical-url` with identity; also preserve Hegel's discovery that the unbounded calendar law exceeds its four-digit-year implementation domain |
+| Cognitive Hydraulics decision law | Pinned `max-priority-wins` law; a test.check-style Hegel generator deliberately reaches both sides of its distinct-and-ordered implication | Select the first proposal instead of the proposal with maximum priority |
+| writ-vs-tdd recursive expression laws | Pinned simplify idempotence and compiler/evaluator agreement; one recursive tagged-expression generator feeds both laws and a bounded environment generator feeds the compiler law | Omit variable-load instructions from compiled programs |
 
 The Writ fork is exact-SHA-pinned. The pack enters through `writ.hegel/explore`;
 requiring that namespace loads no Hegel code, while the first exploration
@@ -131,6 +133,18 @@ discovery rather than a passing release gate: it quantifies the year as
 unbounded `Nat`, while `day-of` adds 2000 and `valid-day?` accepts exactly four
 year digits. This keeps the specification-domain mismatch visible instead of
 silently narrowing the application's law in the pilot.
+
+The Writ ecosystem pack mechanically migrates three pinned source specs without
+copying their laws into Hegel. Cognitive Hydraulics supplies an implication
+whose premise combines distinct names and ordered priorities; explicit law
+coverage proves that both premise paths and real conclusions ran. writ-vs-tdd
+supplies recursive `Expr` values and a compiler/evaluator composition law.
+Both consume generators written with `hegel.check.generators`, so the same pack
+qualifies the test.check-style façade, native recursive shrinking, and Writ's
+whole-input generator seam. The current authoring cost is visible: refinements
+and Writ `data` declarations do not yet emit those generators automatically.
+The candidate therefore motivates constructor/refinement lowering rather than
+hiding that duplication in a pack helper.
 
 The incremental Relatum property is a native replay-bundle qualification. Its
 model owns bounded logical table sets independently of the accumulated Relatum

@@ -4,6 +4,7 @@
             [clojure.test :as t]
             [hegel.big-integer-test]
             [hegel.big-integer-ffi-test]
+            [hegel.check.generators :as check-gen]
             [hegel.float32-test]
             [hegel.signed-bytes-test]
             [hegel.core :as h]
@@ -16,6 +17,76 @@
             [hegel.sequence-generators-test]
             [hegel.temporal-test]
             [hegel.test-support :as support]))
+
+(defn test-check-generator-facade [context]
+  (let [user-generator
+        (check-gen/let
+         [id (check-gen/choose 1 100000)
+          name check-gen/string-alphanumeric
+          roles (check-gen/vector
+                 (check-gen/elements [:admin :member]) 1 3)]
+         {:id id :name name :roles roles})
+        expression-generator
+        (check-gen/recursive-gen
+         (fn [child]
+           (check-gen/one-of
+            [(check-gen/fmap (fn [value] [:neg value]) child)
+             (check-gen/let [left child right child]
+               [:add left right])]))
+         (check-gen/fmap (fn [value] [:num value])
+                         (check-gen/choose -10 10)))
+        values (atom [])
+        result
+        (h/run-test!
+         {:test-cases 80
+          :seed 20260830
+          :database ""
+          :verbosity :quiet}
+         (fn [_]
+           (swap! values conj
+                  {:user (h/draw! user-generator)
+                   :weighted (h/draw!
+                              (check-gen/frequency
+                               [[3 (check-gen/return :common)]
+                                [1 (check-gen/return :rare)]]))
+                   :distinct (h/draw!
+                              (check-gen/vector-distinct
+                               (check-gen/choose 0 20)
+                               {:min-elements 2 :max-elements 5}))
+                   :fixed (h/draw!
+                           (check-gen/hash-map
+                            :enabled check-gen/boolean
+                            :limit (check-gen/choose 1 9)))
+                   :expression (h/draw! expression-generator)})))]
+    (support/check! context
+                    "test.check-style generators are native Hegel generators"
+                    (and (check-gen/generator? user-generator)
+                         (check-gen/generator? expression-generator)
+                         (:passed? result)))
+    (support/check!
+     context "test.check-style composition preserves requested domains"
+     (every?
+      (fn [{:keys [user weighted distinct fixed expression]}]
+        (and (<= 1 (:id user) 100000)
+             (string? (:name user))
+             (some? (re-matches #"[A-Za-z0-9]*" (:name user)))
+             (<= 1 (count (:roles user)) 3)
+             (every? #{:admin :member} (:roles user))
+             (contains? #{:common :rare} weighted)
+             (<= 2 (count distinct) 5)
+             (= (count distinct) (count (clojure.core/set distinct)))
+             (boolean? (:enabled fixed))
+             (<= 1 (:limit fixed) 9)
+             (contains? #{:num :neg :add} (first expression))))
+      @values))
+    (support/check!
+     context "engine-specific retry options fail with an actionable boundary"
+     (let [error (try
+                   (check-gen/such-that even? (check-gen/choose 0 10) 100)
+                   nil
+                   (catch Throwable error error))]
+       (and (= ::check-gen/unsupported (:type (ex-data error)))
+            (= :such-that (:operation (ex-data error))))))))
 
 (defn- valid-ipv4? [value]
   (let [parts (str/split value #"\.")]

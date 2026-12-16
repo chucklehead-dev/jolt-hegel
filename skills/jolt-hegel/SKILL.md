@@ -26,7 +26,8 @@ Jolt, an FFI-capable Babashka 1.13.220 or later build, and JVM Clojure.
 
 Use the contents of [references/api.md](references/api.md) to read the relevant
 API sections before writing tests. Check exact signatures, options and result
-paths; do not borrow names or arities from another Hegel binding or test.check.
+paths. Only use test.check names and arities through the explicitly documented
+`hegel.check.generators` compatibility subset.
 For external consumer packs and DX probes, also read
 [references/external-pilots.md](references/external-pilots.md).
 

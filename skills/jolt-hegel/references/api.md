@@ -6,6 +6,7 @@
 - [Choose an integration](#choose-an-integration)
 - [`clojure.test` property template](#clojuretest-property-template)
 - [Custom-runner property template](#custom-runner-property-template)
+- [test.check-style compatibility](#testcheck-style-compatibility)
 - [Generators](#generators)
   - [Grammar strings](#grammar-strings)
   - [Optional Malli adapter](#optional-malli-adapter)
@@ -134,6 +135,18 @@ engine errors still throw. `hegel.report/run!` counts both failed results and
 thrown run errors, then continues the suite. `counting-runner` accepts a
 `:reporter` function for structured `:pass`, `:fail`, and `:error` events; its
 default reporter prints to stdout. It never calls `System/exit`.
+
+## test.check-style compatibility
+
+`hegel.check.generators` implements a documented source-compatible subset of
+`clojure.test.check.generators`. Use it when an application owns its generator
+namespace and wants familiar `gen/let`, `choose`, collection, weighted, or
+recursive composition to produce native Hegel generators. It does not convert
+test.check `Generator` records and does not promise identical size,
+distribution, retry, or rose-tree shrinking behavior. Read
+[`docs/TEST_CHECK_GENERATORS.md`](../../../docs/TEST_CHECK_GENERATORS.md) before
+porting code that uses `sized`, `resize`, `scale`, custom retry counts, or
+test.check internals.
 
 ## Generators
 

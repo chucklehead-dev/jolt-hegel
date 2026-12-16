@@ -6,6 +6,15 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+- Add `hegel.check.generators`, a documented source-compatible subset of the
+  test.check generator vocabulary backed by native Hegel generation and
+  shrinking. Common dependent, collection, weighted, filtered, and recursive
+  composition is supported without adding test.check as a runtime dependency;
+  size-sensitive and engine-internal operations remain explicit boundaries.
+- Qualify the Writ law seam against pinned Cognitive Hydraulics and writ-vs-tdd
+  source specs. The pilots exercise implication non-vacuity, recursive tagged
+  expressions, and compiler/evaluator composition, with planted defects and
+  fresh-process requalification.
 - Project successful stateful histories and confirmed failure journals into
   dependency-free Writ v1 path data with `hegel.writ`. The generic projection
   retains caller-projected command evidence but deliberately does not claim

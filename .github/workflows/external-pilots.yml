@@ -16,7 +16,7 @@ on:
         required: false
         default: all
         type: choice
-        options: [all, instaparse, yyjson, relatum, writ, newsroom]
+        options: [all, instaparse, yyjson, relatum, writ, writ-ecosystem, newsroom]
 permissions:
   contents: read
 concurrency:

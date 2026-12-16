@@ -101,9 +101,47 @@ def prepare_newsroom_spec(jolt, env, preparation_log):
     env['PILOT_NEWSROOM_SPEC_SHA256'] = hashlib.sha256(source.read_bytes()).hexdigest()
 
 
+def prepare_writ_ecosystem_specs(jolt, env, preparation_log):
+    """Migrate pinned cognitive-hydraulics and writ-vs-tdd specs in use."""
+    pack = ROOT / 'external/packs/writ-ecosystem'
+    classpath = resolve_classpath(jolt, pack, env, preparation_log)
+    cognitive_src = next((Path(p) for p in classpath
+                          if 'github.com_yogthos_cognitive-hydraulics' in p
+                          and Path(p).name == 'src'), None)
+    benchmark_src = next((Path(p) for p in classpath
+                          if 'github.com_yogthos_writ-vs-tdd' in p
+                          and Path(p).name == 'src'), None)
+    writ_src = next((Path(p) for p in classpath
+                     if 'github.com_casselc_writ' in p and Path(p).name == 'src'), None)
+    if not cognitive_src or not benchmark_src or not writ_src:
+        raise SystemExit('cannot locate pinned Writ ecosystem Git sources')
+    migrator = writ_src.parent / 'bin/migrate_behaviour.clj'
+    specs = [
+        (cognitive_src.parent / 'test/hyd/impasse_spec.clj',
+         pack / 'target/migrated-spec/hyd/impasse_spec.clj',
+         'PILOT_COGNITIVE_SPEC_SHA256'),
+        (benchmark_src.parent / 'test/expr/core_spec.clj',
+         pack / 'target/migrated-spec/expr/core_spec.clj',
+         'PILOT_WRIT_VS_TDD_EXPR_SPEC_SHA256'),
+        (benchmark_src.parent / 'test/stack/core_spec.clj',
+         pack / 'target/migrated-spec/stack/core_spec.clj',
+         'PILOT_WRIT_VS_TDD_STACK_SPEC_SHA256')]
+    for source, destination, digest_variable in specs:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+        migration = subprocess.run([jolt, str(migrator), str(destination)], cwd=pack,
+                                   env=env, text=True, capture_output=True,
+                                   check=False)
+        if migration.returncode or 'TODO' in migration.stdout or 'SKIPPED' in migration.stdout:
+            raise SystemExit('Writ ecosystem spec migration failed for '
+                             + str(source) + ':\n'
+                             + migration.stdout + migration.stderr)
+        env[digest_variable] = hashlib.sha256(source.read_bytes()).hexdigest()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--pack', choices=['all', 'instaparse', 'yyjson', 'relatum', 'writ', 'newsroom'], default='all')
+    parser.add_argument('--pack', choices=['all', 'instaparse', 'yyjson', 'relatum', 'writ', 'writ-ecosystem', 'newsroom'], default='all')
     parser.add_argument('--output', type=Path, default=ROOT / 'target/external-pilot')
     parser.add_argument('--timeout', type=int, default=240)
     args = parser.parse_args()
@@ -135,11 +173,13 @@ def main():
     env.pop('HEGEL_CACHE_DIR', None)
     env.pop('HEGEL_PROJECT_ROOT', None)
     records = []
-    packs = ['instaparse', 'yyjson', 'relatum', 'writ', 'newsroom'] if args.pack == 'all' else [args.pack]
+    packs = ['instaparse', 'yyjson', 'relatum', 'writ', 'writ-ecosystem', 'newsroom'] if args.pack == 'all' else [args.pack]
     if 'relatum' in packs:
         prepare_relatum_spec(jolt, env, preparation_log)
     if 'writ' in packs:
         prepare_ensemble_spec(jolt, env, preparation_log)
+    if 'writ-ecosystem' in packs:
+        prepare_writ_ecosystem_specs(jolt, env, preparation_log)
     if 'newsroom' in packs:
         prepare_newsroom_spec(jolt, env, preparation_log)
     try:
