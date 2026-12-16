@@ -1188,7 +1188,13 @@
             (teardown fixture)
             (catch Throwable cleanup-error
               (if-let [primary-error @primary]
-                (.addSuppressed ^Throwable primary-error cleanup-error)
+                ;; Suppressed exceptions are diagnostic only. Some Jolt Java
+                ;; interop revisions cannot resolve Throwable.addSuppressed on
+                ;; ExceptionInfo; never let that hide the semantic failure.
+                (try
+                  (.addSuppressed ^Throwable primary-error
+                                  ^Throwable cleanup-error)
+                  (catch Throwable _ nil))
                 (throw cleanup-error)))))))))
 
 (defn behavior-property
