@@ -9,7 +9,19 @@
   {:exclude [hegel.host/join-path]}}
  :config-in-ns
  {hegel.typed.controls.text-size-wrong-input
-  {:linters {:type-mismatch {:level :off}}}}
+  {:linters {:type-mismatch {:level :off}}}
+  ;; These are Writ DSL source fixtures. Their type names, law binders and
+  ;; graph states are data consumed by Writ macros, not Clojure locals.
+  pilot.relatum.truth-spec
+  {:linters {:unresolved-symbol {:level :off}}}
+  pilot.writ.counter-spec
+  {:linters {:unresolved-symbol {:level :off}}}
+  pilot.writ.ensemble-behavior-drift-spec
+  {:linters {:unresolved-symbol {:level :off}}}
+  pilot.writ.ensemble-behavior-spec
+  {:linters {:unresolved-symbol {:level :off}}}
+  pilot.writ.turnstile-spec
+  {:linters {:unresolved-symbol {:level :off}}}}
  :hooks
  {:analyze-call
   {hegel-clj.clojure-test/with hooks.hegel/clojure-test-with
