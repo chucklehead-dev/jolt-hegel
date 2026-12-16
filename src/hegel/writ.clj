@@ -1046,3 +1046,162 @@
                    inputs)}
       :not-checked #{:proof :writ-generator-equivalence
                      :adequacy :termination-obligations}}}))
+
+;; --- Writ behaviour execution plans ---------------------------------------
+
+(defn- invalid-behaviour-plan! [reason data]
+  (validation/usage-error!
+   ::invalid-behaviour-plan
+   "cannot compile Writ behaviour execution plan"
+   (assoc data :reason reason)))
+
+(defn- behaviour-plan-context! [plan]
+  (when-not (and (map? plan)
+                 (= 1 (:writ/behaviour-execution-plan plan)))
+    (invalid-behaviour-plan! :unsupported-plan
+                             {:version (:writ/behaviour-execution-plan plan)}))
+  (when-not (= #{:writ/behaviour-execution-plan :spec :target :graph
+                 :input :check!}
+               (set (keys plan)))
+    (invalid-behaviour-plan! :invalid-plan-fields {}))
+  (when-not (and (symbol? (:spec plan)) (symbol? (:target plan)))
+    (invalid-behaviour-plan! :invalid-identity
+                             {:spec (:spec plan) :target (:target plan)}))
+  (when-not (and (map? (:graph plan))
+                 (= :behaviour (get-in plan [:graph :kind]))
+                 (symbol? (get-in plan [:graph :id])))
+    (invalid-behaviour-plan! :invalid-graph {}))
+  (when-not (fn? (:check! plan))
+    (invalid-behaviour-plan! :invalid-checker {}))
+  plan)
+
+(declare behaviour-shape-generator)
+
+(defn- collection-shape-generator [types shape stack]
+  (let [[kind & arguments] shape
+        parts #(mapv (fn [shape]
+                       (behaviour-shape-generator types shape stack)) %)]
+    (case kind
+      Opt (some-> (behaviour-shape-generator types (first arguments) stack)
+                  (update :generator g/optional)
+                  (assoc-in [:domain :optional?] true))
+      Tuple (let [generated (parts arguments)]
+              (when (every? some? generated)
+                {:generator (g/tuple* (mapv :generator generated))
+                 :domain {:kind :tuple :items (mapv :domain generated)}}))
+      Or (let [generated (parts arguments)]
+           (when (and (seq generated) (every? some? generated))
+             {:generator (g/one-of (mapv :generator generated))
+              :domain {:kind :union :alternatives (mapv :domain generated)}}))
+      Vec (when-let [item (behaviour-shape-generator types (first arguments) stack)]
+            {:generator (g/vector {:max-size 20} (:generator item))
+             :domain {:kind :vector :max-size 20 :item (:domain item)}})
+      List (when-let [item (behaviour-shape-generator types (first arguments) stack)]
+             {:generator (g/list {:max-size 20} (:generator item))
+              :domain {:kind :list :max-size 20 :item (:domain item)}})
+      Set (when-let [item (behaviour-shape-generator types (first arguments) stack)]
+            {:generator (g/set {:max-size 20} (:generator item))
+             :domain {:kind :set :max-size 20 :item (:domain item)}})
+      Map (let [[key-shape value-shape] arguments
+                key-part (behaviour-shape-generator types key-shape stack)
+                value-part (behaviour-shape-generator types value-shape stack)]
+            (when (and key-part value-part)
+              {:generator (g/map {:max-size 20}
+                                 (:generator key-part) (:generator value-part))
+               :domain {:kind :map :max-size 20
+                        :key (:domain key-part) :value (:domain value-part)}}))
+      nil)))
+
+(defn- fixed-map-shape-generator [types shape stack]
+  (let [generated (into {}
+                        (map (fn [[key value-shape]]
+                               [key (behaviour-shape-generator
+                                     types value-shape stack)]))
+                        shape)]
+    (when (every? some? (vals generated))
+      {:generator (g/hmap (update-vals generated :generator))
+       :domain {:kind :fixed-map
+                :fields (update-vals generated :domain)}})))
+
+(defn- behaviour-shape-generator [types shape stack]
+  (or (default-law-generator shape)
+      (when (or (keyword? shape) (number? shape) (string? shape)
+                (boolean? shape) (char? shape) (nil? shape))
+        {:generator (g/just shape) :domain {:kind :literal :value shape}})
+      (when (map? shape)
+        (fixed-map-shape-generator types shape stack))
+      (when (seq? shape)
+        (collection-shape-generator types shape stack))
+      (let [[name arguments] (applied-type shape)]
+        (when (writ-simple-symbol? name)
+          (data-type-generator types name arguments stack)))))
+
+(defn- behaviour-options! [plan opts]
+  (when-not (map? opts)
+    (invalid-behaviour-plan! :invalid-options {:options opts}))
+  (validation/reject-unknown-keys!
+   ::invalid-behaviour-plan "Writ behaviour adapter"
+   #{:input-generator :setup :execute :teardown} opts)
+  (doseq [key [:setup :execute :teardown]
+          :when (contains? opts key)]
+    (when-not (fn? (get opts key))
+      (invalid-behaviour-plan! :invalid-callback {:callback key})))
+  (when-not (fn? (:execute opts))
+    (invalid-behaviour-plan! :missing-execute {}))
+  (let [supplied (:input-generator opts)
+        derived (when-not supplied
+                  (behaviour-shape-generator {} (:input plan) #{}))]
+    (when (and supplied (not (g/generator? supplied)))
+      (invalid-behaviour-plan! :invalid-input-generator {}))
+    (when-not (or supplied derived)
+      (invalid-behaviour-plan!
+       :missing-input-generator
+       {:input (:input plan) :remedy :supply-input-generator}))
+    {:generator (or supplied (:generator derived))
+     :source (if supplied :caller :derived)
+     :domain (:domain derived)
+     :setup (get opts :setup (constantly nil))
+     :execute (:execute opts)
+     :teardown (get opts :teardown (fn [_] nil))}))
+
+(defn- behaviour-property-fn [plan {:keys [generator setup execute teardown]}]
+  (fn [_]
+    (let [input (h/draw! generator "input")
+          fixture (setup)]
+      (try
+        (let [candidate (execute fixture input)
+              verdict ((:check! plan) input candidate)]
+          (when-not (= :pass (:result verdict))
+            (throw (ex-info "Writ behaviour run did not conform"
+                            {:type ::behaviour-mismatch
+                             :hegel/origin "hegel.writ/behaviour-mismatch"
+                             :writ/spec (:spec plan)
+                             :writ/graph (get-in plan [:graph :id])
+                             :writ/verdict verdict}))))
+        (finally
+          (teardown fixture))))))
+
+(defn behavior-property
+  "Compile a Writ behaviour execution plan into one Hegel property.
+
+  `:execute` receives `[fixture input]` and must return a complete Writ trace.
+  Optional zero-argument `:setup` and one-argument `:teardown` run around every
+  generated and shrink-replayed candidate. Hegel derives common Writ input
+  shapes; `:input-generator` overrides that derivation for application-specific
+  or correlated values. Writ's plan callback remains authoritative for graph,
+  temporal, type, and step-law conformance."
+  [plan opts]
+  (let [plan (behaviour-plan-context! plan)
+        compiled (behaviour-options! plan opts)]
+    {:property (behaviour-property-fn plan compiled)
+     :provenance
+     {:source :writ/behaviour
+      :plan-version (:writ/behaviour-execution-plan plan)
+      :spec (:spec plan)
+      :target (:target plan)
+      :graph (get-in plan [:graph :id])
+      :input-generator (cond-> {:source (:source compiled)}
+                         (:domain compiled) (assoc :domain (:domain compiled)))
+      :lifecycle {:setup? (contains? opts :setup)
+                  :teardown? (contains? opts :teardown)}
+      :not-checked #{:proof :generator-equivalence :implementation-purity}}}))

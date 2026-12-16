@@ -42,6 +42,7 @@ relabeling an old replay blob.
 | Writ value-state graph | Inferred turnstile state/event domains; Writ checks all pairs while Hegel explores histories and default keeps | After `Kick` reaches Broken, let unlisted `Coin` incorrectly unlock it |
 | Ensemble life machine | Pinned real target behind a mechanical migration of the application-owned retired `machine`; exercise five events, default keeps, and facade-supplied coverage | Let `Mail` incorrectly revive a dead process |
 | Ensemble life laws | Mechanically migrated application-owned laws over finite `Life × Event` ADTs; automatically derive both constructor generators, exhaust all 20 pairs independently, and require both implication paths | The same revival mutation violates the original wake law and shrinks to `Dead + Mail` |
+| Ensemble actor behaviour | Writ routes a real gen-server through start → hibernate → wake → stop; Hegel derives initial states and brackets every candidate with fixture cleanup; Writ validates the observed trace and wake-state law | Wake the real actor but report its stale pre-nap value |
 
 The Writ fork is exact-SHA-pinned. The pack enters through `writ.hegel/explore`;
 requiring that namespace loads no Hegel code, while the first exploration
@@ -149,6 +150,10 @@ semantic-path obligations, and require at least one premise-false case in each
 original law's separate generation-only evidence run. The exhaustive
 source-proposition enumeration checks all 20 pairs independently of those
 random counts.
+The actor-behaviour run requests 30 cases with normal shrinking. Every case
+starts a fresh Ensemble server and teardown stops any process left by success,
+failure, or replay. Effectful step replay is reported as `:unchecked`; the
+independently observed graph and retained wake-state law remain authoritative.
 Named coverage requirements ensure important input categories or commands
 occurred; reports retain actual hit counts. This is presence evidence, not
 exhaustive coverage or a distribution-quality guarantee.

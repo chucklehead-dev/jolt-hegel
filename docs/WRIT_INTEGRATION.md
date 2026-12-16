@@ -245,3 +245,25 @@ finds the expected 7/13 and 4/16 true/false premise splits. Confirmed
 generation-only coverage requires both paths and a real conclusion check. The
 existing dead-process revival mutation still fails the original wake law and
 shrinks to `Dead + Mail` without a caller generator.
+
+## Whole-behaviour execution
+
+`writ.hegel/check-behavior` closes the gap between graph exploration and a real
+application workflow. Writ emits an ephemeral version-1 plan containing the
+input shape and authoritative trace checker. `hegel.writ/behavior-property`
+derives common input shapes (or accepts one caller generator), starts a fresh
+fixture for every generated and shrink-replayed candidate, invokes the caller's
+real executor, and tears the fixture down after execution.
+
+The executor returns a complete Writ trace whose input must equal the generated
+input. Writ checks routing, outcomes, temporal patterns, and retained value
+laws. It may decline to replay source functions that perform host, state, I/O,
+or time effects; those limitations remain in `:unchecked` but do not negate an
+independently observed conforming trace.
+
+The maintained Ensemble qualification uses this seam against a real
+gen-server: start, request hibernation, wake by call, observe the incremented
+state, and stop. A planted alternate still wakes the actor but reports the stale
+pre-hibernation value; Writ's value law rejects it and Hegel shrinks and
+reproduces the failure. This exercises actor behavior, not merely the pure
+`ensemble.life/step` model.

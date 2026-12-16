@@ -796,6 +796,27 @@ binders only and refuses lifecycle features it cannot preserve, including
 termination obligations, assumptions, and behaviour variables. Generated law
 evidence is not proof, fitted-generator equivalence, or adequacy evidence.
 
+To generate inputs for a real Writ behaviour and validate its complete observed
+run, use the Writ-owned façade:
+
+```clojure
+(wh/check-behavior
+ 'shop.checkout-spec
+ {:setup open-fixture!
+  :execute (fn [fixture input] (run-and-return-writ-trace fixture input))
+  :teardown close-fixture!
+  :run-options {:test-cases 100 :seed 42 :database ""}})
+```
+
+`hegel.writ/behavior-property` compiles Writ's ephemeral version-1 behaviour
+plan. Hegel derives common scalar, fixed-map, tuple, union, and bounded
+collection shapes; `:input-generator` overrides derivation. Setup and teardown
+bracket every generated and shrink-replayed candidate. The trace must name the
+exact generated input. Writ remains authoritative for graph, temporal, and
+retained value-law conformance. Its `:unchecked` list records source replay
+that is unsafe because a step has external effects; it does not reject an
+otherwise conforming independently observed run.
+
 ### Value pools
 
 | Form | Behavior |

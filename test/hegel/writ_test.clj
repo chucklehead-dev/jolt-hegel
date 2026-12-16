@@ -24,6 +24,54 @@
 (defn- error-of [f]
   (try (f) nil (catch Throwable error error)))
 
+(def behaviour-plan
+  {:writ/behaviour-execution-plan 1
+   :spec 'example.signup-spec
+   :target 'example.signup
+   :graph {:id 'signup :kind :behaviour}
+   :input {:id 'Int :active 'Bool}
+   :check! (fn [input trace]
+             (if (= input (:input trace))
+               {:result :pass :status :ok}
+               {:result :fail :status :input-mismatch}))})
+
+(deftest behaviour-plans-derive-inputs-and-bracket-every-execution
+  (let [events (atom [])
+        compiled (writ/behavior-property
+                  behaviour-plan
+                  {:setup #(do (swap! events conj :setup) :fixture)
+                   :execute (fn [fixture input]
+                              (swap! events conj [fixture input])
+                              {:input input})
+                   :teardown #(swap! events conj [:teardown %])})
+        input {:id 7 :active true}]
+    (is (= :derived (get-in compiled [:provenance :input-generator :source])))
+    (is (= :fixed-map
+           (get-in compiled [:provenance :input-generator :domain :kind])))
+    (with-redefs [h/draw! (fn [_ label]
+                            (is (= "input" label))
+                            input)]
+      ((:property compiled) nil))
+    (is (= [:setup [:fixture input] [:teardown :fixture]] @events))))
+
+(deftest behaviour-failures-still-teardown-and-have-a-stable-origin
+  (let [torn-down (atom [])
+        compiled (writ/behavior-property
+                  behaviour-plan
+                  {:input-generator (g/just {:id 1 :active false})
+                   :setup (constantly :fixture)
+                   :execute (fn [_ _] {:input :wrong})
+                   :teardown #(swap! torn-down conj %)})
+        error (with-redefs [h/draw! (fn [& _] {:id 1 :active false})]
+                (error-of #((:property compiled) nil)))]
+    (is (= "hegel.writ/behaviour-mismatch"
+           (:hegel/origin (ex-data error))))
+    (is (= [:fixture] @torn-down))))
+
+(deftest behaviour-plans-require-an-executor
+  (let [error (error-of #(writ/behavior-property behaviour-plan {}))]
+    (is (= :missing-execute (:reason (ex-data error))))))
+
 (deftest successful-history-is-a-lossless-writ-path-projection
   (let [trace (writ/history->trace history {:meta {:target 'store}})]
     (is (= 1 (:writ/trace trace)))

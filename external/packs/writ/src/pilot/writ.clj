@@ -2,6 +2,9 @@
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
             [ensemble.life-spec]
+            [pilot.writ.ensemble-behavior :as ensemble-behavior]
+            [pilot.writ.ensemble-behavior-drift-spec]
+            [pilot.writ.ensemble-behavior-spec]
             [pilot.writ.counter-spec]
             [pilot.writ.turnstile-spec]
             [writ.hegel :as writ-hegel]
@@ -44,6 +47,12 @@
    ;; Both source laws deliberately discard most constructor pairs. Their
    ;; explicit semantic-path obligations below replace the generic heuristic.
    :suppress-health-checks [:filter-too-much]})
+
+(def ensemble-behavior-run-options
+  {:test-cases 30
+   :seed 20261219
+   :database ""
+   :verbosity :quiet})
 
 (def ensemble-laws
   ['waking-is-only-from-hibernation
@@ -124,6 +133,15 @@
     :law-coverage (select-keys ensemble-law-coverage laws)
     :run-options ensemble-law-run-options}))
 
+(defn- ensemble-behavior-result [target]
+  (writ-hegel/check-behavior
+   'pilot.writ.ensemble-behavior-spec
+   {:target target
+    :setup ensemble-behavior/fixture
+    :execute (partial ensemble-behavior/trace! target)
+    :teardown ensemble-behavior/teardown!
+    :run-options ensemble-behavior-run-options}))
+
 (defn- ensemble-exhaustive-evidence [target]
   (let [plan (spec/law-execution-plan
               'ensemble.life-spec {:target target :laws ensemble-laws})]
@@ -202,6 +220,15 @@
                              ['waking-is-only-from-hibernation])
         ensemble-law-failure (final-law-failure ensemble-law-bad)
         ensemble-law-data (ex-data (:exception ensemble-law-failure))
+        ensemble-behavior-good
+        (ensemble-behavior-result 'pilot.writ.ensemble-behavior)
+        ensemble-behavior-bad
+        (ensemble-behavior-result 'pilot.writ.ensemble-behavior-drift)
+        ensemble-behavior-failure
+        (or (first (get-in ensemble-behavior-bad [:result :final]))
+            (first (get-in ensemble-behavior-bad [:result :failures])))
+        ensemble-behavior-data
+        (ex-data (:exception ensemble-behavior-failure))
         events (call 'hegel.stateful.journal/fixture failure)
         trace (call 'hegel.writ/failure->trace failure)]
     (require! :writ-good (:ok writ-good) (graph-result writ-good))
@@ -334,6 +361,25 @@
                    (= "hegel.writ/law-failed/ensemble.life-spec/waking-is-only-from-hibernation"
                       (:hegel/origin ensemble-law-data)))
               ensemble-law-bad)
+    (require! :ensemble-real-behavior
+              (and (:ok ensemble-behavior-good)
+                   (= :behaviour (:kind ensemble-behavior-good))
+                   (= :writ/behaviour
+                      (get-in ensemble-behavior-good [:provenance :source]))
+                   (= :derived
+                      (get-in ensemble-behavior-good
+                              [:provenance :input-generator :source]))
+                   (get-in ensemble-behavior-good [:result :passed?]))
+              ensemble-behavior-good)
+    (require! :ensemble-real-behavior-control
+              (and (not (:ok ensemble-behavior-bad))
+                   (= :failed (get-in ensemble-behavior-bad [:result :status]))
+                   (= "hegel.writ/behaviour-mismatch"
+                      (:hegel/origin ensemble-behavior-data))
+                   (= :failed
+                      (get-in ensemble-behavior-data
+                              [:writ/verdict :report :status])))
+              ensemble-behavior-bad)
     (require! :minimal-command-path (= 23 (count events)) events)
     (require! :writ-trace (= trace (writ-trace/valid! trace)) trace)
     {:writ {:good (select-keys writ-good [:ok])
@@ -372,6 +418,13 @@
                        :input (:input ensemble-law-data)
                        :origin (:hegel/origin ensemble-law-data)}
              :source-sha256 (System/getenv "PILOT_ENSEMBLE_SPEC_SHA256")}
+      :behavior
+      {:target {:status (get-in ensemble-behavior-good [:result :status])
+                :provenance (:provenance ensemble-behavior-good)}
+       :control {:status (get-in ensemble-behavior-bad [:result :status])
+                 :origin (:hegel/origin ensemble-behavior-data)
+                 :writ-status (get-in ensemble-behavior-data
+                                      [:writ/verdict :report :status])}}
       :migration :retired-machine-to-value-graph}
      :trace trace}))
 
@@ -406,6 +459,16 @@
                                    ['waking-is-only-from-hibernation])
               ensemble-law-data
               (ex-data (:exception (final-law-failure ensemble-law-bad)))
+              ensemble-behavior-good
+              (ensemble-behavior-result 'pilot.writ.ensemble-behavior)
+              ensemble-behavior-bad
+              (ensemble-behavior-result 'pilot.writ.ensemble-behavior-drift)
+              ensemble-behavior-data
+              (ex-data (:exception
+                        (or (first (get-in ensemble-behavior-bad
+                                           [:result :final]))
+                            (first (get-in ensemble-behavior-bad
+                                           [:result :failures])))))
               fresh-ensemble-laws
               {:target (mapv #(select-keys % [:law :status])
                              (:runs ensemble-law-good))
@@ -444,6 +507,21 @@
                             fresh-ensemble-laws))
                     {:saved (get-in report [:ensemble-life :laws])
                      :fresh fresh-ensemble-laws})
+          (require! :fresh-ensemble-behavior-requalification
+                    (and (:ok ensemble-behavior-good)
+                         (not (:ok ensemble-behavior-bad))
+                         (= "hegel.writ/behaviour-mismatch"
+                            (:hegel/origin ensemble-behavior-data))
+                         (= (get-in report [:ensemble-life :behavior :control])
+                            {:status (get-in ensemble-behavior-bad
+                                             [:result :status])
+                             :origin (:hegel/origin ensemble-behavior-data)
+                             :writ-status
+                             (get-in ensemble-behavior-data
+                                     [:writ/verdict :report :status])}))
+                    {:saved (get-in report [:ensemble-life :behavior])
+                     :target ensemble-behavior-good
+                     :control ensemble-behavior-bad})
           (println "PASS saved path validates and the pinned defect reproduces:" path))))
     (finally
       (shutdown-agents))))

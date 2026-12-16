@@ -248,6 +248,11 @@ The lower-level `state-graph-explorer-plan` plus
 `hegel.writ/type-state-machine` seam remains available to integration authors.
 Never persist its callbacks or rebuild Writ's refinement predicates from
 descriptor source forms. Keep Writ's proof and graph checks authoritative.
+Use Writ's `writ.hegel/check-behavior` when Hegel should generate whole-run
+inputs for a real external implementation. Return a complete Writ trace from
+`:execute`, bracket each candidate with `:setup`/`:teardown`, and treat Writ's
+effectful `:unchecked` replay notes as disclosed limitations rather than graph
+failures.
 Keep a separate
 independent corpus pin when promoting the result. On v0.7.0, use string rule
 IDs in scenario patterns and the declaration’s original key in coverage
