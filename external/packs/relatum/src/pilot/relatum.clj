@@ -26,7 +26,15 @@
    :database ""
    :verbosity :quiet})
 
+(def filter-order-law 'filtering-is-order-independent)
+(def filter-twice-law 'filtering-twice-changes-nothing)
 (def union-law 'a-union-is-commutative)
+
+(def derived-laws
+  ['a-union-with-the-empty-relation-is-the-identity
+   'intersecting-a-relation-with-itself-changes-nothing
+   'subtracting-the-empty-relation-changes-nothing
+   'a-selection-keeps-exactly-the-columns-it-names])
 
 (defn- observed [label generator]
   (g/fmap (fn [value] (h/event! label) value) generator))
@@ -40,12 +48,29 @@
                 (g/fmap (fn [x] [x (inc x)]) (g/integer -999 999)))
       (observed "bindings/distinct" (g/tuple small small))])))
 
-(defn- check-query-laws [target run-options]
+(def filter-order-inputs
+  (let [small (g/integer -1000 1000)]
+    (g/one-of
+     [(observed "bounds/equal"
+                (g/fmap (fn [x] [x x]) small))
+      (observed "bounds/ascending"
+                (g/fmap (fn [x] [x (inc x)]) (g/integer -999 999)))
+      (observed "bounds/descending"
+                (g/fmap (fn [x] [(inc x) x]) (g/integer -999 999)))])))
+
+(def filter-twice-inputs
+  (g/one-of
+   [(observed "integer/ordinary"
+              (g/fmap vector (g/integer -1000 1000)))
+    (observed "integer/max"
+              (g/just [9223372036854775807]))]))
+
+(defn- check-query-law [target law generator run-options]
   (writ-hegel/check-laws
    'relatum.query-spec
    {:target target
-    :laws [union-law]
-    :input-generators {union-law union-inputs}
+    :laws [law]
+    :input-generators {law generator}
     :run-options run-options}))
 
 (defn- final-law-failure [report]
@@ -85,22 +110,41 @@
         correct (explore 'relatum.expr)
         application-spec (explore-application-spec)
         control (explore 'pilot.relatum.expr-drift)
-        derived-law
+        derived-family
         (writ-hegel/check-laws
          'relatum.query-spec
-         {:laws ['a-union-with-the-empty-relation-is-the-identity]
+         {:laws derived-laws
           :run-options law-run-options})
+        filter-order
+        (check-query-law
+         'relatum.query filter-order-law filter-order-inputs
+         (assoc law-run-options
+                :coverage
+                {:scope :exploration
+                 :requirements
+                 {"bounds/equal" {:min-count 1}
+                  "bounds/ascending" {:min-count 1}
+                  "bounds/descending" {:min-count 1}}}))
+        filter-twice
+        (check-query-law
+         'relatum.query filter-twice-law filter-twice-inputs
+         (assoc law-run-options
+                :coverage
+                {:scope :exploration
+                 :requirements
+                 {"integer/ordinary" {:min-count 1}
+                  "integer/max" {:min-count 1}}}))
         correlated-law
-        (check-query-laws
-         'relatum.query
+        (check-query-law
+         'relatum.query union-law union-inputs
          (assoc law-run-options
                 :coverage
                 {:scope :exploration
                  :requirements
                  {"bindings/equal" {:min-count 1}
                   "bindings/distinct" {:min-count 1}}}))
-        law-control (check-query-laws 'pilot.relatum.query-drift
-                                      law-run-options)
+        law-control (check-query-law 'pilot.relatum.query-drift
+                                     union-law union-inputs law-run-options)
         law-failure (final-law-failure law-control)
         law-data (ex-data (:exception law-failure))
         failure (first (get-in control [:result :failures]))
@@ -147,20 +191,54 @@
                    (:reproduced? failure)
                    (not (:caveat failure)))
               (:result control))
-    (require! :derived-law-generator
-              (and (:ok derived-law)
-                   (= :generated (:evidence derived-law))
+    (require! :derived-law-generators
+              (and (:ok derived-family)
+                   (= :generated (:evidence derived-family))
                    (boolean
                     (re-matches #"[0-9a-f]{64}"
                                 (or (System/getenv
                                      "PILOT_RELATUM_QUERY_SPEC_SHA256")
                                     "")))
-                   (= :derived
-                      (get-in derived-law
+                   (= (set derived-laws)
+                      (set (map :law (:runs derived-family))))
+                   (every?
+                    #(= :derived
+                        (get-in derived-family
+                                [:provenance :input-generators :laws %
+                                 :source]))
+                    derived-laws))
+              derived-family)
+    (require! :filter-order-categories
+              (and (:ok filter-order)
+                   (= :caller
+                      (get-in filter-order
                               [:provenance :input-generators :laws
-                               'a-union-with-the-empty-relation-is-the-identity
-                               :source])))
-              derived-law)
+                               filter-order-law :source]))
+                   (= #{"bounds/equal" "bounds/ascending"
+                        "bounds/descending"}
+                      (set (map :label
+                                (get-in filter-order
+                                        [:runs 0 :result :coverage
+                                         :checks]))))
+                   (every? #(true? (:passed? %))
+                           (get-in filter-order
+                                   [:runs 0 :result :coverage :checks])))
+              filter-order)
+    (require! :int64-to-bigint-boundary
+              (and (:ok filter-twice)
+                   (= :caller
+                      (get-in filter-twice
+                              [:provenance :input-generators :laws
+                               filter-twice-law :source]))
+                   (= #{"integer/ordinary" "integer/max"}
+                      (set (map :label
+                                (get-in filter-twice
+                                        [:runs 0 :result :coverage
+                                         :checks]))))
+                   (every? #(true? (:passed? %))
+                           (get-in filter-twice
+                                   [:runs 0 :result :coverage :checks])))
+              filter-twice)
     (require! :correlated-law-generator
               (and (:ok correlated-law)
                    (= :caller
@@ -199,8 +277,17 @@
                :origin (:origin failure)
                :actual (:actual data)}
      :laws
-     {:derived {:status (:status derived-law)
-                :law 'a-union-with-the-empty-relation-is-the-identity}
+     {:derived {:status (:status derived-family)
+                :laws (mapv #(select-keys % [:law :status])
+                            (:runs derived-family))}
+      :filter-order {:status (:status filter-order)
+                     :law filter-order-law
+                     :coverage (get-in filter-order
+                                       [:runs 0 :result :coverage])}
+      :int-boundary {:status (:status filter-twice)
+                     :law filter-twice-law
+                     :coverage (get-in filter-twice
+                                       [:runs 0 :result :coverage])}
       :correlated {:status (:status correlated-law)
                    :law union-law
                    :coverage (get-in correlated-law

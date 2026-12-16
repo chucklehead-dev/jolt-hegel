@@ -36,11 +36,12 @@ relabeling an old replay blob.
 | JSON Unicode | Independent minimal/raw and fully escaped encoders, including surrogate pairs; compare both decodings with original input | Replace supplementary characters with U+FFFD |
 | JSON error offset | Raw NUL after a safe ASCII/multibyte prefix; independent UTF-8 byte count, plus successful subsequent parse | Use character count as a byte offset |
 | Relatum truth graph | Pinned real target through a migrated Writ graph; fully explore argument-bearing `eq`, then separately qualify partial selection of unary `truthy?` and `not-of` | Make `not-of` return a keyword, a valid `Any` value but an invalid Boolean landing |
-| Relatum query laws | Mechanically migrated application-owned Writ laws evaluated by Writ against the real target; Hegel-derived scalar input plus an equal/distinct correlated swarm | Make union return only its left input; the original commutativity law shrinks the binders to `{a 0, b 1}` |
+| Relatum query laws | All seven mechanically migrated application-owned relational laws; derived scalar inputs, correlated ordering/equality swarms, and an explicit int64→BigInt boundary | Make union return only its left input; the original commutativity law shrinks the binders to `{a 0, b 1}` |
 | Relatum incremental join | Stateful insert/delete/materialize/dematerialize/watch/unwatch swarm; compare the maintained join after every command with a fresh `what-if` rebuild and a pure join oracle | Update the logical model on `delete-a` but skip the SUT delete, leaving a stale joined row |
 | Writ state graph | Deterministic Low/High counter graph; compare valid and invalid states, verdicts, minimized Hegel path, and Writ trace validation | At the rare state `[:High 95]`, advance to invalid `[:High 96]` |
 | Writ value-state graph | Inferred turnstile state/event domains; Writ checks all pairs while Hegel explores histories and default keeps | After `Kick` reaches Broken, let unlisted `Coin` incorrectly unlock it |
-| Ensemble life machine | Pinned real target behind a pack-local migration from Writ's retired `machine` form; exercise five events, default keeps, and facade-supplied coverage | Let `Mail` incorrectly revive a dead process |
+| Ensemble life machine | Pinned real target behind a mechanical migration of the application-owned retired `machine`; exercise five events, default keeps, and facade-supplied coverage | Let `Mail` incorrectly revive a dead process |
+| Ensemble life laws | Mechanically migrated application-owned laws over finite `Life × Event` ADTs; exercise implications, discarded cases, and whole-input application generators | The same revival mutation violates the original wake law and shrinks to `Dead + Mail` |
 
 The Writ fork is exact-SHA-pinned. The pack enters through `writ.hegel/explore`;
 requiring that namespace loads no Hegel code, while the first exploration
@@ -68,13 +69,21 @@ The law portion locates the application-owned `relatum.query-spec` at the exact
 pinned revision, records its SHA-256, and mechanically migrates its one retired
 graph. `writ.hegel/check-laws` then evaluates the original registered
 relational propositions against `relatum.query`; they are not copied or
-translated into Hegel properties. One identity law qualifies automatic `Int`
-generation. The union-commutativity law uses a whole-binding override and
-coverage requiring both equal and distinct inputs, exercising one-row collapse
-as well as two-row union. A pack-local left-union mutation fails that same Writ
-law and minimizes to `{a 0, b 1}`. The replay process repeats the fixed seed in
-a fresh process and compares the stable minimized law evidence; this is
+translated into Hegel properties. All seven relational-identity laws run.
+Four use automatic `Int` generation; filter idempotence explicitly reaches
+`Long/MAX_VALUE`, making its `(inc a)` cross into BigInt; filter-order covers
+ascending, equal, and descending bounds; and union commutativity covers equal
+and distinct rows. A pack-local left-union mutation fails that same original
+Writ law and minimizes to `{a 0, b 1}`. The replay process repeats the fixed
+seed in a fresh process and compares the stable minimized law evidence; this is
 requalification, not yet a replay-bundle claim for the law façade.
+
+The corpus also exposed useful spec-adequacy limits. Relatum's filter-order law
+inserts only its two strict endpoints, so its result is always empty; it can
+catch replacement rather than composition of filters, but does not demonstrate
+non-empty commutation. Self-intersection cannot distinguish intersection from
+union, and subtract-empty cannot distinguish difference from always returning
+the left operand. These are findings about the source laws, not runner errors.
 
 The same run also qualifies one application-owned namespace without maintaining
 a second handwritten copy. The runner locates `relatum.type-spec` in the exact
@@ -86,6 +95,17 @@ by the query namespace. Relatum's
 multi-graph `expr-spec` cannot yet use this route unchanged because current Writ
 requires one type-state graph per namespace; that migration boundary is
 reported rather than hidden by the pilot.
+
+The Writ pack now applies the same application-owned route to pinned
+`ensemble.life-spec`: its retired machine is mechanically migrated and its
+source digest recorded. Both original laws run against `ensemble.life` over a
+bounded generator spanning all `Life × Event` constructor pairs. Their
+implications produce both valid and discarded cases, qualifying Writ's
+`:discard` → Hegel assumption boundary. The existing `Dead + Mail -> Running`
+mutation fails the original wake law and minimizes to exactly those two ADT
+values. A fresh process requalifies the target and control. This is deliberately
+different from Relatum's integer algebra and motivates portable finite-data
+constructor descriptors as the next automatic-generator feature.
 
 The incremental Relatum property is a native replay-bundle qualification. Its
 model owns bounded logical table sets independently of the accumulated Relatum
@@ -119,6 +139,9 @@ the facade's default per-rule application and distinct-case obligations.
 The Relatum law run requests 100 cases. Its correlated union input generator
 must report at least one equal and one distinct valid case; generator provenance
 distinguishes that caller override from the automatically derived scalar law.
+Its filter-order and integer-width runs likewise require every named category.
+The Ensemble law runs request 250 cases from the finite 20-pair domain and
+require both valid and implication-discarded cases in each original law.
 Named coverage requirements ensure important input categories or commands
 occurred; reports retain actual hit counts. This is presence evidence, not
 exhaustive coverage or a distribution-quality guarantee.

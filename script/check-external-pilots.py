@@ -39,6 +39,32 @@ def prepare_relatum_spec(jolt, env):
         env[digest_variable] = hashlib.sha256(source.read_bytes()).hexdigest()
 
 
+def prepare_ensemble_spec(jolt, env):
+    """Mechanically migrate the pinned application-owned Ensemble life spec."""
+    pack = ROOT / 'external/packs/writ'
+    classpath = subprocess.check_output([jolt, '-Spath'], cwd=pack, env=env,
+                                        text=True).strip().split(os.pathsep)
+    ensemble_src = next((Path(p) for p in classpath
+                         if 'github.com_jlt-commons_ensemble' in p
+                         and Path(p).name == 'src'), None)
+    writ_src = next((Path(p) for p in classpath
+                     if 'github.com_casselc_writ' in p
+                     and Path(p).name == 'src'), None)
+    if not ensemble_src or not writ_src:
+        raise SystemExit('cannot locate pinned Ensemble and Writ Git sources')
+    source = ensemble_src.parent / 'test/ensemble/life_spec.clj'
+    migrator = writ_src.parent / 'bin/migrate_behaviour.clj'
+    destination = pack / 'target/migrated-spec/ensemble/life_spec.clj'
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, destination)
+    migration = subprocess.run([jolt, str(migrator), str(destination)], cwd=pack,
+                               env=env, text=True, capture_output=True, check=False)
+    if migration.returncode or 'TODO' in migration.stdout or 'SKIPPED' in migration.stdout:
+        raise SystemExit('Ensemble spec migration failed:\n'
+                         + migration.stdout + migration.stderr)
+    env['PILOT_ENSEMBLE_SPEC_SHA256'] = hashlib.sha256(source.read_bytes()).hexdigest()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--pack', choices=['all', 'instaparse', 'yyjson', 'relatum', 'writ'], default='all')
@@ -75,6 +101,8 @@ def main():
     packs = ['instaparse', 'yyjson', 'relatum', 'writ'] if args.pack == 'all' else [args.pack]
     if 'relatum' in packs:
         prepare_relatum_spec(jolt, env)
+    if 'writ' in packs:
+        prepare_ensemble_spec(jolt, env)
     try:
         for pack in packs:
             destination = output / pack

@@ -1,8 +1,8 @@
 (ns pilot.writ
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
+            [ensemble.life-spec]
             [pilot.writ.counter-spec]
-            [pilot.writ.ensemble-life-spec]
             [pilot.writ.turnstile-spec]
             [writ.hegel :as writ-hegel]
             [writ.spec :as spec]
@@ -35,6 +35,21 @@
    :verbosity :quiet
    :phases [:generate]
    :stateful-step-count 12})
+
+(def ensemble-law-run-options
+  {:test-cases 250
+   :seed 20261218
+   :database ""
+   :verbosity :quiet})
+
+(def ensemble-laws
+  ['waking-is-only-from-hibernation
+   'only-a-hibernated-process-is-passivated])
+
+(def ensemble-bindings
+  (vec (for [life [[:Running] [:Hibernated] [:Passivated] [:Dead]]
+             event [[:Hibernate] [:Passivate] [:Mail] [:Signal] [:Exit]]]
+         [life event])))
 
 (defn- require! [label predicate evidence]
   (when-not predicate
@@ -84,11 +99,31 @@
 (defn- ensemble-life-result [target]
   ;; Deliberately omit :stateful-coverage: this qualifies the Writ facade's
   ;; default non-vacuity obligation through the real Hegel backend.
-  (writ-hegel/explore 'pilot.writ.ensemble-life-spec
+  (writ-hegel/explore 'ensemble.life-spec
                       {:graph 'life
                        :kind :value-state
                        :target target
                        :run-options ensemble-run-options}))
+
+(defn- ensemble-law-inputs []
+  ;; Keep Dead+Mail first: sampled-from shrinks its choice index toward zero,
+  ;; making the existing revival mutation a compact counterexample.
+  (let [ordered (into [[[:Dead] [:Mail]]]
+                      (remove #{[[:Dead] [:Mail]]}) ensemble-bindings)]
+    (call 'hegel.generator/sampled-from ordered)))
+
+(defn- ensemble-law-result [target laws]
+  (writ-hegel/check-laws
+   'ensemble.life-spec
+   {:target target
+    :laws laws
+    :input-generators
+    (into {} (map (fn [law] [law (ensemble-law-inputs)])) laws)
+    :run-options ensemble-law-run-options}))
+
+(defn- final-law-failure [report]
+  (let [result (get-in report [:runs 0 :result])]
+    (or (first (:final result)) (first (:failures result)))))
 
 (defn- run-pilot [good-report]
   (let [good-plan (counter-plan 'pilot.writ.counter)
@@ -138,6 +173,12 @@
         ensemble-good (ensemble-life-result 'ensemble.life)
         ensemble-bad (ensemble-life-result 'pilot.writ.ensemble-life-drift)
         ensemble-failure (first (get-in ensemble-bad [:result :failures]))
+        ensemble-law-good (ensemble-law-result 'ensemble.life ensemble-laws)
+        ensemble-law-bad
+        (ensemble-law-result 'pilot.writ.ensemble-life-drift
+                             ['waking-is-only-from-hibernation])
+        ensemble-law-failure (final-law-failure ensemble-law-bad)
+        ensemble-law-data (ex-data (:exception ensemble-law-failure))
         events (call 'hegel.stateful.journal/fixture failure)
         trace (call 'hegel.writ/failure->trace failure)]
     (require! :writ-good (:ok writ-good) (graph-result writ-good))
@@ -223,6 +264,32 @@
                      (= [:Running] (:actual data))
                      (false? (:listed? data))))
               (:result ensemble-bad))
+    (require! :ensemble-application-laws
+              (and (:ok ensemble-law-good)
+                   (= ensemble-laws (mapv :law (:runs ensemble-law-good)))
+                   (every? #(and (pos? (get-in % [:result :valid-test-cases]))
+                                 (pos? (get-in % [:result :invalid-test-cases])))
+                           (:runs ensemble-law-good))
+                   (every? #(= :caller
+                               (get-in ensemble-law-good
+                                       [:provenance :input-generators :laws %
+                                        :source]))
+                           ensemble-laws)
+                   (boolean
+                    (re-matches #"[0-9a-f]{64}"
+                                (or (System/getenv
+                                     "PILOT_ENSEMBLE_SPEC_SHA256")
+                                    ""))))
+              ensemble-law-good)
+    (require! :ensemble-original-law-control
+              (and (not (:ok ensemble-law-bad))
+                   (= 'waking-is-only-from-hibernation
+                      (:writ/law ensemble-law-data))
+                   (= {'l [:Dead] 'e [:Mail]}
+                      (:input ensemble-law-data))
+                   (= "hegel.writ/law-failed/ensemble.life-spec/waking-is-only-from-hibernation"
+                      (:hegel/origin ensemble-law-data)))
+              ensemble-law-bad)
     (require! :minimal-command-path (= 23 (count events)) events)
     (require! :writ-trace (= trace (writ-trace/valid! trace)) trace)
     {:writ {:good (select-keys writ-good [:ok])
@@ -252,6 +319,13 @@
       :control {:status (get-in ensemble-bad [:result :status])
                 :state (:state (ex-data (:exception ensemble-failure)))
                 :event (:event (ex-data (:exception ensemble-failure)))}
+      :laws {:target (mapv #(select-keys % [:law :status])
+                           (:runs ensemble-law-good))
+             :control {:status (:status ensemble-law-bad)
+                       :law (:writ/law ensemble-law-data)
+                       :input (:input ensemble-law-data)
+                       :origin (:hegel/origin ensemble-law-data)}
+             :source-sha256 (System/getenv "PILOT_ENSEMBLE_SPEC_SHA256")}
       :migration :retired-machine-to-value-graph}
      :trace trace}))
 
@@ -278,7 +352,22 @@
         (let [report (edn/read-string (slurp path))
               trace (:trace report)
               rerun (hegel-result 'pilot.writ.counter-drift)
-              rerun-failure (first (:failures rerun))]
+              rerun-failure (first (:failures rerun))
+              ensemble-law-good (ensemble-law-result 'ensemble.life
+                                                      ensemble-laws)
+              ensemble-law-bad
+              (ensemble-law-result 'pilot.writ.ensemble-life-drift
+                                   ['waking-is-only-from-hibernation])
+              ensemble-law-data
+              (ex-data (:exception (final-law-failure ensemble-law-bad)))
+              fresh-ensemble-laws
+              {:target (mapv #(select-keys % [:law :status])
+                             (:runs ensemble-law-good))
+               :control {:status (:status ensemble-law-bad)
+                         :law (:writ/law ensemble-law-data)
+                         :input (:input ensemble-law-data)
+                         :origin (:hegel/origin ensemble-law-data)}
+               :source-sha256 (System/getenv "PILOT_ENSEMBLE_SPEC_SHA256")}]
           (require! :saved-trace (= trace (writ-trace/valid! trace)) trace)
           (require! :saved-invalid-state
                     (= [:High 96] (get-in report [:exploration :bad :invalid-state]))
@@ -301,6 +390,12 @@
                          (:reproduced? rerun-failure)
                          (not (:caveat rerun-failure)))
                     (select-keys rerun [:status :failures :stateful-coverage]))
+          (require! :fresh-ensemble-law-requalification
+                    (and (:ok ensemble-law-good)
+                         (= (get-in report [:ensemble-life :laws])
+                            fresh-ensemble-laws))
+                    {:saved (get-in report [:ensemble-life :laws])
+                     :fresh fresh-ensemble-laws})
           (println "PASS saved path validates and the pinned defect reproduces:" path))))
     (finally
       (shutdown-agents))))

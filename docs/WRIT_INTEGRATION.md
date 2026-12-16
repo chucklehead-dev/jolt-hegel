@@ -31,12 +31,14 @@ evidence. Neither result is mislabeled as the other.
 
 A second value-state qualification runs the pinned `ensemble.life/step` target.
 Ensemble's pinned spec still uses Writ's retired `machine` form, so the pack
-contains an explicitly labeled, mechanical migration of its transition table to
-the current `graph` form. This tests the real target without claiming unchanged
-source compatibility. A pack-local mutation revives `[:Dead]` on `[:Mail]` and
-must be rejected. Its successful run also qualifies facade-supplied default
-coverage for all five event rules. Writ's `never` and `before` constraints remain
-authoritative and are reported as not checked by generated exploration.
+copies the application-owned source from its pinned dependency, records its
+digest, and applies Writ's mechanical migration to the current `graph` form.
+This tests the real target without claiming unchanged source compatibility. A
+pack-local mutation revives `[:Dead]` on `[:Mail]` and must be rejected. Its
+successful run also qualifies facade-supplied default coverage for all five
+event rules. Writ's `never` and `before` constraints remain authoritative and
+are reported as not checked by generated exploration. The same migrated
+namespace supplies its two original laws to the law runner qualification.
 
 The pack reads topology through `writ.spec/graph-descriptors` and obtains
 executable semantics through `writ.spec/state-graph-explorer-plan`; it never
@@ -207,3 +209,18 @@ quantifiers, deferred termination obligations, external assumptions, and
 behaviour variables. It also does not reproduce Writ's fitted/related
 test.check generators or adequacy phase. A successful run is
 `:evidence :generated`, never proof or a replacement for `writ.spec/check`.
+
+The maintained Relatum qualification runs all seven original query laws. It
+combines automatically derived `Int` binders with whole-input swarms for
+equal/distinct union rows and ascending/equal/descending filter bounds, plus an
+explicit `Long/MAX_VALUE` case whose derived value becomes BigInt. The planted
+left-only union fails the original commutativity proposition and minimizes to
+`{a 0, b 1}`.
+
+Pinned Ensemble is the second application corpus. Its mechanically migrated
+`life-spec` retains two universal laws over the finite `Life` and `Event` data
+types. A caller generator spans their constructor pairs, both laws demonstrate
+passing and discarded implication cases, and the existing dead-process revival
+mutation fails the original wake law at `Dead + Mail`. This validates custom
+application data and discard semantics while identifying portable finite Writ
+data descriptors as the next useful automatic-generator extension.
