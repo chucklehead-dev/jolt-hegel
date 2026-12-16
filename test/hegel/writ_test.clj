@@ -709,6 +709,59 @@
            (:limitation (ex-data error))))
     (is (= :supply-input-generator (:remedy (ex-data error))))))
 
+(deftest parameter-changing-and-mutual-recursion-fail-without-recursing
+  (doseq [[type types]
+          ['((Grow Int)
+             {Grow {:kind :data :parameters [a]
+                    :constructors [{:tag :Stop :fields []}
+                                   {:tag :More :fields [(Grow (List a))]}]}})
+           '(Left
+             {Left {:kind :data :parameters []
+                    :constructors [{:tag :ToRight :fields [Right]}]}
+              Right {:kind :data :parameters []
+                     :constructors [{:tag :ToLeft :fields [Left]}]}})]]
+    (let [plan (law-plan-v2
+                'recursive-law [{:name 'value :type type}]
+                :unconditional types
+                (constantly {:result :pass :path :unconditional}))
+          error (error-of #(writ/law-properties plan {}))]
+      (is (= :unsupported-automatic-generator (:reason (ex-data error))))
+      (is (= :recursive-record-or-unsupported-type-form
+             (:limitation (ex-data error)))))))
+
+(deftest uninhabited-writ-data-is-valid-but-cannot-be-generated
+  (let [types {'Never {:kind :data :parameters [] :constructors []}}
+        plan (law-plan-v2 'impossible [{:name 'value :type 'Never}]
+                          :unconditional types
+                          (constantly {:result :pass :path :unconditional}))
+        error (error-of #(writ/law-properties plan {}))]
+    (is (= :unsupported-automatic-generator (:reason (ex-data error))))
+    (is (= :uninhabited-data (:limitation (ex-data error))))
+    (is (= :supply-input-generator (:remedy (ex-data error))))))
+
+(deftest derived-data-fields-shrink-inside-a-valid-tagged-constructor
+  (let [types {'Counter {:kind :data :parameters []
+                         :constructors [{:tag :Count :fields ['Int]}]}}
+        plan (law-plan-v2
+              'counterexample
+              [{:name 'counter :type 'Counter}]
+              :unconditional types
+              (fn [[counter]]
+                ;; The original Writ evaluator independently validates this
+                ;; shape before returning its planted failure.
+                (when-not (and (= :Count (first counter))
+                               (= 2 (count counter))
+                               (integer? (second counter)))
+                  (throw (ex-info "invalid derived Writ value" {})))
+                {:result :fail :path :unconditional
+                 :detail [['counter "planted failure"]]}))
+        compiled (writ/law-properties plan {})
+        result (h/run-test! (assoc law-run-options :test-cases 20)
+                            (get-in compiled [:properties 0 :property]))
+        error (-> result :final first :exception)]
+    (is (= :failed (:status result)))
+    (is (= {'counter [:Count 0]} (:input (ex-data error))))))
+
 (deftest implication-coverage-counts-only-generation-phase-semantic-paths
   (let [plan (law-plan-v2
               'positive-is-nonzero
@@ -759,5 +812,68 @@
     (is (= :invalid-evaluator-path (-> bad-error ex-data :reason)))
     (is (= :law-coverage-requires-generation-only
            (-> (error-of #(writ/law-coverage
-                           (get-in good [:properties 0]) mixed-result {}))
+                           (get-in good [:properties 0]) mixed-result
+                           {:min-conclusion-checks 1}))
+               ex-data :reason)))))
+
+(deftest law-coverage-requires-meaningful-logic-specific-obligations
+  (let [plan (law-plan-v2
+              'total [{:name 'n :type 'Int}] :unconditional {}
+              (constantly {:result :pass :path :unconditional}))
+        compiled (writ/law-properties
+                  plan {:input-generators {'total (g/tuple (g/just 1))}})
+        property (get-in compiled [:properties 0])
+        result (h/run-test! (assoc law-run-options :test-cases 2
+                                   :phases [:generate] :observations? true)
+                            (:property property))]
+    (is (= :invalid-law-coverage
+           (-> (error-of #(writ/law-coverage property result {}))
+               ex-data :reason)))
+    (doseq [requirements [{:min-hypothesis-true 1}
+                          {:min-hypothesis-false 1}
+                          {:max-discard-ratio 0.5}]]
+      (is (= :inapplicable-law-coverage
+             (-> (error-of #(writ/law-coverage property result requirements))
+                 ex-data :reason))))
+    (is (:passed? (writ/law-coverage
+                   property result {:min-conclusion-checks 1})))))
+
+(deftest law-coverage-detects-forged-paths-and-unrelated-results
+  (let [labels (atom nil)
+        plan (law-plan-v2
+              'guarded [{:name 'n :type 'Int}] :implication {}
+              (fn [_]
+                ;; Simulate an untrusted callback trying to forge the other
+                ;; semantic path in the same completed case.
+                (when-let [label (:hypothesis-false @labels)]
+                  (h/event! label))
+                {:result :pass :path :hypothesis-true}))
+        compiled (writ/law-properties
+                  plan {:input-generators {'guarded (g/tuple (g/just 1))}})
+        property (get-in compiled [:properties 0])
+        _ (reset! labels (::writ/path-labels property))
+        result (h/run-test! (assoc law-run-options :test-cases 2
+                                   :phases [:generate] :observations? true)
+                            (:property property))
+        unrelated-plan (law-plan-v2
+                        'other [{:name 'n :type 'Int}] :implication {}
+                        (constantly {:result :pass :path :hypothesis-true}))
+        unrelated (writ/law-properties
+                   unrelated-plan
+                   {:input-generators {'other (g/tuple (g/just 1))}})
+        unrelated-property (get-in unrelated [:properties 0])
+        unrelated-result
+        (h/run-test! (assoc law-run-options :test-cases 2
+                            :phases [:generate] :observations? true)
+                     (:property unrelated-property))]
+    (is (not-any? #(and (string? %) (.startsWith ^String % "writ.law.internal/"))
+                  (tree-seq coll? seq (:provenance compiled))))
+    (is (= :invalid-law-observations
+           (-> (error-of #(writ/law-coverage
+                           property result {:min-hypothesis-true 1}))
+               ex-data :reason)))
+    (is (= :invalid-law-observations
+           (-> (error-of #(writ/law-coverage
+                           property unrelated-result
+                           {:min-hypothesis-true 1}))
                ex-data :reason)))))

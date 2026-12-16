@@ -615,8 +615,7 @@
                    (vector? parameters)
                    (every? writ-simple-symbol? parameters)
                    (= (count parameters) (count (distinct parameters)))
-                   (vector? constructors)
-                   (seq constructors))
+                   (vector? constructors))
       (invalid-law-plan! :invalid-type-descriptor {:declared-type type}))
     (doseq [{:keys [tag fields] :as constructor} constructors]
       (when-not (and (map? constructor)
@@ -714,7 +713,10 @@
 (defn- data-type-generator [types type arguments stack]
   (when-let [{:keys [parameters constructors]} (get types type)]
     (when (= (count parameters) (count arguments))
-      (when-not (contains? stack [type arguments])
+      ;; Automatic recursion is deliberately unsupported. Guard by declaration
+      ;; name, not instantiation: `(Grow a) -> (Grow (List a))` must not evade
+      ;; the cycle check by changing its type argument forever.
+      (when-not (contains? stack type)
         (let [substitution (zipmap parameters arguments)
               constructor-parts
               (mapv
@@ -722,7 +724,7 @@
                  (let [parts
                        (mapv #(derived-type-generator
                                types (substitute-type % substitution)
-                               (conj stack [type arguments]))
+                               (conj stack type))
                              fields)]
                    (when (every? some? parts)
                      {:generator
@@ -732,7 +734,8 @@
                         (g/just [tag]))
                       :domain {:tag tag :fields (mapv :domain parts)}})))
                constructors)]
-          (when (every? some? constructor-parts)
+          (when (and (seq constructor-parts)
+                     (every? some? constructor-parts))
             {:generator (g/one-of (mapv :generator constructor-parts))
              :domain {:kind :writ-data
                       :type (if (seq arguments) (apply list type arguments) type)
@@ -753,6 +756,15 @@
 
 (defn- declared-data-type? [types type]
   (contains? types (first (applied-type type))))
+
+(defn- unsupported-data-limitation [types binding-types]
+  (if (some (fn [type]
+              (let [[name _] (applied-type type)]
+                (and (contains? types name)
+                     (empty? (get-in types [name :constructors])))))
+            binding-types)
+    :uninhabited-data
+    :recursive-record-or-unsupported-type-form))
 
 (defn- law-input-generators! [types laws opts]
   (when-not (map? opts)
@@ -782,17 +794,24 @@
                              (invalid-law-plan!
                               :unsupported-automatic-generator
                               {:law id :types binding-types
-                               :limitation :recursive-record-or-unsupported-type-form
+                               :limitation (unsupported-data-limitation
+                                            types binding-types)
                                :remedy :supply-input-generator})
                              (invalid-law-plan!
                               :missing-input-generator
                               {:law id :types binding-types})))))))
             laws)))))
 
-(def ^:private law-path-labels
-  {:hypothesis-true "writ.law/hypothesis-true"
-   :hypothesis-false "writ.law/hypothesis-false"
-   :unconditional "writ.law/unconditional"})
+(defn- law-path-labels [spec target law]
+  ;; Each law run is independent. A compact deterministic namespace keeps raw
+  ;; observation reports stable while preventing ordinary application labels
+  ;; from colliding accidentally. This is evidence integrity for cooperative
+  ;; targets, not a security boundary against a target that forges internals.
+  (let [token (str (hash (pr-str [spec target law])))
+        prefix (str "writ.law.internal/" token "/")]
+    {:hypothesis-true (str prefix "hypothesis-true")
+     :hypothesis-false (str prefix "hypothesis-false")
+     :unconditional (str prefix "unconditional")}))
 
 (defn- validate-law-verdict! [id logic verdict]
   (let [result (:result verdict)
@@ -813,14 +832,14 @@
                               :result result :path path})))))
   verdict)
 
-(defn- law-property [spec {:keys [id bindings logic evaluate!]} generator]
+(defn- law-property [spec {:keys [id bindings logic evaluate!]} generator path-labels]
   (fn [_]
     (let [values (h/draw! generator "bindings")]
       (when-not (and (vector? values) (= (count bindings) (count values)))
         (invalid-law-plan! :invalid-generated-bindings
                            {:law id :expected (count bindings)}))
       (let [verdict (validate-law-verdict! id logic (evaluate! values))]
-        (when-let [label (get law-path-labels (:path verdict))]
+        (when-let [label (get path-labels (:path verdict))]
           (h/event! label))
         (case (:result verdict)
         :pass nil
@@ -839,7 +858,7 @@
     :max-discard-ratio})
 
 (defn- checked-law-coverage! [requirements]
-  (when-not (map? requirements)
+  (when-not (and (map? requirements) (seq requirements))
     (invalid-law-plan! :invalid-law-coverage {}))
   (when-let [unknown (seq (remove law-coverage-keys (keys requirements)))]
     (invalid-law-plan! :unknown-law-coverage
@@ -858,11 +877,39 @@
         (invalid-law-plan! :invalid-discard-ratio {}))))
   requirements)
 
-(defn- outcome-counts [result label]
-  (get-in result [:observations :exploration :events label] {}))
-
 (defn- all-outcomes [counts]
   (reduce + 0 (vals counts)))
+
+(def ^:private completed-law-statuses [:valid :invalid :interesting])
+
+(defn- validated-law-path-counts! [law logic result path-labels]
+  (let [summary (get-in result [:observations :exploration])
+        counts (into {}
+                     (map (fn [[path label]]
+                            [path (get-in summary [:events label] {})]))
+                     path-labels)
+        complete?
+        (case (:kind logic)
+          :implication
+          (and (zero? (all-outcomes (:unconditional counts)))
+               (every? (fn [status]
+                         (= (get-in summary [:cases status] 0)
+                            (+ (get-in counts [:hypothesis-true status] 0)
+                               (get-in counts [:hypothesis-false status] 0))))
+                       completed-law-statuses))
+
+          :unconditional
+          (and (zero? (all-outcomes (:hypothesis-true counts)))
+               (zero? (all-outcomes (:hypothesis-false counts)))
+               (every? (fn [status]
+                         (= (get-in summary [:cases status] 0)
+                            (get-in counts [:unconditional status] 0)))
+                       completed-law-statuses))
+
+          false)]
+    (when-not complete?
+      (invalid-law-plan! :invalid-law-observations {:law law}))
+    counts))
 
 (defn law-coverage
   "Summarize confirmed generation-only semantic paths for one compiled law.
@@ -870,23 +917,42 @@
   `compiled-law` is one entry returned under `law-properties :properties`.
   The Hegel run must enable `:observations? true` and explicitly use only the
   `:generate` phase. This restriction keeps shrinking, targeting and replay
-  attempts out of non-vacuity counts. Requirements may set positive
+  attempts out of non-vacuity counts. The non-empty requirements map may set positive
   `:min-hypothesis-true`, `:min-hypothesis-false`, or
   `:min-conclusion-checks` counts and a `:max-discard-ratio` from zero to one.
+  Unconditional laws accept only `:min-conclusion-checks`.
 
   The verdict is run-level evidence. It never creates a shrinkable property
   failure or describes generated evidence as proof."
-  [{:keys [law logic]} result requirements]
+  [{:keys [law logic] path-labels ::path-labels} result requirements]
   (checked-law-coverage! requirements)
   (when-not (and (symbol? law)
                  (map? logic)
                  (contains? #{:implication :unconditional} (:kind logic)))
     (invalid-law-plan! :law-coverage-requires-v2 {:law law}))
+  (when (and (= :unconditional (:kind logic))
+             (some #(contains? requirements %)
+                   [:min-hypothesis-true :min-hypothesis-false
+                    :max-discard-ratio]))
+    (invalid-law-plan! :inapplicable-law-coverage
+                       {:law law :logic :unconditional
+                        :options (vec (sort-by str
+                                              (filter #(contains? requirements %)
+                                                      [:min-hypothesis-true
+                                                       :min-hypothesis-false
+                                                       :max-discard-ratio])))}))
   (when-not (= :generation-only (get-in result [:observations :scope]))
     (invalid-law-plan! :law-coverage-requires-generation-only {:law law}))
-  (let [true-counts (outcome-counts result (:hypothesis-true law-path-labels))
-        false-counts (outcome-counts result (:hypothesis-false law-path-labels))
-        unconditional-counts (outcome-counts result (:unconditional law-path-labels))
+  (when-not (and (map? path-labels)
+                 (= #{:hypothesis-true :hypothesis-false :unconditional}
+                    (set (keys path-labels)))
+                 (every? string? (vals path-labels)))
+    (invalid-law-plan! :invalid-compiled-law {:law law}))
+  (let [path-counts (validated-law-path-counts!
+                     law logic result path-labels)
+        true-counts (:hypothesis-true path-counts)
+        false-counts (:hypothesis-false path-counts)
+        unconditional-counts (:unconditional path-counts)
         hypothesis-true (all-outcomes true-counts)
         hypothesis-false (all-outcomes false-counts)
         unconditional (all-outcomes unconditional-counts)
@@ -946,10 +1012,17 @@
         inputs (law-input-generators! types laws opts)]
     {:properties
      (mapv (fn [law]
-             {:law (:id law)
-              :logic (:logic law)
-              :property (law-property (:spec plan) law
-                                      (get-in inputs [(:id law) :generator]))})
+             (let [path-labels (when (:logic law)
+                                 (law-path-labels (:spec plan)
+                                                  (:target plan)
+                                                  (:id law)))]
+               (cond->
+                {:law (:id law)
+                 :logic (:logic law)
+                 :property (law-property (:spec plan) law
+                                         (get-in inputs [(:id law) :generator])
+                                         path-labels)}
+                 path-labels (assoc ::path-labels path-labels))))
            laws)
      :provenance
      {:source :writ/law
