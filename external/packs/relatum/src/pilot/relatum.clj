@@ -1,8 +1,10 @@
 (ns pilot.relatum
   (:require [clojure.edn :as edn]
+            [hegel.generator :as g]
             [pilot.relatum.incremental :as incremental]
             [pilot.relatum.truth-spec]
             [pilot.runner :as runner]
+            [relatum.type-spec]
             [writ.hegel :as writ-hegel]))
 
 (def run-options
@@ -20,9 +22,6 @@
     (throw (ex-info (str "Relatum pilot failed: " (name label))
                     {:label label :evidence evidence}))))
 
-(defn- error-of [f]
-  (try (f) nil (catch Throwable error error)))
-
 (defn- explore [target]
   (writ-hegel/explore
    'pilot.relatum.truth-spec
@@ -32,19 +31,36 @@
     :operations selected-operations
     :run-options run-options}))
 
+(defn- explore-application-spec []
+  (writ-hegel/explore
+   'relatum.type-spec
+   {:graph 'reading
+    :kind :type-state
+    :run-options run-options}))
+
 (defn- run-pilot []
-  (let [full-error
-        (error-of #(writ-hegel/explore
-                    'pilot.relatum.truth-spec
-                    {:graph 'truth :kind :type-state
-                     :target 'relatum.expr :run-options run-options}))
+  (let [full
+        (writ-hegel/explore
+         'pilot.relatum.truth-spec
+         {:graph 'truth :kind :type-state
+          :target 'relatum.expr
+          :argument-generators
+          {'eq [(g/sampled-from [nil false true 0 "value" :keyword])]}
+          :run-options run-options})
         correct (explore 'relatum.expr)
+        application-spec (explore-application-spec)
         control (explore 'pilot.relatum.expr-drift)
         failure (first (get-in control [:result :failures]))
         data (ex-data (:exception failure))]
-    (require! :full-mixed-graph-is-not-silently-partial
-              (= :unsupported-features (:reason (ex-data full-error)))
-              {:error full-error})
+    (require! :full-generated-graph
+              (and (:ok full)
+                   (= 3 (get-in full [:provenance :plan-version]))
+                   (= {:source :caller :operations {'eq 1}}
+                      (get-in full [:provenance :argument-generators]))
+                   (= #{"eq" "not-of" "truthy?"}
+                      (set (keys (get-in full
+                                        [:result :stateful-coverage :rules])))))
+              full)
     (require! :selected-target
               (and (:ok correct)
                    (= :generated (:evidence correct))
@@ -58,6 +74,17 @@
                       (set (keys (get-in correct
                                         [:result :stateful-coverage :rules])))))
               correct)
+    (require! :application-owned-spec
+              (and (:ok application-spec)
+                   (= 'relatum.type-spec (:spec application-spec))
+                   (= 'reading (:graph application-spec))
+                   (boolean
+                    (re-matches #"[0-9a-f]{64}"
+                                (or (System/getenv "PILOT_RELATUM_SPEC_SHA256")
+                                    "")))
+                   (= :writ/type-state
+                      (get-in application-spec [:provenance :source])))
+              application-spec)
     (require! :wrong-landing-control
               (and (= :failed (get-in control [:result :status]))
                    (= "hegel.writ/type-state-mismatch" (:origin failure))
@@ -67,9 +94,18 @@
                    (:reproduced? failure)
                    (not (:caveat failure)))
               (:result control))
-    {:target {:status (get-in correct [:result :status])
+    {:full-generated
+     {:status (get-in full [:result :status])
+      :coverage (get-in full [:result :stateful-coverage])}
+     :target {:status (get-in correct [:result :status])
               :coverage (get-in correct [:result :stateful-coverage])}
      :selection (get-in correct [:provenance :selection])
+     :application-spec
+     {:status (:status application-spec)
+      :namespace (:spec application-spec)
+      :graph (:graph application-spec)
+      :source-sha256 (System/getenv "PILOT_RELATUM_SPEC_SHA256")
+      :migration :writ-mechanical}
      :control {:status (get-in control [:result :status])
                :origin (:origin failure)
                :actual (:actual data)}
@@ -92,7 +128,8 @@
             (println "PASS Relatum incremental differential and control")))
         (let [saved (edn/read-string (slurp path))
               fresh (run-pilot)
-              stable-keys [:selection :control :migration :scope]]
+              stable-keys [:full-generated :selection :application-spec
+                           :control :migration :scope]]
           (require! :fresh-process-requalification
                     (and (= (select-keys saved stable-keys)
                             (select-keys fresh stable-keys))

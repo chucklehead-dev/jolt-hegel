@@ -2,6 +2,7 @@
   (:require [clojure.edn :as edn]
             [clojure.test :refer [deftest is testing]]
             [hegel.core :as h]
+            [hegel.generator :as g]
             [hegel.stateful :as hs]
             [hegel.stateful.journal :as journal]
             [hegel.writ :as writ]))
@@ -311,6 +312,27 @@
             :from #{:low :high}
             :apply! apply!}]})
 
+(defn- generated-type-state-plan [apply!]
+  (let [operation {:kind :target :name 'step :target 'example.counter
+                   :arity 2 :state-position 1
+                   :arguments [{:kind :generated :type 'Int}]}
+        descriptor (-> type-state-descriptor
+                       (assoc-in [:graphs 0 :features] #{:generated-arguments})
+                       (update-in [:graphs 0 :rules]
+                                  (fn [rules]
+                                    (mapv #(assoc % :operation operation) rules))))]
+    {:writ/state-graph-explorer-plan 3
+     :descriptor descriptor
+     :graph 'counter
+     :initial {:state :low :value [:Low 0]}
+     :max-steps 3
+     :states #{:low :high}
+     :selection {:scope :complete :operations ['step] :omitted []}
+     :rules [{:id "step"
+              :operation operation
+              :from #{:low :high}
+              :apply! apply!}]}))
+
 (deftest type-state-plans-compile-to-grouped-machines
   (let [compiled (writ/type-state-machine
                   (type-state-plan
@@ -339,6 +361,112 @@
     (let [error (error-of #(writ/type-state-machine
                             (assoc-in plan [:selection :omitted] ['step])))]
       (is (= :invalid-selection (:reason (ex-data error)))))))
+
+(deftest generated-type-state-arguments-are-drawn-without-entering-evidence
+  (let [seen (atom [])
+        compiled
+        (writ/type-state-machine
+         (generated-type-state-plan
+          (fn [{:keys [state value]} arguments]
+            (swap! seen conj arguments)
+            {:state state :value (update value 1 + (first arguments))}))
+         {:argument-generators {'step [(g/just 7)]}})
+        result (h/run-test! (assoc value-state-run-options
+                                   :test-cases 1 :stateful-step-count 1)
+                            (fn [_] (journal/run! {} (:machine compiled))))
+        provenance (:provenance compiled)]
+    (is (:passed? result))
+    (is (= [[7]] @seen))
+    (is (= 3 (:plan-version provenance)))
+    (is (= {:source :caller :operations {'step 1}}
+           (:argument-generators provenance)))
+    (is (= provenance (edn/read-string (pr-str provenance))))
+    (is (not (re-find #"generator" (pr-str (get-in provenance [:rules 0])))))))
+
+(deftest version-three-keeps-unary-callbacks-unary-in-mixed-plans
+  (let [operation {:kind :target :name 'step :target 'example.counter
+                   :arity 1 :state-position 0 :arguments []}
+        plan (-> (generated-type-state-plan
+                  (fn [{:keys [state value]}]
+                    {:state state :value (update value 1 inc)}))
+                 (assoc-in [:rules 0 :operation] operation)
+                 (update-in [:descriptor :graphs 0 :rules]
+                            (fn [rules]
+                              (mapv #(assoc % :operation operation) rules))))
+        compiled (writ/type-state-machine plan)
+        result (h/run-test! (assoc value-state-run-options
+                                   :test-cases 1 :stateful-step-count 1)
+                            (fn [_] (hs/run! (:machine compiled))))]
+    (is (:passed? result))))
+
+(deftest generated-type-state-argument-options-fail-before-callbacks
+  (let [calls (atom 0)
+        plan (generated-type-state-plan
+              (fn [state _] (swap! calls inc) state))]
+    (doseq [[reason opts]
+            [[:missing-argument-generators {}]
+             [:unknown-argument-generators
+              {:argument-generators {'step [(g/just 1)]
+                                     'other [(g/just 2)]}}]
+             [:argument-generator-count
+              {:argument-generators {'step []}}]
+             [:invalid-argument-generator
+              {:argument-generators {'step [identity]}}]]]
+      (let [error (error-of #(writ/type-state-machine plan opts))]
+        (is (= reason (:reason (ex-data error))) (str reason))))
+    (let [error (error-of #(writ/type-state-machine
+                            (type-state-plan identity)
+                            {:argument-generators {'step [(g/just 1)]}}))]
+      (is (= :unsupported-argument-generators
+             (:reason (ex-data error)))))
+    (is (zero? @calls))))
+
+(deftest generated-type-state-failures-keep-arguments-out-of-journals
+  (let [{:keys [machine]}
+        (writ/type-state-machine
+         (generated-type-state-plan
+          (fn [_ [argument]]
+            (throw (ex-info "bad landing"
+                            {:writ/error :invalid-landing
+                             :reason :disallowed-state
+                             :rule "step" :from :low :allowed [:high]
+                             :matching-states [:low] :actual argument}))))
+         {:argument-generators {'step [(g/just 37)]}})
+        result (h/run-test! (assoc value-state-run-options
+                                   :test-cases 1 :stateful-step-count 1)
+                            (fn [_] (journal/run! {} machine)))
+        failure (first (:failures result))]
+    (is (= "hegel.writ/type-state-mismatch" (:origin failure)))
+    (is (= [{:rule "step" :outcome :mismatch}]
+           (journal/fixture failure)))
+    (is (not (re-find #"37" (pr-str (journal/fixture failure)))))))
+
+(deftest generated-type-state-arguments-shrink-and-replay
+  (let [{:keys [machine]}
+        (writ/type-state-machine
+         (generated-type-state-plan
+          (fn [{:keys [state value]} [argument]]
+            (if (zero? argument)
+              {:state state :value value}
+              (throw (ex-info "argument-dependent landing"
+                              {:writ/error :invalid-landing
+                               :reason :disallowed-state
+                               :rule "step" :from state :allowed [:high]
+                               :matching-states [:low] :actual argument})))))
+         {:argument-generators {'step [(g/integer -100 100)]}})
+        result (h/run-test! (assoc value-state-run-options
+                                   :seed 20261217
+                                   :test-cases 20
+                                   :stateful-step-count 1)
+                            (fn [_] (journal/run! {} machine)))
+        failure (first (:failures result))]
+    (is (= :failed (:status result)))
+    (is (= "hegel.writ/type-state-mismatch" (:origin failure)))
+    (is (:reproduced? failure))
+    (is (not (:caveat failure)))
+    (is (= 1 (Math/abs (long (:actual (ex-data (:exception failure)))))))
+    (is (= [{:rule "step" :outcome :mismatch}]
+           (journal/fixture failure)))))
 
 (deftest type-state-plan-failures-have-stable-origins-and-safe-journals
   (testing "invalid landings remain property failures"

@@ -8,6 +8,8 @@
   (:require [clojure.edn :as edn]
             [clojure.set :as set]
             [clojure.string :as str]
+            [hegel.core :as h]
+            [hegel.generator :as g]
             [hegel.internal.runner-signal :as signal]
             [hegel.stateful :as hs]
             [hegel.stateful.history :as history]
@@ -355,45 +357,48 @@
                               {:operations operations}))
     contexts))
 
+(defn- checked-selection! [selection declared]
+  (when-not (and (map? selection)
+                 (= #{:scope :operations :omitted} (set (keys selection)))
+                 (contains? #{:partial :complete} (:scope selection))
+                 (vector? (:operations selection))
+                 (seq (:operations selection))
+                 (every? symbol? (:operations selection))
+                 (= (count (:operations selection))
+                    (count (distinct (:operations selection))))
+                 (vector? (:omitted selection))
+                 (every? symbol? (:omitted selection))
+                 (= (count (:omitted selection))
+                    (count (distinct (:omitted selection))))
+                 (empty? (set/intersection (set (:operations selection))
+                                           (set (:omitted selection))))
+                 (= (set declared)
+                    (set (concat (:operations selection)
+                                 (:omitted selection))))
+                 (= (:scope selection)
+                    (if (seq (:omitted selection)) :partial :complete)))
+    (invalid-explorer-plan! :invalid-selection {:selection selection}))
+  selection)
+
 (defn- selection-context! [plan graph]
   (let [version (:writ/state-graph-explorer-plan plan)
         declared (vec (distinct (map #(get-in % [:operation :name])
                                      (:rules graph))))]
     (case version
       1 {:operations declared :omitted [] :scope :complete}
-      2 (let [selection (:selection plan)]
-          (when-not (and (map? selection)
-                         (= #{:scope :operations :omitted} (set (keys selection)))
-                         (contains? #{:partial :complete} (:scope selection))
-                         (vector? (:operations selection))
-                         (seq (:operations selection))
-                         (every? symbol? (:operations selection))
-                         (= (count (:operations selection))
-                            (count (distinct (:operations selection))))
-                         (vector? (:omitted selection))
-                         (every? symbol? (:omitted selection))
-                         (= (count (:omitted selection))
-                            (count (distinct (:omitted selection))))
-                         (empty? (set/intersection (set (:operations selection))
-                                                   (set (:omitted selection))))
-                         (= (set declared)
-                            (set (concat (:operations selection)
-                                         (:omitted selection))))
-                         (= (:scope selection)
-                            (if (seq (:omitted selection)) :partial :complete)))
-            (invalid-explorer-plan! :invalid-selection {:selection selection}))
-          selection)
+      2 (checked-selection! (:selection plan) declared)
+      3 (checked-selection! (:selection plan) declared)
       (invalid-explorer-plan! :unsupported-version {:version version}))))
 
 (defn- explorer-context! [plan]
   (when-not (map? plan)
     (invalid-explorer-plan! :invalid-plan {}))
-  (when-not (contains? #{1 2} (:writ/state-graph-explorer-plan plan))
+  (when-not (contains? #{1 2 3} (:writ/state-graph-explorer-plan plan))
     (invalid-explorer-plan! :unsupported-version
                             {:version (:writ/state-graph-explorer-plan plan)}))
   (let [expected (cond-> #{:writ/state-graph-explorer-plan :descriptor :graph
                            :initial :max-steps :states :rules}
-                   (= 2 (:writ/state-graph-explorer-plan plan))
+                   (contains? #{2 3} (:writ/state-graph-explorer-plan plan))
                    (conj :selection))]
     (when-not (= expected (set (keys plan)))
       (invalid-explorer-plan! :invalid-plan-fields {})))
@@ -460,8 +465,72 @@
                        :hegel/usage-error? true}
                       error)))))
 
-(defn- apply-type-state-rule [states {:keys [apply!]} current]
-  (let [next-state (try (apply! current)
+(defn- type-state-options! [opts]
+  (when-not (map? opts)
+    (invalid-explorer-plan! :invalid-options {:options opts}))
+  (validation/reject-unknown-keys!
+   ::invalid-explorer-plan "Writ type-state adapter"
+   #{:argument-generators} opts)
+  (let [argument-generators (get opts :argument-generators {})]
+    (when-not (map? argument-generators)
+      (invalid-explorer-plan! :invalid-argument-generators
+                              {:argument-generators argument-generators}))
+    argument-generators))
+
+(defn- argument-generators! [version rules supplied]
+  (if (not= 3 version)
+    (do
+      (when (seq supplied)
+        (invalid-explorer-plan! :unsupported-argument-generators
+                                {:plan-version version
+                                 :operations (vec (sort-by str (keys supplied)))}))
+      {})
+    (let [required
+          (into {}
+                (keep (fn [{:keys [operation]}]
+                        (let [arguments (:arguments operation)]
+                          (when-not (and (vector? arguments)
+                                         (every? #(and (map? %)
+                                                       (= :generated (:kind %)))
+                                                 arguments))
+                            (invalid-explorer-plan!
+                             :invalid-generated-arguments
+                             {:operation (:name operation)
+                              :arguments arguments}))
+                          (when (seq arguments)
+                            [(:name operation) (count arguments)]))))
+                rules)
+          required-keys (set (keys required))
+          supplied-keys (set (keys supplied))
+          missing (vec (sort-by str (set/difference required-keys supplied-keys)))
+          unknown (vec (sort-by str (set/difference supplied-keys required-keys)))]
+      (when (seq missing)
+        (invalid-explorer-plan! :missing-argument-generators
+                                {:operations missing}))
+      (when (seq unknown)
+        (invalid-explorer-plan! :unknown-argument-generators
+                                {:operations unknown}))
+      (doseq [[operation expected] required
+              :let [generators (get supplied operation)]]
+        (when-not (and (vector? generators)
+                       (= expected (count generators)))
+          (invalid-explorer-plan! :argument-generator-count
+                                  {:operation operation
+                                   :expected expected
+                                   :actual (when (vector? generators)
+                                             (count generators))}))
+        (when-not (every? g/generator? generators)
+          (invalid-explorer-plan! :invalid-argument-generator
+                                  {:operation operation})))
+      supplied)))
+
+(defn- apply-type-state-rule
+  [states version generators {:keys [apply! operation]} current]
+  (let [generated? (and (= 3 version) (seq (:arguments operation)))
+        arguments (when generated? (mapv h/draw! generators))
+        next-state (try (if generated?
+                          (apply! current arguments)
+                          (apply! current))
                         (catch Throwable error
                           (type-state-callback-error error)))]
     (when-not (and (map? next-state)
@@ -472,32 +541,54 @@
     next-state))
 
 (defn type-state-machine
-  "Compile a Writ v1 state-graph explorer plan into a Hegel state machine.
+  "Compile a Writ state-graph explorer plan into a Hegel state machine.
 
   The plan is ephemeral and must come from Writ's
   `state-graph-explorer-plan`; its callbacks retain Writ's refinement and
   edge semantics. Returns a machine, the Writ depth as recommended run options,
-  and provenance. Journals record outcomes only, never raw state values."
-  [plan]
-  (let [{:keys [graph rules selection]} (explorer-context! plan)
-        states (:states plan)
-        machine-rules
-        (mapv (fn [{:keys [rule from] :as context}]
-                (hs/rule rule {:precondition #(contains? from (:state %))}
-                         #(apply-type-state-rule states context %)))
-              rules)]
-    {:machine {:initial-state (:initial plan) :rules machine-rules}
-     :run-options {:stateful-step-count (:max-steps plan)}
-     :provenance
-     {:source :writ/type-state
-      :plan-version 1
-      :descriptor-version 1
-      :spec (get-in plan [:descriptor :spec])
-      :target (get-in plan [:descriptor :target])
-      :graph (:id graph)
-      :selection selection
-      :rules (mapv #(select-keys % [:rule :operation :from]) rules)
-      :not-checked (cond-> #{:all-paths :final-reachability
-                            :writ-proof-obligations}
-                     (= :partial (:scope selection))
-                     (conj :omitted-operations))}}))
+  and provenance.
+
+  Version 3 plans draw caller-supplied `:argument-generators`, keyed by Writ
+  operation symbol and aligned with the operation's generated arguments.
+  Writ's callbacks retain invocation and landing semantics. Journals record
+  outcomes only, never generated arguments or raw state values."
+  ([plan] (type-state-machine plan {}))
+  ([plan opts]
+   (let [{:keys [graph rules selection]} (explorer-context! plan)
+         version (:writ/state-graph-explorer-plan plan)
+         supplied (type-state-options! opts)
+         argument-generators (argument-generators! version rules supplied)
+         states (:states plan)
+         machine-rules
+         (mapv (fn [{:keys [rule from operation] :as context}]
+                 (let [generators (get argument-generators (:name operation) [])]
+                   (hs/rule rule {:precondition #(contains? from (:state %))}
+                            #(apply-type-state-rule states version generators
+                                                    context %))))
+               rules)
+         generator-provenance
+         (when (= 3 version)
+           {:source :caller
+            :operations
+            (into (sorted-map)
+                  (map (fn [[operation generators]]
+                         [operation (count generators)]))
+                  argument-generators)})]
+     {:machine {:initial-state (:initial plan) :rules machine-rules}
+      :run-options {:stateful-step-count (:max-steps plan)}
+      :provenance
+      (cond->
+       {:source :writ/type-state
+        :plan-version version
+        :descriptor-version 1
+        :spec (get-in plan [:descriptor :spec])
+        :target (get-in plan [:descriptor :target])
+        :graph (:id graph)
+        :selection selection
+        :rules (mapv #(select-keys % [:rule :operation :from]) rules)
+        :not-checked (cond-> #{:all-paths :final-reachability
+                              :writ-proof-obligations}
+                       (= :partial (:scope selection))
+                       (conj :omitted-operations))}
+        generator-provenance
+        (assoc :argument-generators generator-provenance))})))

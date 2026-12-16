@@ -706,11 +706,12 @@ target exceptions, setup errors, and Hegel control signals. Journals retain only
 `:applied`, `:mismatch`, or `:threw` unless the caller adds an explicit safe
 projection.
 
-Explorer-plan version 1 accepts unary target operations with the state in
-position zero and a concrete start. Writ rejects guards, cases, frames, actors,
-models, projections, extra arguments, and invariants before execution. Generated
-paths do not establish all-path, final-reachability, or Writ proof obligations;
-keep Writ's own checks enabled.
+Explorer-plan versions 1 and 2 retain unary target operations with the state in
+position zero and a concrete start. Version 3 accepts generated non-state
+arguments and arbitrary valid state positions. Writ still rejects guards,
+cases, frames, actors, models, projections, fixed arguments, and invariants
+before execution. Generated paths do not establish all-path,
+final-reachability, or Writ proof obligations; keep Writ's own checks enabled.
 
 Ordinary consumers should prefer Writ's facade, which keeps Hegel optional and
 returns a Writ-owned envelope:
@@ -734,6 +735,30 @@ provenance contain `:selection` with selected and omitted operation names;
 partial runs add `:omitted-operations` to `:not-checked`. Coverage applies only
 to selected rules. Value-state graphs reject `:operations` because their rules
 represent events rather than independently selectable target operations.
+
+For version-3 plans, pass explicit generators through the Writ facade:
+
+```clojure
+(require '[hegel.generator :as g])
+
+(wh/explore
+ 'shop.counter-spec
+ {:graph 'counter
+  :kind :type-state
+  :argument-generators
+  {'add-left  [(g/integer -10 10)]
+   'add-right [(g/integer -10 10)]}})
+```
+
+Vectors align with the operation descriptor's non-state arguments. Hegel owns
+drawing, shrinking, and replay; Writ owns state placement, target invocation,
+and landing classification. Missing, extra, wrongly sized, or non-generator
+entries are setup errors before callbacks run. Provenance records only
+`:source :caller` and per-operation generator counts, never generator objects.
+Journals remain outcome-only unless the caller explicitly adds safe evidence.
+If a generator emits a value outside its Writ-declared argument type, Writ
+aborts with a configuration error before invoking the target and omits the bad
+value from error data.
 
 ### Value pools
 

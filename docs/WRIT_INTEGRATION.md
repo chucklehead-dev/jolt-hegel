@@ -13,7 +13,7 @@ The maintained Writ pilot answers two separate questions:
 ## Current qualified experiment
 
 The external pack uses the seam prototype from the `casselc/writ` fork at
-commit `10f65019718850c7fb69bbd015fdad5f4df12d7f` and Jolt 0.8.34. It checks the
+commit `c8a5d726855b71ab80ec043bcb627b4ce4fd3537` and Jolt 0.8.34. It checks the
 same counter under Writ's graph walker and jolt-hegel's type-state adapter. The
 correct implementation passes. A planted step from `[:High 95]` to invalid
 `[:High 96]` fails both; the deterministic run records the 23-command failing
@@ -119,6 +119,15 @@ the full descriptor and applies coverage only to selected rules. Partial
 provenance includes `:omitted-operations`; a caller cannot silently obtain a
 whole-graph claim by omitting an unsupported edge.
 
+Version 3 supports generated non-state operation arguments and arbitrary valid
+state positions. The Writ facade accepts an explicit map from operation symbols
+to vectors of Hegel generators. Hegel validates and draws those generators;
+Writ inserts the current state value at the declared position, invokes the real
+target, and classifies the landing. Generator objects and generated values are
+not added to provenance or outcome-only journals. Explicit generators are
+required because a declaration such as `Any` does not identify a useful command
+domain. Fixed Writ arguments remain unsupported.
+
 Value-state descriptors expose resolved state and event domains plus an
 explicit `:default-transition :keep`. `hegel.writ/value-state-machine` validates
 the complete v1 envelope, resolves the declared operation once, and returns an
@@ -138,7 +147,7 @@ The next supported version should not yet include:
 
 - a Writ-type-to-Hegel generator compiler;
 - Hegel shrinking of test.check seeds;
-- generated extra step arguments, guarded cases, or projection edges;
+- fixed step arguments, guarded cases, or projection edges;
 - a second Writ-like graph DSL in jolt-hegel;
 - claims that generated exploration is proof; or
 - conversion of generic Hegel paths into Writ `recorded` graph fixtures.
@@ -153,13 +162,33 @@ The maintained pilot demonstrates:
 
 - unchanged Writ results when no explorer is configured;
 - one grouped Hegel rule for one operation spanning several source states;
-- explicit rejection of extra arguments and unsupported graph features;
+- generated arguments before or after state with Writ-owned invocation;
+- explicit rejection of unsupported graph features;
 - structured distinction between bad target behavior and integration errors;
 - non-vacuous per-rule coverage;
 - deterministic fresh-process reproduction of the minimized counter defect;
 - no Writ dependency or namespace load for ordinary jolt-hegel consumers; and
 - no Hegel namespace load merely from requiring Writ's optional facade.
 
-The separate Relatum pilot qualifies a genuinely partial version-2 plan against
-the pinned `relatum.expr` target. It selects unary `truthy?` and `not-of`, names
-argument-bearing `eq` as omitted, and rejects a planted non-Boolean landing.
+The separate Relatum pilot qualifies both a full version-3 plan and a genuinely
+partial version-2 plan against the pinned `relatum.expr` target. The full run
+supplies a bounded generator for argument-bearing `eq`; the partial run selects
+unary `truthy?` and `not-of` and names `eq` as omitted. A planted non-Boolean
+landing is rejected.
+
+That pilot uses a pack-local migration because the pinned Relatum application
+still uses retired Writ graph syntax. Corpus testing found a further migration
+boundary: `relatum.expr-spec` contains three legacy type-state graphs, while
+current Writ permits one per namespace. The migration command now refuses that
+shape with a split-namespace diagnostic instead of producing a partial rewrite.
+Consequently, the pilot validates the target and migrated graph semantics, not
+unchanged application-spec loading. A consumer-owned Relatum migration/split is
+required before the real multi-graph `expr-spec` can become the qualification
+fixture. The single-graph, application-owned `relatum.type-spec/reading`
+baseline is separately qualified after applying the pinned Writ migrator and
+recording the original source digest.
+
+Graph exploration also does not execute Writ `(law ...)` forms. It checks graph
+landing and history semantics only. A later Writ-owned Hegel law runner would
+be needed to replace or supplement Writ's current test.check execution for
+type-correct semantic defect finding.
