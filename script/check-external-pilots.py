@@ -12,11 +12,26 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def prepare_relatum_spec(jolt, env):
+def resolve_classpath(jolt, pack, env, log):
+    """Resolve once per pack with bounded retry and persistent diagnostics."""
+    for attempt in range(1, 4):
+        process = subprocess.run([jolt, '-Spath'], cwd=pack, env=env,
+                                 text=True, capture_output=True, check=False)
+        if process.returncode == 0:
+            return process.stdout.strip().split(os.pathsep)
+        with log.open('a') as stream:
+            stream.write(f'classpath attempt {attempt} failed in {pack}:\n')
+            stream.write(process.stdout)
+            stream.write(process.stderr)
+        if attempt < 3:
+            time.sleep(5 * attempt)
+    raise SystemExit(f'cannot resolve dependencies for {pack}; see {log}')
+
+
+def prepare_relatum_spec(jolt, env, preparation_log):
     """Mechanically migrate the pinned application-owned Writ specs in use."""
     pack = ROOT / 'external/packs/relatum'
-    classpath = subprocess.check_output([jolt, '-Spath'], cwd=pack, env=env,
-                                        text=True).strip().split(os.pathsep)
+    classpath = resolve_classpath(jolt, pack, env, preparation_log)
     relatum_src = next((Path(p) for p in classpath
                         if 'github.com_yogthos_relatum' in p and Path(p).name == 'src'), None)
     writ_src = next((Path(p) for p in classpath
@@ -39,11 +54,10 @@ def prepare_relatum_spec(jolt, env):
         env[digest_variable] = hashlib.sha256(source.read_bytes()).hexdigest()
 
 
-def prepare_ensemble_spec(jolt, env):
+def prepare_ensemble_spec(jolt, env, preparation_log):
     """Mechanically migrate the pinned application-owned Ensemble life spec."""
     pack = ROOT / 'external/packs/writ'
-    classpath = subprocess.check_output([jolt, '-Spath'], cwd=pack, env=env,
-                                        text=True).strip().split(os.pathsep)
+    classpath = resolve_classpath(jolt, pack, env, preparation_log)
     ensemble_src = next((Path(p) for p in classpath
                          if 'github.com_jlt-commons_ensemble' in p
                          and Path(p).name == 'src'), None)
@@ -65,11 +79,10 @@ def prepare_ensemble_spec(jolt, env):
     env['PILOT_ENSEMBLE_SPEC_SHA256'] = hashlib.sha256(source.read_bytes()).hexdigest()
 
 
-def prepare_newsroom_spec(jolt, env):
+def prepare_newsroom_spec(jolt, env, preparation_log):
     """Project laws from the pinned multi-graph Newsroom Writ spec."""
     pack = ROOT / 'external/packs/newsroom'
-    classpath = subprocess.check_output([jolt, '-Spath'], cwd=pack, env=env,
-                                        text=True).strip().split(os.pathsep)
+    classpath = resolve_classpath(jolt, pack, env, preparation_log)
     newsroom_src = next((Path(p) for p in classpath
                          if 'github.com_yogthos_newsroom' in p
                          and Path(p).name == 'src'), None)
@@ -115,6 +128,7 @@ def main():
     revision = digest.hexdigest()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
+    preparation_log = output / 'preparation.log'
     env = dict(os.environ, PILOT_HEGEL_SHA=sha, PILOT_REVISION=revision)
     # Avoid accidentally qualifying a caller's alternative native build.
     env.pop('HEGEL_LIBHEGEL_LIBRARY', None)
@@ -123,11 +137,11 @@ def main():
     records = []
     packs = ['instaparse', 'yyjson', 'relatum', 'writ', 'newsroom'] if args.pack == 'all' else [args.pack]
     if 'relatum' in packs:
-        prepare_relatum_spec(jolt, env)
+        prepare_relatum_spec(jolt, env, preparation_log)
     if 'writ' in packs:
-        prepare_ensemble_spec(jolt, env)
+        prepare_ensemble_spec(jolt, env, preparation_log)
     if 'newsroom' in packs:
-        prepare_newsroom_spec(jolt, env)
+        prepare_newsroom_spec(jolt, env, preparation_log)
     try:
         for pack in packs:
             destination = output / pack
