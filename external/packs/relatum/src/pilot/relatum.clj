@@ -3,6 +3,7 @@
             [hegel.core :as h]
             [hegel.generator :as g]
             [pilot.relatum.incremental :as incremental]
+            [pilot.relatum.malli-backends :as malli-backends]
             [pilot.relatum.query-drift]
             [pilot.relatum.truth-spec]
             [pilot.runner :as runner]
@@ -153,6 +154,7 @@
                                      union-law union-inputs law-run-options)
         law-failure (final-law-failure law-control)
         law-data (ex-data (:exception law-failure))
+        malli-report (malli-backends/qualify)
         failure (first (get-in control [:result :failures]))
         data (ex-data (:exception failure))]
     (require! :full-generated-graph
@@ -318,6 +320,7 @@
      :query-spec
      {:source-sha256 (System/getenv "PILOT_RELATUM_QUERY_SPEC_SHA256")
       :migration :writ-mechanical}
+     :malli-backends malli-report
      :migration :retired-named-graph-to-type-graph
      :scope :graph-and-original-law-generated-evidence}))
 
@@ -338,7 +341,8 @@
         (let [saved (edn/read-string (slurp path))
               fresh (run-pilot)
               stable-keys [:full-generated :selection :application-spec
-                           :control :laws :query-spec :migration :scope]]
+                           :control :laws :query-spec :malli-backends
+                           :migration :scope]]
           (require! :fresh-process-requalification
                     (and (= (select-keys saved stable-keys)
                             (select-keys fresh stable-keys))

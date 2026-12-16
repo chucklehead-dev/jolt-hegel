@@ -76,6 +76,10 @@ jobs:
         if: matrix.os == 'ubuntu-24.04' && (inputs.pack == '' || inputs.pack == 'all' || inputs.pack == 'writ')
         working-directory: external/packs/writ
         run: clojure -M:jvm-malli-check
+      - name: Qualify the Relatum Writ law with test.check on the JVM
+        if: matrix.os == 'ubuntu-24.04' && (inputs.pack == '' || inputs.pack == 'all' || inputs.pack == 'relatum')
+        working-directory: external/packs/relatum
+        run: clojure -M:jvm-malli-check
       - name: Surface bounded pilot diagnostics
         if: failure()
         shell: bash

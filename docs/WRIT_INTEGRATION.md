@@ -278,7 +278,12 @@ combines automatically derived `Int` binders with whole-input swarms for
 equal/distinct union rows and ascending/equal/descending filter bounds, plus an
 explicit `Long/MAX_VALUE` case whose derived value becomes BigInt. The planted
 left-only union fails the original commutativity proposition and minimizes to
-`{a 0, b 1}`.
+`{a 0, b 1}`. The Writ-owned Malli facade now independently runs that union
+law on Hegel/Jolt and test.check/JVM from one integer schema; both backends find
+the same minimal values. Per-binding schemas do not replace the Hegel swarm:
+they cannot require categories such as equal versus distinct or ascending
+versus descending bindings. A portable whole-binding domain is the remaining
+gap if those relationships are to be expressed once.
 
 Pinned Ensemble is the second application corpus. Its mechanically migrated
 `life-spec` retains two universal laws over the finite `Life` and `Event` data
@@ -312,3 +317,21 @@ state, and stop. A planted alternate still wakes the actor but reports the stale
 pre-hibernation value; Writ's value law rejects it and Hegel shrinks and
 reproduces the failure. This exercises actor behavior, not merely the pure
 `ensemble.life/step` model.
+
+## Next ecosystem corpus
+
+`yogthos/cognitive-hydraulics` is the strongest next DX candidate found in the
+current Writ ecosystem. Its five application specs contain 118 laws, including
+22 implications, and the implementation is pure and JVM-loadable. It adds
+pressure absent from the present corpora: bounded `Double` refinements, deeply
+nested maps, structured preference lists, and correlated premises such as
+distinct operators with ordered priorities.
+
+The first useful slice is `hyd.impasse-spec/max-priority-wins`. It can expose
+whether independent Malli binder domains make its `a != b` and `pa > pb`
+premise too discard-heavy, and whether a whole-binding domain is needed for
+portable correlated generation. `hyd.memory-spec` is the follow-up for nested
+schema authoring and shrink quality. The main anticipated DX cost is duplicate
+authoring: Writ refinements currently do not provide Malli schemas, so the
+consumer must restate those value domains before either generated backend can
+use them.
