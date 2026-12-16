@@ -260,7 +260,11 @@ pass the conforming target and shrink the same planted roundtrip drift to a
 schema-valid user. An implication law additionally requires both semantic
 paths, and a schema constrained to the true path fails the false-path
 obligation under both engines despite satisfying every generated conclusion.
-This checks portable semantics, not identical enumeration or shrink paths.
+The same facade also qualifies Ensemble's real
+`waking-is-only-from-hibernation` law from finite Malli schemas for `Life` and
+`Event`; both backends cover both implication paths, and the existing
+dead-process mutation minimizes to `Dead + Mail`. This checks portable
+semantics, not identical enumeration or shrink paths.
 
 The maintained Relatum qualification runs all seven original query laws. It
 combines automatically derived `Int` binders with whole-input swarms for

@@ -13,3 +13,10 @@
    [:id [:int {:min -20 :max 20}]]
    [:name [:string {:min 1 :max 12}]]
    [:active [:= true]]])
+
+;; Malli views of Ensemble's real finite Writ data declarations.
+(def life-schema
+  [:enum [:Running] [:Hibernated] [:Passivated] [:Dead]])
+
+(def event-schema
+  [:enum [:Hibernate] [:Passivate] [:Mail] [:Signal] [:Exit]])
