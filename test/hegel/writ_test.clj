@@ -560,3 +560,81 @@
                                                      :stateful-step-count 1)
                                               (fn [_] (hs/run! machine))))]
             (is (:hegel/usage-error? (ex-data error)))))))))
+
+(defn- law-plan [id bindings evaluate!]
+  {:writ/law-execution-plan 1
+   :spec 'shop.query-spec
+   :target 'shop.query
+   :laws [{:id id :bindings bindings :evaluate! evaluate!}]})
+
+(def law-run-options
+  {:test-cases 40 :seed 20261216 :database "" :verbosity :quiet})
+
+(deftest writ-scalar-types-derive-native-hegel-inputs
+  (let [plan (law-plan
+              'commutes
+              [{:name 'a :type 'Int} {:name 'b :type 'Int}]
+              (fn [[a b]]
+                {:result (if (= (+ a b) (+ b a)) :pass :fail)}))
+        compiled (writ/law-properties plan {})
+        result (h/run-test! law-run-options
+                            (get-in compiled [:properties 0 :property]))]
+    (is (:passed? result))
+    (is (= :derived
+           (get-in compiled
+                   [:provenance :input-generators :laws 'commutes :source])))
+    (is (= [{:kind :signed-integer
+             :min -9223372036854775808N
+             :max 9223372036854775807}
+            {:kind :signed-integer
+             :min -9223372036854775808N
+             :max 9223372036854775807}]
+           (get-in compiled
+                   [:provenance :input-generators :laws 'commutes :domains])))
+    (is (not-any? fn? (tree-seq coll? seq (:provenance compiled))))))
+
+(deftest whole-input-overrides-support-correlated-law-bindings
+  (let [equal-cases (atom 0)
+        plan (law-plan
+              'same-pair
+              [{:name 'a :type 'Int} {:name 'b :type 'Int}]
+              (fn [[a b]]
+                (when (= a b) (swap! equal-cases inc))
+                {:result :pass}))
+        pair-generator (g/fmap (fn [x] [x x]) (g/integer -100 100))
+        compiled (writ/law-properties
+                  plan {:input-generators {'same-pair pair-generator}})
+        result (h/run-test! law-run-options
+                            (get-in compiled [:properties 0 :property]))]
+    (is (:passed? result))
+    (is (pos? @equal-cases))
+    (is (= {:source :caller}
+           (get-in compiled
+                   [:provenance :input-generators :laws 'same-pair])))))
+
+(deftest writ-law-failures-carry-the-minimized-binding-environment
+  (let [plan (law-plan
+              'not-seven
+              [{:name 'n :type 'Int}]
+              (fn [[n]]
+                (if (= 7 n)
+                  {:result :fail :detail [['n "was seven"]]}
+                  {:result :pass})))
+        compiled (writ/law-properties
+                  plan {:input-generators
+                        {'not-seven (g/tuple (g/just 7))}})
+        result (h/run-test! (assoc law-run-options :test-cases 1)
+                            (get-in compiled [:properties 0 :property]))
+        error (-> result :final first :exception)]
+    (is (= :failed (:status result)))
+    (is (= 'not-seven (:writ/law (ex-data error))))
+    (is (= {'n 7} (:input (ex-data error))))
+    (is (= "hegel.writ/law-failed/shop.query-spec/not-seven"
+           (:hegel/origin (ex-data error))))))
+
+(deftest unsupported-binder-types-ask-for-an-explicit-input-generator
+  (let [plan (law-plan 'custom [{:name 'x :type 'Order}]
+                       (constantly {:result :pass}))
+        error (error-of #(writ/law-properties plan {}))]
+    (is (= :missing-input-generator (:reason (ex-data error))))
+    (is (= ['Order] (:types (ex-data error))))))

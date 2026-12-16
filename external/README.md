@@ -36,6 +36,7 @@ relabeling an old replay blob.
 | JSON Unicode | Independent minimal/raw and fully escaped encoders, including surrogate pairs; compare both decodings with original input | Replace supplementary characters with U+FFFD |
 | JSON error offset | Raw NUL after a safe ASCII/multibyte prefix; independent UTF-8 byte count, plus successful subsequent parse | Use character count as a byte offset |
 | Relatum truth graph | Pinned real target through a migrated Writ graph; fully explore argument-bearing `eq`, then separately qualify partial selection of unary `truthy?` and `not-of` | Make `not-of` return a keyword, a valid `Any` value but an invalid Boolean landing |
+| Relatum query laws | Mechanically migrated application-owned Writ laws evaluated by Writ against the real target; Hegel-derived scalar input plus an equal/distinct correlated swarm | Make union return only its left input; the original commutativity law shrinks the binders to `{a 0, b 1}` |
 | Relatum incremental join | Stateful insert/delete/materialize/dematerialize/watch/unwatch swarm; compare the maintained join after every command with a fresh `what-if` rebuild and a pure join oracle | Update the logical model on `delete-a` but skip the SUT delete, leaving a stale joined row |
 | Writ state graph | Deterministic Low/High counter graph; compare valid and invalid states, verdicts, minimized Hegel path, and Writ trace validation | At the rare state `[:High 95]`, advance to invalid `[:High 96]` |
 | Writ value-state graph | Inferred turnstile state/event domains; Writ checks all pairs while Hegel explores histories and default keeps | After `Kick` reaches Broken, let unlisted `Coin` incorrectly unlock it |
@@ -55,24 +56,33 @@ properties. The encoders do not use yyjson's writer or data.json as their oracle
 No target library was modified. Broken controls are explicit pack-local
 mutations, not claims that the pinned targets have those defects.
 
-Relatum pins Writ v0.1.14 and uses the retired named-graph syntax. Its pack
-therefore contains the narrowly migrated `truth` declarations and overrides
-the Writ test dependency with the exact facade branch. A version-3 run supplies
+Relatum itself pins Writ v0.1.14 and uses the retired named-graph syntax. Its
+pack therefore contains the narrowly migrated `truth` declarations and
+overrides the Writ test dependency with the exact facade branch. A version-3 run supplies
 a bounded generator for `eq` and requires coverage of the full graph. A separate
 partial version-2 run covers only `truthy?` and `not-of`, with provenance naming
-`eq` as omitted. Relatum's
-Writ laws remain the semantic oracle for Boolean behavior; this pilot proves
-operation selection, landing classification, and packaging rather than those
-laws. Its replay process re-runs the fixed-start control and compares stable
-selection/control evidence with the saved run; it is fresh-process
-requalification, not a native replay-blob claim.
+`eq` as omitted. This graph portion proves operation selection, landing
+classification, and packaging rather than Boolean algebra.
+
+The law portion locates the application-owned `relatum.query-spec` at the exact
+pinned revision, records its SHA-256, and mechanically migrates its one retired
+graph. `writ.hegel/check-laws` then evaluates the original registered
+relational propositions against `relatum.query`; they are not copied or
+translated into Hegel properties. One identity law qualifies automatic `Int`
+generation. The union-commutativity law uses a whole-binding override and
+coverage requiring both equal and distinct inputs, exercising one-row collapse
+as well as two-row union. A pack-local left-union mutation fails that same Writ
+law and minimizes to `{a 0, b 1}`. The replay process repeats the fixed seed in
+a fresh process and compares the stable minimized law evidence; this is
+requalification, not yet a replay-bundle claim for the law façade.
 
 The same run also qualifies one application-owned namespace without maintaining
 a second handwritten copy. The runner locates `relatum.type-spec` in the exact
 pinned Git dependency, records its source SHA-256, applies Writ's mechanical
 migrator, and explores its real `reading` graph. This proves the source →
-migration → Writ facade → Hegel path. It does not run the namespace's Writ laws,
-and its broad descriptor landing type is not a useful semantic oracle. Relatum's
+migration → Writ facade → Hegel path. Its broad descriptor landing type is not
+a useful semantic oracle; semantic law qualification is instead demonstrated
+by the query namespace. Relatum's
 multi-graph `expr-spec` cannot yet use this route unchanged because current Writ
 requires one type-state graph per namespace; that migration boundary is
 reported rather than hidden by the pilot.
@@ -106,6 +116,9 @@ API and receives type-state execution callbacks through Writ's
 `state-graph-explorer-plan` API. No pack-local refinement classifier remains.
 The Ensemble control omits an explicit coverage map so the pack also qualifies
 the facade's default per-rule application and distinct-case obligations.
+The Relatum law run requests 100 cases. Its correlated union input generator
+must report at least one equal and one distinct valid case; generator provenance
+distinguishes that caller override from the automatically derived scalar law.
 Named coverage requirements ensure important input categories or commands
 occurred; reports retain actual hit counts. This is presence evidence, not
 exhaustive coverage or a distribution-quality guarantee.

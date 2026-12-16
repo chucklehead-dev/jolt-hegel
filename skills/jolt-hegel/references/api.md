@@ -760,6 +760,42 @@ If a generator emits a value outside its Writ-declared argument type, Writ
 aborts with a configuration error before invoking the target and omits the bad
 value from error data.
 
+Selected Writ laws can use the same optional façade without translating their
+propositions into Hegel code:
+
+```clojure
+(wh/check-laws
+ 'shop.query-spec
+ {:laws ['union-commutes 'filter-is-idempotent]
+  :run-options {:test-cases 500 :seed 42 :database ""}})
+```
+
+Writ's ephemeral `law-execution-plan` qualifies and evaluates the original
+registered law against the target implementation. Hegel derives whole-binding
+generators for `Int`, `Nat`, `Bool`, `String`, `Char`, and `Unit`, then shrinks
+and replays failures. Writ validates every generated value and owns
+`:pass`/`:fail`/`:discard` semantics. Each law is an independent Hegel run.
+
+For an application type or correlated inputs, override one law with a generator
+of its complete binding vector:
+
+```clojure
+(wh/check-laws
+ 'shop.query-spec
+ {:laws ['union-commutes]
+  :input-generators
+  {'union-commutes
+   (g/fmap (fn [x] [x x]) (g/integer -100 100))}})
+```
+
+Derived generator domains and caller overrides are distinguished in
+provenance. Failure exceptions carry `:input` as the minimized binder map, so
+apply counterexample redaction before persisting sensitive data. Plans and
+generator objects are never returned. Version 1 supports leading universal
+binders only and refuses lifecycle features it cannot preserve, including
+termination obligations, assumptions, and behaviour variables. Generated law
+evidence is not proof, fitted-generator equivalence, or adequacy evidence.
+
 ### Value pools
 
 | Form | Behavior |

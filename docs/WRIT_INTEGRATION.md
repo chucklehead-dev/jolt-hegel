@@ -143,9 +143,8 @@ data alone.
 
 ## Deliberate limits
 
-The next supported version should not yet include:
+The graph explorer should not yet include:
 
-- a Writ-type-to-Hegel generator compiler;
 - Hegel shrinking of test.check seeds;
 - fixed step arguments, guarded cases, or projection edges;
 - a second Writ-like graph DSL in jolt-hegel;
@@ -188,7 +187,23 @@ fixture. The single-graph, application-owned `relatum.type-spec/reading`
 baseline is separately qualified after applying the pinned Writ migrator and
 recording the original source digest.
 
-Graph exploration also does not execute Writ `(law ...)` forms. It checks graph
-landing and history semantics only. A later Writ-owned Hegel law runner would
-be needed to replace or supplement Writ's current test.check execution for
-type-correct semantic defect finding.
+Graph exploration does not execute Writ `(law ...)` forms. The separate
+`writ.hegel/check-laws` workflow now supplements it: Writ exposes an ephemeral
+version-1 evaluator plan for explicitly selected universal laws, and
+`hegel.writ/law-properties` supplies native generation, shrinking, and replay.
+The original registered Writ proposition remains the oracle and invokes the
+real target implementation; there is no hand-translated Hegel property.
+
+The backend derives binding generators for Writ's built-in `Int`, `Nat`,
+`Bool`, `String`, `Char`, and `Unit` types. Its provenance records each derived
+finite domain. A caller may override a law with one whole-binding-vector
+generator for application types or correlated values. Writ validates the
+vector and declared types before target invocation. Each law runs separately
+and a failure carries the minimized binding map; callbacks, generators, and
+proposition ASTs do not enter portable provenance.
+
+Version 1 deliberately rejects closed and existential laws, nested
+quantifiers, deferred termination obligations, external assumptions, and
+behaviour variables. It also does not reproduce Writ's fitted/related
+test.check generators or adequacy phase. A successful run is
+`:evidence :generated`, never proof or a replacement for `writ.spec/check`.

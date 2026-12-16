@@ -592,3 +592,159 @@
                        (conj :omitted-operations))}
         generator-provenance
         (assoc :argument-generators generator-provenance))})))
+
+;; --- Writ law execution plans ----------------------------------------------
+
+(defn- invalid-law-plan! [reason data]
+  (validation/usage-error!
+   ::invalid-law-plan
+   "cannot compile Writ law execution plan"
+   (assoc data :reason reason)))
+
+(defn- law-plan-context! [plan]
+  (when-not (and (map? plan)
+                 (= #{:writ/law-execution-plan :spec :target :laws}
+                    (set (keys plan))))
+    (invalid-law-plan! :invalid-plan {}))
+  (when-not (= 1 (:writ/law-execution-plan plan))
+    (invalid-law-plan! :unsupported-version
+                       {:version (:writ/law-execution-plan plan)}))
+  (when-not (symbol? (:spec plan))
+    (invalid-law-plan! :invalid-spec {:spec (:spec plan)}))
+  (when-not (symbol? (:target plan))
+    (invalid-law-plan! :invalid-target {:target (:target plan)}))
+  (when-not (and (vector? (:laws plan)) (seq (:laws plan)))
+    (invalid-law-plan! :invalid-laws {}))
+  (let [laws
+        (mapv
+         (fn [{:keys [id bindings evaluate!] :as law}]
+           (when-not (= #{:id :bindings :evaluate!} (set (keys law)))
+             (invalid-law-plan! :invalid-law-fields {:law id}))
+           (when-not (symbol? id)
+             (invalid-law-plan! :invalid-law-id {:law id}))
+           (when-not (and (vector? bindings) (seq bindings)
+                          (every? #(and (map? %)
+                                        (= #{:name :type} (set (keys %)))
+                                        (symbol? (:name %)))
+                                  bindings))
+             (invalid-law-plan! :invalid-bindings {:law id}))
+           (when-not (= (count bindings)
+                        (count (distinct (map :name bindings))))
+             (invalid-law-plan! :duplicate-bindings {:law id}))
+           (when-not (fn? evaluate!)
+             (invalid-law-plan! :invalid-evaluator {:law id}))
+           law)
+         (:laws plan))
+        ids (mapv :id laws)]
+    (when-not (= (count ids) (count (distinct ids)))
+      (invalid-law-plan! :duplicate-law-ids {:laws ids}))
+    laws))
+
+(defn- default-law-generator [type]
+  (case type
+    Int {:generator (g/integer)
+         :domain {:kind :signed-integer :min -9223372036854775808N
+                  :max 9223372036854775807}}
+    Nat {:generator (g/integer 0 9223372036854775807)
+         :domain {:kind :natural-integer :min 0 :max 9223372036854775807}}
+    Bool {:generator (g/boolean) :domain {:kind :boolean}}
+    String {:generator (g/string {:max-size 100})
+            :domain {:kind :string :max-size 100}}
+    Char {:generator (g/fmap first (g/character {:max-codepoint 65535}))
+          :domain {:kind :utf16-character}}
+    Unit {:generator (g/just nil) :domain {:kind :unit}}
+    nil))
+
+(defn- derived-law-input [law]
+  (let [parts (mapv #(default-law-generator (:type %)) (:bindings law))]
+    (when (every? some? parts)
+      {:generator (g/tuple* (mapv :generator parts))
+       :domains (mapv :domain parts)})))
+
+(defn- law-input-generators! [laws opts]
+  (when-not (map? opts)
+    (invalid-law-plan! :invalid-options {:options opts}))
+  (validation/reject-unknown-keys!
+   ::invalid-law-plan "Writ law adapter" #{:input-generators} opts)
+  (let [supplied (get opts :input-generators {})]
+    (when-not (map? supplied)
+      (invalid-law-plan! :invalid-input-generators {}))
+    (let [required (set (map :id laws))
+          actual (set (keys supplied))
+          unknown (vec (sort-by str (set/difference actual required)))]
+      (when (seq unknown)
+        (invalid-law-plan! :unknown-input-generators {:laws unknown}))
+      (doseq [[law generator] supplied]
+        (when-not (g/generator? generator)
+          (invalid-law-plan! :invalid-input-generator {:law law})))
+      (into {}
+            (map (fn [law]
+                   (let [id (:id law)]
+                     (if-let [generator (get supplied id)]
+                       [id {:generator generator :source :caller}]
+                       (if-let [derived (derived-law-input law)]
+                         [id (assoc derived :source :derived)]
+                         (invalid-law-plan!
+                          :missing-input-generator
+                          {:law id
+                           :types (mapv :type (:bindings law))})))))
+            laws)))))
+
+(defn- law-property [spec {:keys [id bindings evaluate!]} generator]
+  (fn [_]
+    (let [values (h/draw! generator "bindings")]
+      (when-not (and (vector? values) (= (count bindings) (count values)))
+        (invalid-law-plan! :invalid-generated-bindings
+                           {:law id :expected (count bindings)}))
+      (let [verdict (evaluate! values)]
+        (case (:result verdict)
+        :pass nil
+        :discard (h/assume! false)
+        :fail (throw (ex-info "Writ law failed"
+                              {:type ::law-failed
+                               :hegel/origin (str "hegel.writ/law-failed/"
+                                                  spec "/" id)
+                               :writ/law id
+                               :input (zipmap (map :name bindings) values)
+                               :detail (:detail verdict)}))
+        (invalid-law-plan! :invalid-evaluator-result {:law id}))))))
+
+(defn law-properties
+  "Compile a Writ v1 law execution plan into independent Hegel properties.
+
+  Built-in Writ `Int`, `Nat`, `Bool`, `String`, `Char`, and `Unit` binders are
+  mapped to native Hegel generators. Optional `:input-generators` entries
+  override individual laws with one generator producing the complete vector of
+  binder values. A whole-input override permits correlated values and shrinks
+  the binding environment as one unit. Writ's callback remains authoritative
+  for type conformance, implication/discard semantics and the verdict.
+
+  Returns ephemeral `:properties`, one per law, plus callback-free provenance.
+  A generated pass is evidence, never a Writ proof."
+  [plan opts]
+  (let [laws (law-plan-context! plan)
+        inputs (law-input-generators! laws opts)]
+    {:properties
+     (mapv (fn [law]
+             {:law (:id law)
+              :property (law-property (:spec plan) law
+                                      (get-in inputs [(:id law) :generator]))})
+           laws)
+     :provenance
+     {:source :writ/law
+      :plan-version 1
+      :spec (:spec plan)
+      :target (:target plan)
+      :laws (mapv (fn [{:keys [id bindings]}]
+                    {:id id
+                     :bindings (mapv #(select-keys % [:name :type]) bindings)})
+                  laws)
+      :input-generators
+      {:shape :binding-vector
+       :laws (into (sorted-map)
+                   (map (fn [[law {:keys [source domains]}]]
+                          [law (cond-> {:source source}
+                                 domains (assoc :domains domains))]))
+                   inputs)}
+      :not-checked #{:proof :writ-generator-equivalence
+                     :adequacy :termination-obligations}}}))

@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def prepare_relatum_spec(jolt, env):
-    """Mechanically migrate one pinned application-owned Writ spec."""
+    """Mechanically migrate the pinned application-owned Writ specs in use."""
     pack = ROOT / 'external/packs/relatum'
     classpath = subprocess.check_output([jolt, '-Spath'], cwd=pack, env=env,
                                         text=True).strip().split(os.pathsep)
@@ -23,16 +23,20 @@ def prepare_relatum_spec(jolt, env):
                      if 'github.com_casselc_writ' in p and Path(p).name == 'src'), None)
     if not relatum_src or not writ_src:
         raise SystemExit('cannot locate pinned Relatum and Writ Git sources')
-    source = relatum_src.parent / 'spec/relatum/type_spec.clj'
     migrator = writ_src.parent / 'bin/migrate_behaviour.clj'
-    destination = pack / 'target/migrated-spec/relatum/type_spec.clj'
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source, destination)
-    migration = subprocess.run([jolt, str(migrator), str(destination)], cwd=pack,
-                               env=env, text=True, capture_output=True, check=False)
-    if migration.returncode or 'TODO' in migration.stdout or 'SKIPPED' in migration.stdout:
-        raise SystemExit('Relatum spec migration failed:\n' + migration.stdout + migration.stderr)
-    env['PILOT_RELATUM_SPEC_SHA256'] = hashlib.sha256(source.read_bytes()).hexdigest()
+    specs = [('type_spec.clj', 'PILOT_RELATUM_SPEC_SHA256'),
+             ('query_spec.clj', 'PILOT_RELATUM_QUERY_SPEC_SHA256')]
+    for filename, digest_variable in specs:
+        source = relatum_src.parent / 'spec/relatum' / filename
+        destination = pack / 'target/migrated-spec/relatum' / filename
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+        migration = subprocess.run([jolt, str(migrator), str(destination)], cwd=pack,
+                                   env=env, text=True, capture_output=True, check=False)
+        if migration.returncode or 'TODO' in migration.stdout or 'SKIPPED' in migration.stdout:
+            raise SystemExit('Relatum spec migration failed for ' + filename + ':\n'
+                             + migration.stdout + migration.stderr)
+        env[digest_variable] = hashlib.sha256(source.read_bytes()).hexdigest()
 
 
 def main():
