@@ -8,4 +8,8 @@
          :git/sha "0c3f87cbbe943e3e214c8744b8632120e34dd68a"}
         io.github.jlt-commons/ensemble
         {:git/url "https://github.com/jlt-commons/ensemble"
-         :git/sha "21b9a72f70d7675ca2e6aab1623d3db10bd45a74"}}}
+         :git/sha "21b9a72f70d7675ca2e6aab1623d3db10bd45a74"}}
+ :aliases
+ {:jvm-malli-check
+  {:extra-deps {org.clojure/clojure {:mvn/version "1.12.7"}}
+   :main-opts ["-m" "pilot.writ.malli-test-check"]}}}

@@ -73,7 +73,7 @@ jobs:
       - name: Qualify the Malli Writ law with test.check on the JVM
         if: matrix.os == 'ubuntu-24.04' && (inputs.pack == '' || inputs.pack == 'all' || inputs.pack == 'writ')
         working-directory: external/packs/writ
-        run: clojure -M -m pilot.writ.malli-test-check
+        run: clojure -M:jvm-malli-check
       - name: Run properties, broken controls and fresh-process replay
         run: python3 script/check-external-pilots.py --pack "${{ inputs.pack || 'all' }}"
       - name: Surface bounded pilot diagnostics
