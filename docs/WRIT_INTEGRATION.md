@@ -196,18 +196,24 @@ version-2 evaluator plan for explicitly selected universal laws, and
 The original registered Writ proposition remains the oracle and invokes the
 real target implementation; there is no hand-translated Hegel property.
 
-The backend derives binding generators for Writ's built-in `Int`, `Nat`,
-`Bool`, `String`, `Char`, and `Unit` types. Version 2 plans also carry portable
-Writ data descriptors. Finite, nonrecursive data constructors, their fields,
-and instantiated type parameters are lowered to native Hegel generators and
-recorded in callback-free provenance. Recursive and record-shaped fields, and
-valid but uninhabited data declarations with no constructors, still require an
-explicit generator and fail with an actionable setup error rather than silently
-sampling an incomplete domain. A caller may always override a
+The backend derives binding generators for Writ's portable scalars, literals,
+options, unions, tuples, lists, vectors, sets, maps, and fixed maps. Law and
+whole-behaviour plans share this structural lowering rather than maintaining
+two subtly different generator paths. Version 2 plans also carry portable Writ
+data descriptors. Finite, nonrecursive data constructors, their fields, and
+instantiated type parameters are lowered to native Hegel generators and
+recorded in callback-free provenance. Recursive declarations and refinements
+still require an explicit generator and fail with an actionable setup error
+rather than silently sampling an incomplete domain. A caller may always override a
 law with one whole-binding-vector generator for correlated values. Writ
 validates the vector and declared types before target invocation. Each law runs
 separately and a failure carries the minimized binding map; callbacks,
 generators, and proposition ASTs do not enter portable provenance.
+
+Specs may contain Writ assumptions. Generated evaluation calls the real
+assumed functions, but this integration does not independently test or prove
+their assumed contracts. The ordinary Writ check remains responsible for that
+qualification; a generated pass is not evidence that the assumptions hold.
 
 Version 2 also labels Writ's semantic path for every evaluation:
 `:hypothesis-true`, `:hypothesis-false`, or `:unconditional`.
@@ -225,8 +231,8 @@ application-event collisions and detect conflicting paths, but are not a
 security boundary against a deliberately forging target.
 
 The law runner deliberately rejects closed and existential laws, nested
-quantifiers, deferred termination obligations, external assumptions, and
-behaviour variables. It also does not reproduce Writ's fitted/related
+quantifiers, deferred termination obligations, and behaviour variables. It
+also does not reproduce Writ's fitted/related
 test.check generators or adequacy phase. A successful run is
 `:evidence :generated`, never proof or a replacement for `writ.spec/check`.
 

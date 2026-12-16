@@ -768,6 +768,41 @@
            (get-in compiled [:provenance :input-generators :laws 'boxed-int
                              :domains 0 :type])))))
 
+(deftest law-and-behaviour-plans-share-portable-structural-generators
+  (let [seen (atom [])
+        plan (law-plan-v2
+              'structural-inputs
+              [{:name 'numbers :type '(List Nat)}
+               {:name 'request :type {:day 'String :ids '(Vec Nat)}}
+               {:name 'note :type '(Opt String)}]
+              :unconditional {}
+              (fn [values]
+                (swap! seen conj values)
+                {:result :pass :path :unconditional}))
+        compiled (writ/law-properties plan {})
+        result (h/run-test! (assoc law-run-options :test-cases 30
+                                   :phases [:generate])
+                            (get-in compiled [:properties 0 :property]))
+        domains (get-in compiled
+                        [:provenance :input-generators :laws
+                         'structural-inputs :domains])]
+    (is (:passed? result))
+    (is (seq @seen))
+    (is (every? (fn [[numbers request note]]
+                  (and (sequential? numbers)
+                       (every? #(and (integer? %) (not (neg? %))) numbers)
+                       (= #{:day :ids} (set (keys request)))
+                       (string? (:day request))
+                       (vector? (:ids request))
+                       (every? #(and (integer? %) (not (neg? %))) (:ids request))
+                       (or (nil? note) (string? note))))
+                @seen))
+    (is (= [:list :fixed-map :string]
+           [(get-in domains [0 :kind])
+            (get-in domains [1 :kind])
+            (get-in domains [2 :kind])]))
+    (is (true? (get-in domains [2 :optional?])))))
+
 (deftest recursive-writ-data-asks-for-an-explicit-generator
   (let [types {'Tree {:kind :data :parameters []
                       :constructors [{:tag :Leaf :fields []}

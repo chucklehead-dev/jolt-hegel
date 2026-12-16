@@ -697,7 +697,7 @@
     Unit {:generator (g/just nil) :domain {:kind :unit}}
     nil))
 
-(declare derived-type-generator)
+(declare derived-type-generator writ-shape-generator)
 
 (defn- applied-type [type]
   (if (and (seq? type) (seq type))
@@ -742,10 +742,7 @@
                       :constructors (mapv :domain constructor-parts)}}))))))
 
 (defn- derived-type-generator [types type stack]
-  (or (default-law-generator type)
-      (let [[name arguments] (applied-type type)]
-        (when (writ-simple-symbol? name)
-          (data-type-generator types name arguments stack)))))
+  (writ-shape-generator types type stack))
 
 (defn- derived-law-input [types law]
   (let [parts (mapv #(derived-type-generator types (:type %) #{})
@@ -1000,10 +997,10 @@
 (defn law-properties
   "Compile a Writ v1 or v2 law execution plan into independent Hegel properties.
 
-  Built-in Writ `Int`, `Nat`, `Bool`, `String`, `Char`, and `Unit` binders are
-  mapped to native Hegel generators. V2 finite, nonrecursive Writ data
-  descriptors are also derived, including constructor fields and instantiated
-  type parameters. Optional `:input-generators` entries
+  Built-in Writ scalar, literal, tuple, option, union, list, vector, set, map,
+  and fixed-map binders are mapped to native Hegel generators. V2 finite,
+  nonrecursive Writ data descriptors are also derived, including constructor
+  fields and instantiated type parameters. Optional `:input-generators` entries
   override individual laws with one generator producing the complete vector of
   binder values. A whole-input override permits correlated values and shrinks
   the binding environment as one unit. Writ's callback remains authoritative
@@ -1075,14 +1072,12 @@
     (invalid-behaviour-plan! :invalid-checker {}))
   plan)
 
-(declare behaviour-shape-generator)
-
 (defn- collection-shape-generator [types shape stack]
   (let [[kind & arguments] shape
         parts #(mapv (fn [shape]
-                       (behaviour-shape-generator types shape stack)) %)]
+                       (writ-shape-generator types shape stack)) %)]
     (case kind
-      Opt (some-> (behaviour-shape-generator types (first arguments) stack)
+      Opt (some-> (writ-shape-generator types (first arguments) stack)
                   (update :generator g/optional)
                   (assoc-in [:domain :optional?] true))
       Tuple (let [generated (parts arguments)]
@@ -1093,18 +1088,18 @@
            (when (and (seq generated) (every? some? generated))
              {:generator (g/one-of (mapv :generator generated))
               :domain {:kind :union :alternatives (mapv :domain generated)}}))
-      Vec (when-let [item (behaviour-shape-generator types (first arguments) stack)]
+      Vec (when-let [item (writ-shape-generator types (first arguments) stack)]
             {:generator (g/vector {:max-size 20} (:generator item))
              :domain {:kind :vector :max-size 20 :item (:domain item)}})
-      List (when-let [item (behaviour-shape-generator types (first arguments) stack)]
+      List (when-let [item (writ-shape-generator types (first arguments) stack)]
              {:generator (g/list {:max-size 20} (:generator item))
               :domain {:kind :list :max-size 20 :item (:domain item)}})
-      Set (when-let [item (behaviour-shape-generator types (first arguments) stack)]
+      Set (when-let [item (writ-shape-generator types (first arguments) stack)]
             {:generator (g/set {:max-size 20} (:generator item))
              :domain {:kind :set :max-size 20 :item (:domain item)}})
       Map (let [[key-shape value-shape] arguments
-                key-part (behaviour-shape-generator types key-shape stack)
-                value-part (behaviour-shape-generator types value-shape stack)]
+                key-part (writ-shape-generator types key-shape stack)
+                value-part (writ-shape-generator types value-shape stack)]
             (when (and key-part value-part)
               {:generator (g/map {:max-size 20}
                                  (:generator key-part) (:generator value-part))
@@ -1115,7 +1110,7 @@
 (defn- fixed-map-shape-generator [types shape stack]
   (let [generated (into {}
                         (map (fn [[key value-shape]]
-                               [key (behaviour-shape-generator
+                               [key (writ-shape-generator
                                      types value-shape stack)]))
                         shape)]
     (when (every? some? (vals generated))
@@ -1123,7 +1118,7 @@
        :domain {:kind :fixed-map
                 :fields (update-vals generated :domain)}})))
 
-(defn- behaviour-shape-generator [types shape stack]
+(defn- writ-shape-generator [types shape stack]
   (or (default-law-generator shape)
       (when (or (keyword? shape) (number? shape) (string? shape)
                 (boolean? shape) (char? shape) (nil? shape))
@@ -1150,7 +1145,7 @@
     (invalid-behaviour-plan! :missing-execute {}))
   (let [supplied (:input-generator opts)
         derived (when-not supplied
-                  (behaviour-shape-generator {} (:input plan) #{}))]
+                  (writ-shape-generator {} (:input plan) #{}))]
     (when (and supplied (not (g/generator? supplied)))
       (invalid-behaviour-plan! :invalid-input-generator {}))
     (when-not (or supplied derived)

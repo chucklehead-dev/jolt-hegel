@@ -772,8 +772,9 @@ propositions into Hegel code:
 
 Writ's ephemeral `law-execution-plan` qualifies and evaluates the original
 registered law against the target implementation. Hegel derives whole-binding
-generators for `Int`, `Nat`, `Bool`, `String`, `Char`, and `Unit`, then shrinks
-and replays failures. Writ validates every generated value and owns
+generators for portable scalar, literal, optional, union, tuple, list, vector,
+set, map, and fixed-map shapes, then shrinks and replays failures. Writ
+validates every generated value and owns
 `:pass`/`:fail`/`:discard` semantics. Each law is an independent Hegel run.
 
 For an application type or correlated inputs, override one law with a generator
@@ -789,12 +790,15 @@ of its complete binding vector:
 ```
 
 Derived generator domains and caller overrides are distinguished in
-provenance. Failure exceptions carry `:input` as the minimized binder map, so
+provenance. Refinements and recursive declarations still need an explicit
+whole-binding generator. Failure exceptions carry `:input` as the minimized binder map, so
 apply counterexample redaction before persisting sensitive data. Plans and
-generator objects are never returned. Version 1 supports leading universal
+generator objects are never returned. The runner supports leading universal
 binders only and refuses lifecycle features it cannot preserve, including
-termination obligations, assumptions, and behaviour variables. Generated law
-evidence is not proof, fitted-generator equivalence, or adequacy evidence.
+termination obligations and behaviour variables. Real implementations of
+assumed functions execute normally, but their contracts require the ordinary
+Writ check; generated law evidence is not proof, fitted-generator equivalence,
+assumption qualification, or adequacy evidence.
 
 To generate inputs for a real Writ behaviour and validate its complete observed
 run, use the Writ-owned façade:

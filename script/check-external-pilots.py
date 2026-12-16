@@ -67,7 +67,7 @@ def prepare_ensemble_spec(jolt, env):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--pack', choices=['all', 'instaparse', 'yyjson', 'relatum', 'writ'], default='all')
+    parser.add_argument('--pack', choices=['all', 'instaparse', 'yyjson', 'relatum', 'writ', 'newsroom'], default='all')
     parser.add_argument('--output', type=Path, default=ROOT / 'target/external-pilot')
     parser.add_argument('--timeout', type=int, default=240)
     args = parser.parse_args()
@@ -98,7 +98,7 @@ def main():
     env.pop('HEGEL_CACHE_DIR', None)
     env.pop('HEGEL_PROJECT_ROOT', None)
     records = []
-    packs = ['instaparse', 'yyjson', 'relatum', 'writ'] if args.pack == 'all' else [args.pack]
+    packs = ['instaparse', 'yyjson', 'relatum', 'writ', 'newsroom'] if args.pack == 'all' else [args.pack]
     if 'relatum' in packs:
         prepare_relatum_spec(jolt, env)
     if 'writ' in packs:
