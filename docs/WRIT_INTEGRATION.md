@@ -247,10 +247,20 @@ Malli's stock generator on the JVM. The Hegel path calls
 `hegel.malli/generator` directly and therefore works on Jolt without loading
 Malli's test.check generator stack.
 
+Portable `:law-coverage` requirements expose the same Writ semantic-path
+counts with either backend: true and false implication hypotheses, conclusion
+checks and outcomes, and discard ratio. test.check collects these in a second
+always-completing generation pass; Hegel uses its confirmed generation-only
+observation pass. Shrinks and replays therefore cannot inflate non-vacuity
+evidence. A coverage failure is a run verdict, not a fabricated shrinkable
+counterexample.
+
 The maintained pilot uses one closed user schema against both backends. Both
 pass the conforming target and shrink the same planted roundtrip drift to a
-schema-valid user. This is a portability check for one domain and one Writ law,
-not a claim that the two random engines enumerate or shrink identically.
+schema-valid user. An implication law additionally requires both semantic
+paths, and a schema constrained to the true path fails the false-path
+obligation under both engines despite satisfying every generated conclusion.
+This checks portable semantics, not identical enumeration or shrink paths.
 
 The maintained Relatum qualification runs all seven original query laws. It
 combines automatically derived `Int` binders with whole-input swarms for

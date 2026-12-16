@@ -8,34 +8,42 @@
             [writ.generated :as generated]))
 
 (def law 'a-user-roundtrips)
+(def guarded-law 'an-active-user-roundtrips)
 (def spec-ns 'pilot.writ.malli-user-spec)
 (def good-target 'pilot.writ.malli-user)
 (def drift-target 'pilot.writ.malli-user-drift)
-(def domains {law {'user {:malli domain/user-schema}}})
+(def guarded-requirements
+  {guarded-law {:min-hypothesis-true 10
+                :min-hypothesis-false 5
+                :min-conclusion-checks 10
+                :max-discard-ratio 0.9}})
 
 (defn- require! [label predicate evidence]
   (when-not predicate
     (throw (ex-info (str "Malli backend pilot failed: " (name label))
                     {:label label :evidence evidence}))))
 
-(defn- hegel-run [target]
+(defn- hegel-run [target selected-law schema requirements]
   (generated/check-laws
    spec-ns
-   {:backend :hegel
-    :target target
-    :laws [law]
-    :domains domains
-    :run-options {:test-cases 60 :seed 20261224}
-    :backend-options {:database "" :verbosity :quiet}}))
+   (cond-> {:backend :hegel
+            :target target
+            :laws [selected-law]
+            :domains {selected-law {'user {:malli schema}}}
+            :run-options {:test-cases 60 :seed 20261224}
+            :backend-options {:database "" :verbosity :quiet}}
+     requirements (assoc :law-coverage requirements))))
 
-(defn- hegel-evidence [report]
+(defn- hegel-evidence [selected-law report]
   (let [run (get-in report [:runs 0])
         failure (:failure run)]
     (cond-> {:backend :hegel
              :status (:status report)
-             :law law
+             :law selected-law
              :domain-kind
-             (get-in report [:provenance :domains law 0 :kind])}
+             (get-in report [:provenance :domains selected-law 0 :kind])}
+      (:law-coverage run)
+      (assoc :law-coverage (:law-coverage run))
       failure
       (assoc :input (:input failure)
              :schema-valid? (get-in failure [:schema :valid?])
@@ -43,12 +51,31 @@
              :origin (:origin failure)))))
 
 (defn qualify []
-  (let [hegel-good-report (hegel-run good-target)
-        hegel-bad-report (hegel-run drift-target)
-        hegel-good (hegel-evidence hegel-good-report)
-        hegel-bad (hegel-evidence hegel-bad-report)
+  (let [hegel-good (hegel-evidence
+                    law (hegel-run good-target law domain/user-schema nil))
+        hegel-bad (hegel-evidence
+                   law (hegel-run drift-target law domain/user-schema nil))
+        guarded-good
+        (hegel-evidence
+         guarded-law
+         (hegel-run good-target guarded-law domain/user-schema
+                    guarded-requirements))
+        guarded-control
+        (hegel-evidence
+         guarded-law
+         (hegel-run drift-target guarded-law domain/user-schema
+                    guarded-requirements))
+        one-sided
+        (hegel-evidence
+         guarded-law
+         (hegel-run good-target guarded-law domain/active-only-user-schema
+                    {guarded-law {:min-hypothesis-false 1}}))
         evidence {:schema domain/user-schema
-                  :hegel {:good hegel-good :control hegel-bad}}]
+                  :hegel {:good hegel-good
+                          :control hegel-bad
+                          :guarded-good guarded-good
+                          :guarded-control guarded-control
+                          :one-sided one-sided}}]
     (require! :law-passes-with-malli-domain
               (and (= :passed (:status hegel-good))
                    (= law (:law hegel-good)))
@@ -63,5 +90,28 @@
               evidence)
     (require! :hegel-used-the-writ-owned-malli-domain
               (= :malli (:domain-kind hegel-good))
+              evidence)
+    (require! :guarded-law-exercises-both-semantic-paths
+              (and (= :passed (:status guarded-good))
+                   (true? (get-in guarded-good [:law-coverage :passed?]))
+                   (pos? (get-in guarded-good
+                                 [:law-coverage :counts
+                                  :hypothesis-true]))
+                   (pos? (get-in guarded-good
+                                 [:law-coverage :counts
+                                  :hypothesis-false])))
+              evidence)
+    (require! :guarded-drift-is-a-real-counterexample
+              (and (= :failed (:status guarded-control))
+                   (true? (:schema-valid? guarded-control))
+                   (true? (:reproduced? guarded-control)))
+              evidence)
+    (require! :unreachable-semantic-path-is-not-a-pass
+              (and (= :failed (:status one-sided))
+                   (zero? (get-in one-sided
+                                  [:law-coverage :counts
+                                   :hypothesis-false]))
+                   (false? (get-in one-sided
+                                   [:law-coverage :passed?])))
               evidence)
     evidence))

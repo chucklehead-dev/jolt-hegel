@@ -11,3 +11,8 @@
   ;; selected generator backend. Writ owns the law, not a duplicate schema.
   (forall [user Any]
     (= user (roundtrip-user user))))
+
+(law an-active-user-roundtrips
+  (forall [user Any]
+    (=> (= true (:active user))
+        (= user (roundtrip-user user)))))
