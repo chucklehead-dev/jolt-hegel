@@ -1,8 +1,9 @@
 # External Hegel pilot packs
 
 These isolated consumers exercise Hegel against real libraries using their
-public APIs. Six properties cover Instaparse and yyjson-jolt, and a Writ pilot
-enters through Writ's optional Hegel facade, all at the exact
+public APIs. Six properties cover Instaparse and yyjson-jolt, a Relatum pilot
+qualifies partial operation selection, and a Writ pilot enters through Writ's
+optional Hegel facade, all at the exact
 commits in [targets.edn](targets.edn). Normal Hegel consumers do not resolve
 these dependencies. The current pilot uses official Jolt 0.8.34 and libhegel
 0.53.6; Linux amd64 and macOS arm64 have dedicated CI jobs. yyjson builds its
@@ -34,6 +35,7 @@ relabeling an old replay blob.
 | JSON roundtrip | Recursive vectors/maps with string keys, nil, booleans, integers -1000..1000 and scalar-valid Unicode strings | Decode top-level null as false |
 | JSON Unicode | Independent minimal/raw and fully escaped encoders, including surrogate pairs; compare both decodings with original input | Replace supplementary characters with U+FFFD |
 | JSON error offset | Raw NUL after a safe ASCII/multibyte prefix; independent UTF-8 byte count, plus successful subsequent parse | Use character count as a byte offset |
+| Relatum truth graph | Pinned real target through a migrated Writ graph; select unary `truthy?` and `not-of` while explicitly omitting argument-bearing `eq` | Make `not-of` return a keyword, a valid `Any` value but an invalid Boolean landing |
 | Writ state graph | Deterministic Low/High counter graph; compare valid and invalid states, verdicts, minimized Hegel path, and Writ trace validation | At the rare state `[:High 95]`, advance to invalid `[:High 96]` |
 | Writ value-state graph | Inferred turnstile state/event domains; Writ checks all pairs while Hegel explores histories and default keeps | After `Kick` reaches Broken, let unlisted `Coin` incorrectly unlock it |
 | Ensemble life machine | Pinned real target behind a pack-local migration from Writ's retired `machine` form; exercise five events, default keeps, and facade-supplied coverage | Let `Mail` incorrectly revive a dead process |
@@ -51,6 +53,17 @@ sets and keyword keys. Their normalization and numeric semantics need separate
 properties. The encoders do not use yyjson's writer or data.json as their oracle.
 No target library was modified. Broken controls are explicit pack-local
 mutations, not claims that the pinned targets have those defects.
+
+Relatum pins Writ v0.1.14 and uses the retired named-graph syntax. Its pack
+therefore contains the narrowly migrated `truth` declarations and overrides
+the Writ test dependency with the exact facade branch. The selected run is a
+real partial version-2 plan: full exploration remains rejected, coverage names
+only `truthy?` and `not-of`, and provenance names `eq` as omitted. Relatum's
+Writ laws remain the semantic oracle for Boolean behavior; this pilot proves
+operation selection, landing classification, and packaging rather than those
+laws. Its replay process re-runs the fixed-start control and compares stable
+selection/control evidence with the saved run; it is fresh-process
+requalification, not a native replay-blob claim.
 
 ## Evidence and bounds
 

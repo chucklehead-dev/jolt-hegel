@@ -6,6 +6,7 @@
   exchange; it is not a Writ `recorded` run because journal entries do not
   necessarily contain a behavior graph's passed values."
   (:require [clojure.edn :as edn]
+            [clojure.set :as set]
             [clojure.string :as str]
             [hegel.internal.runner-signal :as signal]
             [hegel.stateful :as hs]
@@ -318,10 +319,11 @@
                               {:graph graph-id :matches (mapv :id matches)}))
     (first matches)))
 
-(defn- explorer-rule-contexts! [rules graph states]
+(defn- explorer-rule-contexts! [rules graph states selected-operations]
   (when-not (and (vector? rules) (seq rules))
     (invalid-explorer-plan! :invalid-rules {}))
-  (let [declared (group-by #(get-in % [:operation :name]) (:rules graph))
+  (let [declared-all (group-by #(get-in % [:operation :name]) (:rules graph))
+        declared (select-keys declared-all selected-operations)
         contexts
         (mapv
          (fn [{:keys [id operation from apply!] :as rule}]
@@ -353,16 +355,48 @@
                               {:operations operations}))
     contexts))
 
+(defn- selection-context! [plan graph]
+  (let [version (:writ/state-graph-explorer-plan plan)
+        declared (vec (distinct (map #(get-in % [:operation :name])
+                                     (:rules graph))))]
+    (case version
+      1 {:operations declared :omitted [] :scope :complete}
+      2 (let [selection (:selection plan)]
+          (when-not (and (map? selection)
+                         (= #{:scope :operations :omitted} (set (keys selection)))
+                         (contains? #{:partial :complete} (:scope selection))
+                         (vector? (:operations selection))
+                         (seq (:operations selection))
+                         (every? symbol? (:operations selection))
+                         (= (count (:operations selection))
+                            (count (distinct (:operations selection))))
+                         (vector? (:omitted selection))
+                         (every? symbol? (:omitted selection))
+                         (= (count (:omitted selection))
+                            (count (distinct (:omitted selection))))
+                         (empty? (set/intersection (set (:operations selection))
+                                                   (set (:omitted selection))))
+                         (= (set declared)
+                            (set (concat (:operations selection)
+                                         (:omitted selection))))
+                         (= (:scope selection)
+                            (if (seq (:omitted selection)) :partial :complete)))
+            (invalid-explorer-plan! :invalid-selection {:selection selection}))
+          selection)
+      (invalid-explorer-plan! :unsupported-version {:version version}))))
+
 (defn- explorer-context! [plan]
   (when-not (map? plan)
     (invalid-explorer-plan! :invalid-plan {}))
-  (when-not (= #{:writ/state-graph-explorer-plan :descriptor :graph :initial
-                 :max-steps :states :rules}
-               (set (keys plan)))
-    (invalid-explorer-plan! :invalid-plan-fields {}))
-  (when-not (= 1 (:writ/state-graph-explorer-plan plan))
+  (when-not (contains? #{1 2} (:writ/state-graph-explorer-plan plan))
     (invalid-explorer-plan! :unsupported-version
                             {:version (:writ/state-graph-explorer-plan plan)}))
+  (let [expected (cond-> #{:writ/state-graph-explorer-plan :descriptor :graph
+                           :initial :max-steps :states :rules}
+                   (= 2 (:writ/state-graph-explorer-plan plan))
+                   (conj :selection))]
+    (when-not (= expected (set (keys plan)))
+      (invalid-explorer-plan! :invalid-plan-fields {})))
   (when-not (symbol? (:graph plan))
     (invalid-explorer-plan! :invalid-graph {:graph (:graph plan)}))
   (when-not (and (set? (:states plan)) (seq (:states plan)))
@@ -373,7 +407,8 @@
   (let [graph (type-state-descriptor! (:descriptor plan) (:graph plan))
         states (:states plan)
         descriptor-states (set (map :id (:states graph)))
-        initial (:initial plan)]
+        initial (:initial plan)
+        selection (selection-context! plan graph)]
     (when-not (= states descriptor-states)
       (invalid-explorer-plan! :descriptor-states-mismatch {}))
     (when-not (and (map? initial) (= #{:state :value} (set (keys initial)))
@@ -385,7 +420,9 @@
                               {:max-steps (:max-steps plan)}))
     {:plan plan
      :graph graph
-     :rules (explorer-rule-contexts! (:rules plan) graph states)}))
+     :selection selection
+     :rules (explorer-rule-contexts! (:rules plan) graph states
+                                     (:operations selection))}))
 
 (defn- type-state-callback-error [error]
   (let [propagating (some #(when (signal/propagate? %) %)
@@ -442,7 +479,7 @@
   edge semantics. Returns a machine, the Writ depth as recommended run options,
   and provenance. Journals record outcomes only, never raw state values."
   [plan]
-  (let [{:keys [graph rules]} (explorer-context! plan)
+  (let [{:keys [graph rules selection]} (explorer-context! plan)
         states (:states plan)
         machine-rules
         (mapv (fn [{:keys [rule from] :as context}]
@@ -458,5 +495,9 @@
       :spec (get-in plan [:descriptor :spec])
       :target (get-in plan [:descriptor :target])
       :graph (:id graph)
+      :selection selection
       :rules (mapv #(select-keys % [:rule :operation :from]) rules)
-      :not-checked #{:all-paths :final-reachability :writ-proof-obligations}}}))
+      :not-checked (cond-> #{:all-paths :final-reachability
+                            :writ-proof-obligations}
+                     (= :partial (:scope selection))
+                     (conj :omitted-operations))}}))

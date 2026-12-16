@@ -13,7 +13,7 @@ The maintained Writ pilot answers two separate questions:
 ## Current qualified experiment
 
 The external pack uses the seam prototype from the `casselc/writ` fork at
-commit `7da5479b1cf1c23e6a901a3a32bee2fe2b1321a7` and Jolt 0.8.34. It checks the
+commit `10f65019718850c7fb69bbd015fdad5f4df12d7f` and Jolt 0.8.34. It checks the
 same counter under Writ's graph walker and jolt-hegel's type-state adapter. The
 correct implementation passes. A planted step from `[:High 95]` to invalid
 `[:High 96]` fails both; the deterministic run records the 23-command failing
@@ -111,6 +111,14 @@ generated arguments, nonzero state positions, and invariants before executing
 the start or a target operation. This is a deliberate semantic boundary, not a
 claim that those Writ features are unsupported in principle.
 
+Version 2 adds explicit operation selection for mixed type-state graphs. Writ
+selects complete operation groups by symbol, rejects unknown, duplicate,
+unsupported, or unreachable selections before executing user code, and records
+both selected and omitted operations. Hegel validates that partition against
+the full descriptor and applies coverage only to selected rules. Partial
+provenance includes `:omitted-operations`; a caller cannot silently obtain a
+whole-graph claim by omitting an unsupported edge.
+
 Value-state descriptors expose resolved state and event domains plus an
 explicit `:default-transition :keep`. `hegel.writ/value-state-machine` validates
 the complete v1 envelope, resolves the declared operation once, and returns an
@@ -151,3 +159,7 @@ The maintained pilot demonstrates:
 - deterministic fresh-process reproduction of the minimized counter defect;
 - no Writ dependency or namespace load for ordinary jolt-hegel consumers; and
 - no Hegel namespace load merely from requiring Writ's optional facade.
+
+The separate Relatum pilot qualifies a genuinely partial version-2 plan against
+the pinned `relatum.expr` target. It selects unary `truthy?` and `not-of`, names
+argument-bearing `eq` as omitted, and rejects a planted non-Boolean landing.

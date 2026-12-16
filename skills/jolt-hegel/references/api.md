@@ -712,6 +712,29 @@ models, projections, extra arguments, and invariants before execution. Generated
 paths do not establish all-path, final-reachability, or Writ proof obligations;
 keep Writ's own checks enabled.
 
+Ordinary consumers should prefer Writ's facade, which keeps Hegel optional and
+returns a Writ-owned envelope:
+
+```clojure
+(require '[writ.hegel :as wh])
+
+(wh/explore
+ 'shop.core-spec
+ {:graph 'checkout
+  :kind :type-state
+  :operations ['reserve 'charge]
+  :run-options {:seed 42 :test-cases 50}})
+```
+
+With `:operations`, Writ emits explorer-plan version 2. Selection is by
+canonical operation symbol and always retains every declaration and edge for
+that operation. Unknown, duplicate, unsupported, or unreachable selections are
+setup errors before target resolution or start evaluation. The plan and result
+provenance contain `:selection` with selected and omitted operation names;
+partial runs add `:omitted-operations` to `:not-checked`. Coverage applies only
+to selected rules. Value-state graphs reject `:operations` because their rules
+represent events rather than independently selectable target operations.
+
 ### Value pools
 
 | Form | Behavior |

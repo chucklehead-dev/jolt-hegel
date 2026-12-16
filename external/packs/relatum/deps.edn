@@ -1,0 +1,9 @@
+{:paths ["src" "../../support"]
+ :jolt/min-version "0.8.34"
+ :deps {io.github.chucklehead-dev/jolt-hegel {:local/root "../../.."}
+        io.github.casselc/writ
+        {:git/url "https://github.com/casselc/writ"
+         :git/sha "10f65019718850c7fb69bbd015fdad5f4df12d7f"}
+        io.github.yogthos/relatum
+        {:git/url "https://github.com/yogthos/relatum"
+         :git/sha "123c13584a0e65eb5fcc8bb7e9d18eb0713f3c81"}}}

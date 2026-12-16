@@ -239,11 +239,15 @@ Use `hegel.writ/value-state-machine` with a complete Writ v1 descriptor when a
 value-state graph should drive generated histories. Keep Writ's exhaustive
 pair, final-reachability, and path checks enabled; the returned provenance names
 those deliberate limits.
-For a supported type-state graph, obtain an ephemeral plan from
-`writ.spec/state-graph-explorer-plan` and compile it with
-`hegel.writ/type-state-machine`. Never persist its callbacks or rebuild Writ's
-refinement predicates from descriptor source forms. Merge the adapter's
-`:run-options`, and keep Writ's proof and graph checks authoritative.
+For a supported graph, prefer Writ's optional `writ.hegel/explore` facade. It
+owns descriptor selection, executable plan construction, backend loading, and
+the generated-evidence envelope. For a mixed type-state graph, use
+`:operations` to select complete operation groups; inspect provenance for
+omitted operations and never present a partial run as whole-graph coverage.
+The lower-level `state-graph-explorer-plan` plus
+`hegel.writ/type-state-machine` seam remains available to integration authors.
+Never persist its callbacks or rebuild Writ's refinement predicates from
+descriptor source forms. Keep Writ's proof and graph checks authoritative.
 Keep a separate
 independent corpus pin when promoting the result. On v0.7.0, use string rule
 IDs in scenario patterns and the declaration’s original key in coverage

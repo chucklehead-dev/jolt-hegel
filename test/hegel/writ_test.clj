@@ -325,6 +325,21 @@
                                       :test-cases 1 :stateful-step-count 3)
                                (fn [_] (hs/run! (:machine compiled))))))))
 
+(deftest selected-type-state-plans-retain-selection-provenance
+  (let [plan (-> (type-state-plan identity)
+                 (assoc :writ/state-graph-explorer-plan 2
+                        :selection {:scope :complete
+                                    :operations ['step]
+                                    :omitted []}))
+        compiled (writ/type-state-machine plan)]
+    (is (= {:scope :complete :operations ['step] :omitted []}
+           (get-in compiled [:provenance :selection])))
+    (is (not (contains? (get-in compiled [:provenance :not-checked])
+                        :omitted-operations)))
+    (let [error (error-of #(writ/type-state-machine
+                            (assoc-in plan [:selection :omitted] ['step])))]
+      (is (= :invalid-selection (:reason (ex-data error)))))))
+
 (deftest type-state-plan-failures-have-stable-origins-and-safe-journals
   (testing "invalid landings remain property failures"
     (let [{:keys [machine]}
