@@ -78,7 +78,10 @@ jobs:
           sudo apt-get install --yes "$RUNNER_TEMP/jank.deb"
       - name: Set up jank (macOS)
         if: runner.os == 'macOS'
-        uses: jank-lang/setup-jank@89538130d4395e4b0301c938b027b9309712a0cc
+        # setup-jank still installs the retired jank-lang/jank/jank formula.
+        # The maintained tap renamed the prebuilt package to clojurenative;
+        # it continues to install the `jank` executable exercised below.
+        run: brew install jank-lang/jank/clojurenative
       - name: Record and verify jank toolchain
         run: |
           jank print-binary-version
