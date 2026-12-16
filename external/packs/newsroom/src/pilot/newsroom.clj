@@ -37,7 +37,9 @@
 
 (defn- final-failure [report]
   (let [result (get-in report [:runs 0 :result])]
-    (or (first (:final result)) (first (:failures result)))))
+    ;; The confirmed failure carries reproduction evidence. `:final` is the
+    ;; minimized presentation and intentionally omits that run-level field.
+    (or (first (:failures result)) (first (:final result)))))
 
 (defn- coverage-evidence [report]
   (into (sorted-map)
