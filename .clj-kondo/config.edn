@@ -20,6 +20,8 @@
   {:linters {:unresolved-symbol {:level :off}}}
   pilot.writ.ensemble-behavior-spec
   {:linters {:unresolved-symbol {:level :off}}}
+  pilot.writ.malli-user-spec
+  {:linters {:unresolved-symbol {:level :off}}}
   pilot.writ.turnstile-spec
   {:linters {:unresolved-symbol {:level :off}}}}
  :hooks
