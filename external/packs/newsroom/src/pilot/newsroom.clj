@@ -8,8 +8,9 @@
 (def laws
   ['fragments-and-tracking-do-not-make-a-new-story
    'different-stories-keep-different-urls
-   'the-first-copy-of-each-story-is-kept-in-order
-   'a-calendar-day-is-valid])
+   'the-first-copy-of-each-story-is-kept-in-order])
+
+(def discovered-law 'a-calendar-day-is-valid)
 
 (def run-options
   {:test-cases 100
@@ -25,8 +26,6 @@
     :min-hypothesis-false 1
     :min-conclusion-checks 100}
    'the-first-copy-of-each-story-is-kept-in-order
-   {:min-conclusion-checks 100}
-   'a-calendar-day-is-valid
    {:min-conclusion-checks 100}})
 
 (defn- check [selected]
@@ -47,25 +46,30 @@
                                  [:logic :counts :requirements :passed?])]))
         (:runs report)))
 
-(defn- stable-report [good bad]
-  (let [failure (final-failure bad)
+(defn- failure-evidence [report]
+  (let [failure (final-failure report)
         data (ex-data (:exception failure))]
-    {:good {:ok (:ok good)
-            :laws (mapv (juxt :law :ok :status) (:runs good))
-            :coverage (coverage-evidence good)
-            :generators (get-in good [:provenance :input-generators])}
-     :control {:ok (:ok bad)
-               :status (:status bad)
-               :reproduced? (:reproduced? failure)
-               :law (:writ/law data)
-               :origin (:hegel/origin data)
-               :input (:input data)}}))
+    {:ok (:ok report)
+     :status (:status report)
+     :reproduced? (:reproduced? failure)
+     :law (:writ/law data)
+     :origin (:hegel/origin data)
+     :input (:input data)}))
+
+(defn- stable-report [good bad discovered]
+  {:good {:ok (:ok good)
+          :laws (mapv (juxt :law :ok :status) (:runs good))
+          :coverage (coverage-evidence good)
+          :generators (get-in good [:provenance :input-generators])}
+   :control (failure-evidence bad)
+   :discovery (failure-evidence discovered)})
 
 (defn- qualify []
   (let [good (check laws)
         bad (with-redefs [news/canonical-url identity]
               (check ['fragments-and-tracking-do-not-make-a-new-story]))
-        stable (stable-report good bad)
+        discovered (check [discovered-law])
+        stable (stable-report good bad discovered)
         generator-laws (get-in good [:provenance :input-generators :laws])]
     (runner/require! :newsroom-laws
                      (and (boolean (re-matches #"[0-9a-f]{64}"
@@ -94,6 +98,14 @@
                           (= "hegel.writ/law-failed/newsroom.news-spec/fragments-and-tracking-do-not-make-a-new-story"
                              (get-in stable [:control :origin])))
                      {:report bad})
+    (runner/require! :newsroom-calendar-domain-discovery
+                     (and (not (:ok discovered))
+                          (= :failed (:status discovered))
+                          (true? (get-in stable [:discovery :reproduced?]))
+                          (= discovered-law (get-in stable [:discovery :law]))
+                          (= "hegel.writ/law-failed/newsroom.news-spec/a-calendar-day-is-valid"
+                             (get-in stable [:discovery :origin])))
+                     {:report discovered})
     stable))
 
 (defn -main [& args]
@@ -109,4 +121,4 @@
           (runner/require! :newsroom-fresh-requalification
                            (= expected actual)
                            {:expected expected :actual actual})))
-      (println "PASS Newsroom Writ/Hegel laws and canonical-url control"))))
+      (println "PASS Newsroom Writ/Hegel laws, control, and calendar-domain discovery"))))

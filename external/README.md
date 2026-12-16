@@ -43,7 +43,7 @@ relabeling an old replay blob.
 | Ensemble life machine | Pinned real target behind a mechanical migration of the application-owned retired `machine`; exercise five events, default keeps, and facade-supplied coverage | Let `Mail` incorrectly revive a dead process |
 | Ensemble life laws | Mechanically migrated application-owned laws over finite `Life × Event` ADTs; automatically derive both constructor generators, exhaust all 20 pairs independently, and require both implication paths | The same revival mutation violates the original wake law and shrinks to `Dead + Mail` |
 | Ensemble actor behaviour | Writ routes a real gen-server through start → hibernate → wake → stop; Hegel derives initial states and brackets every candidate with fixture cleanup; Writ validates the observed trace and wake-state law | Wake the real actor but report its stale pre-nap value |
-| Newsroom application laws | Four unchanged application-owned laws cover URL normalization, implication non-vacuity, calendar construction, and ordered deduplication over derived list binders; real assumed helpers execute while their contracts remain the ordinary Writ check's responsibility | Replace `canonical-url` with identity; the original tracking/fragment law fails and shrinks |
+| Newsroom application laws | Three unchanged application-owned laws cover URL normalization, implication non-vacuity, and ordered deduplication over derived list binders; real assumed helpers execute while their contracts remain the ordinary Writ check's responsibility | Replace `canonical-url` with identity; also preserve Hegel's discovery that the unbounded calendar law exceeds its four-digit-year implementation domain |
 
 The Writ fork is exact-SHA-pinned. The pack enters through `writ.hegel/explore`;
 requiring that namespace loads no Hegel code, while the first exploration
@@ -126,6 +126,11 @@ qualified; Newsroom's ordinary Writ check owns that evidence. Law and behaviour
 plans share one native Hegel lowering for portable collection shapes. The
 canonical-URL control redefines only the real target Var during the run, so the
 original proposition, helper vocabulary, and Writ evaluator remain unchanged.
+The calendar law remains unchanged too, but is qualified as a replayable known
+discovery rather than a passing release gate: it quantifies the year as
+unbounded `Nat`, while `day-of` adds 2000 and `valid-day?` accepts exactly four
+year digits. This keeps the specification-domain mismatch visible instead of
+silently narrowing the application's law in the pilot.
 
 The incremental Relatum property is a native replay-bundle qualification. Its
 model owns bounded logical table sets independently of the accumulated Relatum
