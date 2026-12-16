@@ -10,6 +10,13 @@ on:
       - '.github/actions/setup-jolt/**'
       - '.github/workflows/external-pilots.yml'
   workflow_dispatch:
+    inputs:
+      pack:
+        description: External pack to run
+        required: false
+        default: all
+        type: choice
+        options: [all, instaparse, yyjson, relatum, writ, newsroom]
 permissions:
   contents: read
 concurrency:
@@ -60,7 +67,7 @@ jobs:
           PILOT_REVISION: runner-controls
         run: jolt ../../test/pilot/runner_test.clj "$(mktemp -d)"
       - name: Run properties, broken controls and fresh-process replay
-        run: python3 script/check-external-pilots.py
+        run: python3 script/check-external-pilots.py --pack "${{ inputs.pack || 'all' }}"
       - name: Preserve execution and replay evidence
         if: always()
         uses: actions/upload-artifact@v4

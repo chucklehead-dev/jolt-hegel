@@ -66,26 +66,26 @@
 
 (defn- trace [events kind metadata opts]
   (let [opts (options opts)
-        steps (step-map events (:rule->step opts))]
-    (let [result
-          {:writ/trace 1
-           :meta (merge (:meta opts)
-                        {:source :hegel.stateful :kind kind}
-                        metadata)
-           :vars []
-           ;; Keep the complete, already bounded and caller-projected journal
-           ;; event as the step value. Treating :outcome or :model-after as
-           ;; Writ's passed value would assert graph semantics that a generic
-           ;; journal does not have. Entries are redacted only when configured.
-           :states (mapv (fn [event]
-                           {:kind :step
-                            :step (get steps (:rule event))
-                            :value event})
-                         events)
-           :loop nil}]
-      (when-not (edn-roundtrip? result)
-        (invalid! :nonportable-trace {}))
-      result)))
+        steps (step-map events (:rule->step opts))
+        result
+        {:writ/trace 1
+         :meta (merge (:meta opts)
+                      {:source :hegel.stateful :kind kind}
+                      metadata)
+         :vars []
+         ;; Keep the complete, already bounded and caller-projected journal
+         ;; event as the step value. Treating :outcome or :model-after as
+         ;; Writ's passed value would assert graph semantics that a generic
+         ;; journal does not have. Entries are redacted only when configured.
+         :states (mapv (fn [event]
+                         {:kind :step
+                          :step (get steps (:rule event))
+                          :value event})
+                       events)
+         :loop nil}]
+    (when-not (edn-roundtrip? result)
+      (invalid! :nonportable-trace {}))
+    result))
 
 (defn history->trace
   "Project one validated successful stateful history as a Writ v1 path.
