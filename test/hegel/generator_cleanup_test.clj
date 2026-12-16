@@ -17,6 +17,15 @@
 (defn- native-string-generator [builder]
   ((ns-resolve 'hegel.generator 'native-string-generator) builder))
 
+(deftest composite-generators-do-not-tag-caller-owned-functions
+  (let [callable identity
+        before (meta callable)
+        generator (g/composite-fn callable)]
+    (is (g/generator? generator))
+    (is (not (g/generator? callable)))
+    (is (= before (meta callable)))
+    (is (= :value (generator :value)))))
+
 (deftest span-cleanup-preserves-the-original-body-error
   (let [events (atom [])
         body-error (ex-info "body" {:marker :body})

@@ -24,6 +24,14 @@
 (defn- error-of [f]
   (try (f) nil (catch Throwable error error)))
 
+(defn- exception-info-suppression-supported? []
+  (let [primary (ex-info "primary" {})
+        secondary (ex-info "secondary" {})]
+    (try
+      (.addSuppressed ^Throwable primary ^Throwable secondary)
+      (= [secondary] (vec (.getSuppressed ^Throwable primary)))
+      (catch Throwable _ false))))
+
 (def behaviour-plan
   {:writ/behaviour-execution-plan 1
    :spec 'example.signup-spec
@@ -79,7 +87,8 @@
                 (error-of #((:property compiled) nil)))]
     (is (= "hegel.writ/behaviour-mismatch"
            (:hegel/origin (ex-data error))))
-    (is (= [cleanup] (vec (.getSuppressed ^Throwable error))))))
+    (is (= (if (exception-info-suppression-supported?) [cleanup] [])
+           (vec (.getSuppressed ^Throwable error))))))
 
 (deftest behaviour-teardown-failure-propagates-after-successful-execution
   (let [cleanup (ex-info "cleanup failed" {:phase :teardown})

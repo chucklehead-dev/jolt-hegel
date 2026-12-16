@@ -47,7 +47,12 @@
   [f]
   (when-not (fn? f)
     (invalid-option "composite-fn requires a function" {:value f}))
-  (with-meta f (assoc (meta f) ::generator true)))
+  ;; Hegel owns the marker, not the caller's function. In particular, Jolt
+  ;; 0.8.1 implements `with-meta` on functions by mutating the same object;
+  ;; tagging a shared function such as `identity` would otherwise change how
+  ;; later public option validation classifies that function.
+  (with-meta (fn [test-case] (f test-case))
+    (assoc (meta f) ::generator true)))
 
 (def ^:private primitive-labels
   (into {} (clojure.core/map
