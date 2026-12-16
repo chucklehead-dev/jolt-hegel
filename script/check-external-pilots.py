@@ -66,19 +66,28 @@ def prepare_ensemble_spec(jolt, env):
 
 
 def prepare_newsroom_spec(jolt, env):
-    """Expose the unchanged pinned Newsroom test-owned Writ spec."""
+    """Mechanically migrate the pinned Newsroom test-owned Writ spec."""
     pack = ROOT / 'external/packs/newsroom'
     classpath = subprocess.check_output([jolt, '-Spath'], cwd=pack, env=env,
                                         text=True).strip().split(os.pathsep)
     newsroom_src = next((Path(p) for p in classpath
                          if 'github.com_yogthos_newsroom' in p
                          and Path(p).name == 'src'), None)
-    if not newsroom_src:
-        raise SystemExit('cannot locate pinned Newsroom Git source')
+    writ_src = next((Path(p) for p in classpath
+                     if 'github.com_casselc_writ' in p
+                     and Path(p).name == 'src'), None)
+    if not newsroom_src or not writ_src:
+        raise SystemExit('cannot locate pinned Newsroom and Writ Git sources')
     source = newsroom_src.parent / 'test/newsroom/news_spec.clj'
     destination = pack / 'target/source-spec/newsroom/news_spec.clj'
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, destination)
+    migrator = writ_src.parent / 'bin/migrate_behaviour.clj'
+    migration = subprocess.run([jolt, str(migrator), str(destination)], cwd=pack,
+                               env=env, text=True, capture_output=True, check=False)
+    if migration.returncode or 'TODO' in migration.stdout or 'SKIPPED' in migration.stdout:
+        raise SystemExit('Newsroom spec migration failed:\n'
+                         + migration.stdout + migration.stderr)
     env['PILOT_NEWSROOM_SPEC_SHA256'] = hashlib.sha256(source.read_bytes()).hexdigest()
 
 

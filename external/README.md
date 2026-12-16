@@ -112,7 +112,9 @@ conclusion check, without counting shrink attempts. The existing `Dead + Mail
 two ADT values without an application generator. A fresh process requalifies
 the target, coverage, exhaustive evidence, and control.
 
-The Newsroom pack uses its unchanged `newsroom.news-spec` at the manifest pin.
+The Newsroom pack copies `newsroom.news-spec` from the manifest pin and applies
+Writ's pinned mechanical graph migrator; the selected law bodies remain
+unchanged.
 It is the first facade qualification whose namespace contains Writ assumptions
 and whose binders include `(List Nat)` and `(List String)`. The generated run
 calls the real assumed Clojure helpers but does not claim their contracts were
