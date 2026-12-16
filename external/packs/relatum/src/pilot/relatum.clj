@@ -1,5 +1,6 @@
 (ns pilot.relatum
   (:require [clojure.edn :as edn]
+            [pilot.relatum.incremental :as incremental]
             [pilot.relatum.truth-spec]
             [pilot.runner :as runner]
             [writ.hegel :as writ-hegel]))
@@ -84,7 +85,11 @@
       (if (= "run" mode)
         (let [report (run-pilot)]
           (spit path (str (pr-str report) "\n"))
-          (println "PASS Relatum selected truth graph and planted control:" path))
+          (println "PASS Relatum selected truth graph and planted control:" path)
+          (let [incremental-report (incremental/run! output)]
+            (spit (str output "/incremental-report.edn")
+                  (str (pr-str incremental-report) "\n"))
+            (println "PASS Relatum incremental differential and control")))
         (let [saved (edn/read-string (slurp path))
               fresh (run-pilot)
               stable-keys [:selection :control :migration :scope]]
@@ -98,6 +103,10 @@
                 (str (pr-str {:status :requalified
                               :selection (:selection fresh)
                               :control (:control fresh)}) "\n"))
-          (println "PASS fresh-process Relatum requalification:" path))))
+          (println "PASS fresh-process Relatum requalification:" path)
+          (let [incremental-report (incremental/replay! output)]
+            (spit (str output "/incremental-replay-report.edn")
+                  (str (pr-str incremental-report) "\n"))
+            (println "PASS native Relatum incremental replay")))))
     (finally
       (shutdown-agents))))

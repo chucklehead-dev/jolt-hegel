@@ -36,6 +36,7 @@ relabeling an old replay blob.
 | JSON Unicode | Independent minimal/raw and fully escaped encoders, including surrogate pairs; compare both decodings with original input | Replace supplementary characters with U+FFFD |
 | JSON error offset | Raw NUL after a safe ASCII/multibyte prefix; independent UTF-8 byte count, plus successful subsequent parse | Use character count as a byte offset |
 | Relatum truth graph | Pinned real target through a migrated Writ graph; select unary `truthy?` and `not-of` while explicitly omitting argument-bearing `eq` | Make `not-of` return a keyword, a valid `Any` value but an invalid Boolean landing |
+| Relatum incremental join | Stateful insert/delete/materialize/dematerialize/watch/unwatch swarm; compare the maintained join after every command with a fresh `what-if` rebuild and a pure join oracle | Update the logical model on `delete-a` but skip the SUT delete, leaving a stale joined row |
 | Writ state graph | Deterministic Low/High counter graph; compare valid and invalid states, verdicts, minimized Hegel path, and Writ trace validation | At the rare state `[:High 95]`, advance to invalid `[:High 96]` |
 | Writ value-state graph | Inferred turnstile state/event domains; Writ checks all pairs while Hegel explores histories and default keeps | After `Kick` reaches Broken, let unlisted `Coin` incorrectly unlock it |
 | Ensemble life machine | Pinned real target behind a pack-local migration from Writ's retired `machine` form; exercise five events, default keeps, and facade-supplied coverage | Let `Mail` incorrectly revive a dead process |
@@ -64,6 +65,25 @@ operation selection, landing classification, and packaging rather than those
 laws. Its replay process re-runs the fixed-start control and compares stable
 selection/control evidence with the saved run; it is fresh-process
 requalification, not a native replay-blob claim.
+
+The incremental Relatum property is a native replay-bundle qualification. Its
+model owns bounded logical table sets independently of the accumulated Relatum
+database. After every command it compares the incremental join with both a
+fresh `what-if` rebuild and a small pure-Clojure join. While a source table is
+watched, it also compares `track-transact` additions and deletions with model
+deltas. It separately checks the public explicit-materialization predicate,
+while watches retain Relatum's distinct ephemeral materialization semantics.
+Rule/case minima, eligibility census, a named final check, and a correlated
+materialize → result-adding insert → result-removing delete witness prevent
+vacuous passes. The skipped-delete control minimizes to the same-row
+two-command history `insert-pair → delete-a`; the journal retains only bounded
+integer rows/counts and the fresh process replays its native failure blob.
+
+The pinned Relatum revision also has a characterized interaction: watching the
+join, explicitly materializing and dematerializing it, then inserting a joined
+row leaves the query result correct but returns an empty `track-transact`
+change set. The pack records that reduced sequence separately rather than
+weakening the positive watch oracle or silently treating it as supported.
 
 ## Evidence and bounds
 
