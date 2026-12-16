@@ -200,12 +200,14 @@ The backend derives binding generators for Writ's portable scalars, literals,
 options, unions, tuples, lists, vectors, sets, maps, and fixed maps. Law and
 whole-behaviour plans share this structural lowering rather than maintaining
 two subtly different generator paths. Version 2 plans also carry portable Writ
-data descriptors. Finite, nonrecursive data constructors, their fields, and
-instantiated type parameters are lowered to native Hegel generators and
-recorded in callback-free provenance. Recursive declarations and refinements
-still require an explicit generator and fail with an actionable setup error
-rather than silently sampling an incomplete domain. A caller may always override a
-law with one whole-binding-vector generator for correlated values. Writ
+data descriptors. Constructor fields and instantiated type parameters are
+lowered to native Hegel generators and recorded in callback-free provenance.
+Direct recursion at the same type instantiation uses Hegel's native recursive
+generator; nested, parameter-changing, and mutual recursion remain explicit
+boundaries. Refinements still require an explicit generator and fail with an
+actionable setup error rather than silently approximating their predicates. A
+caller may always override a law with one whole-binding-vector generator for
+correlated values. Writ
 validates the vector and declared types before target invocation. Each law runs
 separately and a failure carries the minimized binding map; callbacks,
 generators, and proposition ASTs do not enter portable provenance.

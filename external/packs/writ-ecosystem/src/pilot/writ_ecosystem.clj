@@ -34,23 +34,6 @@
   (gen/frequency [[3 priority-premise-true]
                   [1 priority-premise-false]]))
 
-(def expression
-  (gen/recursive-gen
-   (fn [child]
-     (gen/one-of
-      [(gen/let [value child] [:neg value])
-       (gen/let [left child right child] [:add left right])
-       (gen/let [left child right child] [:mul left right])]))
-   (gen/one-of
-    [(gen/let [value (gen/choose -20 20)] [:num value])
-     (gen/let [name names] [:var name])])))
-
-(def environment
-  (gen/map names (gen/choose -20 20) {:max-elements 5}))
-
-(def compiler-inputs
-  (gen/let [tree expression env environment] [tree env]))
-
 (defn- require! [label predicate evidence]
   (when-not predicate
     (throw (ex-info (str "Writ ecosystem pilot failed: " (name label))
@@ -80,9 +63,6 @@
         (writ-hegel/check-laws
          'expr.core-spec
          {:laws ['simplifying-twice-is-simplifying-once]
-          :input-generators
-          {'simplifying-twice-is-simplifying-once
-           (gen/let [tree expression] [tree])}
           :law-coverage
           {'simplifying-twice-is-simplifying-once
            {:min-conclusion-checks 100}}
@@ -91,8 +71,6 @@
         (writ-hegel/check-laws
          'stack.core-spec
          {:laws ['running-a-compiled-expression-gives-its-value]
-          :input-generators
-          {'running-a-compiled-expression-gives-its-value compiler-inputs}
           :law-coverage
           {'running-a-compiled-expression-gives-its-value
            {:min-conclusion-checks 100}}
@@ -120,11 +98,28 @@
            (writ-hegel/check-laws
             'stack.core-spec
             {:laws ['running-a-compiled-expression-gives-its-value]
-             :input-generators
-             {'running-a-compiled-expression-gives-its-value compiler-inputs}
              :run-options run-options})))
         reports {:priority priority :simplify simplify :compiler compiler}
         controls {:priority priority-control :compiler compiler-control}]
+    (require! :recursive-expression-derived
+              (and (= :derived
+                      (get-in simplify
+                              [:provenance :input-generators :laws
+                               'simplifying-twice-is-simplifying-once :source]))
+                   (true?
+                    (get-in simplify
+                            [:provenance :input-generators :laws
+                             'simplifying-twice-is-simplifying-once
+                             :domains 0 :recursive?])))
+              (:provenance simplify))
+    (require! :compiler-inputs-derived
+              (= [:writ-data :map]
+                 (mapv :kind
+                       (get-in compiler
+                               [:provenance :input-generators :laws
+                                'running-a-compiled-expression-gives-its-value
+                                :domains])))
+              (:provenance compiler))
     (doseq [[label report] reports]
       (require! label (:ok report) report))
     (doseq [[label report] controls]

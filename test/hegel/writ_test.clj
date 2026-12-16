@@ -812,18 +812,39 @@
             (get-in domains [2 :kind])]))
     (is (true? (get-in domains [2 :optional?])))))
 
-(deftest recursive-writ-data-asks-for-an-explicit-generator
-  (let [types {'Tree {:kind :data :parameters []
-                      :constructors [{:tag :Leaf :fields []}
-                                     {:tag :Node :fields ['Tree 'Int 'Tree]}]}}
-        plan (law-plan-v2 'tree-law [{:name 'tree :type 'Tree}]
-                          :unconditional types
-                          (constantly {:result :pass :path :unconditional}))
-        error (error-of #(writ/law-properties plan {}))]
-    (is (= :unsupported-automatic-generator (:reason (ex-data error))))
-    (is (= :recursive-record-or-unsupported-type-form
-           (:limitation (ex-data error))))
-    (is (= :supply-input-generator (:remedy (ex-data error))))))
+(deftest direct-recursive-writ-data-derives-and-shrinks-natively
+  (letfn [(tree? [value]
+            (case (first value)
+              :Leaf (and (= 2 (count value))
+                         (integer? (second value)))
+              :Node (and (= 3 (count value))
+                         (tree? (second value))
+                         (tree? (nth value 2)))
+              false))]
+    (let [seen (atom [])
+          types {'Tree {:kind :data :parameters ['a]
+                        :constructors
+                        [{:tag :Leaf :fields ['a]}
+                         {:tag :Node :fields ['(Tree a) '(Tree a)]}]}}
+          plan (law-plan-v2
+                'tree-law [{:name 'tree :type '(Tree Int)}]
+                :unconditional types
+                (fn [[tree]]
+                  (swap! seen conj tree)
+                  {:result :pass :path :unconditional}))
+          compiled (writ/law-properties plan {})
+          result (h/run-test! (assoc law-run-options :test-cases 100
+                                     :phases [:generate])
+                              (get-in compiled [:properties 0 :property]))
+          domain (get-in compiled
+                         [:provenance :input-generators :laws 'tree-law
+                          :domains 0])]
+      (is (:passed? result))
+      (is (every? tree? @seen))
+      (is (some #(= :Node (first %)) @seen))
+      (is (true? (:recursive? domain)))
+      (is (= {:kind :recursive-reference :type '(Tree Int)}
+             (get-in domain [:constructors 1 :fields 0]))))))
 
 (deftest parameter-changing-and-mutual-recursion-fail-without-recursing
   (doseq [[type types]

@@ -694,6 +694,14 @@
             :domain {:kind :string :max-size 100}}
     Char {:generator (g/fmap first (g/character {:max-codepoint 65535}))
           :domain {:kind :utf16-character}}
+    Keyword {:generator
+             (g/fmap keyword
+                     (g/string
+                      {:min-size 1 :max-size 20
+                       :alphabet
+                       "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"}))
+             :domain {:kind :keyword :min-size 1 :max-size 20
+                      :alphabet :portable-identifier}}
     Unit {:generator (g/just nil) :domain {:kind :unit}}
     nil))
 
@@ -710,36 +718,76 @@
     (seq? type) (apply list (map #(substitute-type % substitution) type))
     :else type))
 
+(defn- instantiated-type [type arguments]
+  (if (seq arguments) (apply list type arguments) type))
+
+(defn- constructor-part
+  [types declared-type arguments stack substitution self-generator
+   {:keys [tag fields]}]
+  (let [self-type (instantiated-type declared-type arguments)
+        fields (mapv #(substitute-type % substitution) fields)
+        parts
+        (mapv (fn [field]
+                (if (= self-type field)
+                  (when self-generator
+                    {:generator self-generator
+                     :domain {:kind :recursive-reference :type self-type}})
+                  (derived-type-generator types field (conj stack declared-type))))
+              fields)]
+    (when (every? some? parts)
+      {:generator
+       (if (seq parts)
+         (g/fmap (fn [values] (into [tag] values))
+                 (g/tuple* (mapv :generator parts)))
+         (g/just [tag]))
+       :domain {:tag tag :fields (mapv :domain parts)}})))
+
+(defn- choice-generator [parts]
+  (if (= 1 (count parts))
+    (:generator (first parts))
+    (g/one-of (mapv :generator parts))))
+
 (defn- data-type-generator [types type arguments stack]
   (when-let [{:keys [parameters constructors]} (get types type)]
     (when (= (count parameters) (count arguments))
-      ;; Automatic recursion is deliberately unsupported. Guard by declaration
-      ;; name, not instantiation: `(Grow a) -> (Grow (List a))` must not evade
-      ;; the cycle check by changing its type argument forever.
+      ;; Guard by declaration name, not instantiation: `(Grow a) ->
+      ;; (Grow (List a))` must not evade the cycle check forever. Direct,
+      ;; same-instantiation self references are compiled by this invocation;
+      ;; nested, parameter-changing and mutual recursion still stop here.
       (when-not (contains? stack type)
         (let [substitution (zipmap parameters arguments)
-              constructor-parts
-              (mapv
-               (fn [{:keys [tag fields]}]
-                 (let [parts
-                       (mapv #(derived-type-generator
-                               types (substitute-type % substitution)
-                               (conj stack type))
-                             fields)]
-                   (when (every? some? parts)
-                     {:generator
-                      (if (seq parts)
-                        (g/fmap (fn [values] (into [tag] values))
-                                (g/tuple* (mapv :generator parts)))
-                        (g/just [tag]))
-                      :domain {:tag tag :fields (mapv :domain parts)}})))
-               constructors)]
-          (when (and (seq constructor-parts)
-                     (every? some? constructor-parts))
-            {:generator (g/one-of (mapv :generator constructor-parts))
+              self-type (instantiated-type type arguments)
+              recursive-constructor?
+              (fn [{:keys [fields]}]
+                (some #(= self-type (substitute-type % substitution)) fields))
+              leaves (vec (remove recursive-constructor? constructors))
+              branches (vec (filter recursive-constructor? constructors))
+              leaf-parts (mapv #(constructor-part types type arguments stack
+                                                  substitution nil %)
+                               leaves)
+              probe (g/just ::recursive-reference)
+              branch-parts (mapv #(constructor-part types type arguments stack
+                                                    substitution probe %)
+                                 branches)
+              supported? (and (seq leaf-parts)
+                              (every? some? leaf-parts)
+                              (every? some? branch-parts))]
+          (when supported?
+            {:generator
+             (if (seq branches)
+               (g/recursive
+                (choice-generator leaf-parts)
+                (fn [child]
+                  (choice-generator
+                   (mapv #(constructor-part types type arguments stack
+                                            substitution child %)
+                         branches))))
+               (choice-generator leaf-parts))
              :domain {:kind :writ-data
-                      :type (if (seq arguments) (apply list type arguments) type)
-                      :constructors (mapv :domain constructor-parts)}}))))))
+                      :type self-type
+                      :recursive? (boolean (seq branches))
+                      :constructors (mapv :domain
+                                          (concat leaf-parts branch-parts))}}))))))
 
 (defn- derived-type-generator [types type stack]
   (writ-shape-generator types type stack))
@@ -998,9 +1046,10 @@
   "Compile a Writ v1 or v2 law execution plan into independent Hegel properties.
 
   Built-in Writ scalar, literal, tuple, option, union, list, vector, set, map,
-  and fixed-map binders are mapped to native Hegel generators. V2 finite,
-  nonrecursive Writ data descriptors are also derived, including constructor
-  fields and instantiated type parameters. Optional `:input-generators` entries
+  and fixed-map binders are mapped to native Hegel generators. V2 Writ data
+  descriptors are also derived, including constructor fields, instantiated
+  type parameters, and direct same-instantiation recursion. Optional
+  `:input-generators` entries
   override individual laws with one generator producing the complete vector of
   binder values. A whole-input override permits correlated values and shrinks
   the binding environment as one unit. Writ's callback remains authoritative

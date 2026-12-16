@@ -45,7 +45,7 @@ relabeling an old replay blob.
 | Ensemble actor behaviour | Writ routes a real gen-server through start → hibernate → wake → stop; Hegel derives initial states and brackets every candidate with fixture cleanup; Writ validates the observed trace and wake-state law | Wake the real actor but report its stale pre-nap value |
 | Newsroom application laws | Three unchanged application-owned laws cover URL normalization, implication non-vacuity, and ordered deduplication over derived list binders; real assumed helpers execute while their contracts remain the ordinary Writ check's responsibility | Replace `canonical-url` with identity; also preserve Hegel's discovery that the unbounded calendar law exceeds its four-digit-year implementation domain |
 | Cognitive Hydraulics decision law | Pinned `max-priority-wins` law; a test.check-style Hegel generator deliberately reaches both sides of its distinct-and-ordered implication | Select the first proposal instead of the proposal with maximum priority |
-| writ-vs-tdd recursive expression laws | Pinned simplify idempotence and compiler/evaluator agreement; one recursive tagged-expression generator feeds both laws and a bounded environment generator feeds the compiler law | Omit variable-load instructions from compiled programs |
+| writ-vs-tdd recursive expression laws | Pinned simplify idempotence and compiler/evaluator agreement; Writ's recursive `Expr` constructors and map binder lower automatically to native Hegel generators | Omit variable-load instructions from compiled programs |
 
 The Writ fork is exact-SHA-pinned. The pack enters through `writ.hegel/explore`;
 requiring that namespace loads no Hegel code, while the first exploration
@@ -139,12 +139,13 @@ copying their laws into Hegel. Cognitive Hydraulics supplies an implication
 whose premise combines distinct names and ordered priorities; explicit law
 coverage proves that both premise paths and real conclusions ran. writ-vs-tdd
 supplies recursive `Expr` values and a compiler/evaluator composition law.
-Both consume generators written with `hegel.check.generators`, so the same pack
-qualifies the test.check-style façade, native recursive shrinking, and Writ's
-whole-input generator seam. The current authoring cost is visible: refinements
-and Writ `data` declarations do not yet emit those generators automatically.
-The candidate therefore motivates constructor/refinement lowering rather than
-hiding that duplication in a pack helper.
+Cognitive Hydraulics consumes a correlated generator written with
+`hegel.check.generators`; writ-vs-tdd instead derives its recursive `Expr`,
+scalar fields, and bounded map directly from Writ's v2 descriptors. The same
+pack therefore qualifies the test.check-style façade, native recursive
+shrinking, Writ's whole-input seam, and automatic constructor lowering. Writ
+refinement predicates and cross-binding relationships remain explicit rather
+than being silently approximated.
 
 The incremental Relatum property is a native replay-bundle qualification. Its
 model owns bounded logical table sets independently of the accumulated Relatum

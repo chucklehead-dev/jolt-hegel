@@ -15,6 +15,9 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
   source specs. The pilots exercise implication non-vacuity, recursive tagged
   expressions, and compiler/evaluator composition, with planted defects and
   fresh-process requalification.
+- Derive direct, same-instantiation recursive Writ data constructors as native
+  Hegel recursive generators. Parameter-changing, nested, and mutual recursion
+  still require an explicit whole-input generator.
 - Project successful stateful histories and confirmed failure journals into
   dependency-free Writ v1 path data with `hegel.writ`. The generic projection
   retains caller-projected command evidence but deliberately does not claim

@@ -803,8 +803,10 @@ of its complete binding vector:
 ```
 
 Derived generator domains and caller overrides are distinguished in
-provenance. Refinements and recursive declarations still need an explicit
-whole-binding generator. Failure exceptions carry `:input` as the minimized binder map, so
+provenance. Direct same-instantiation data recursion lowers to Hegel's native
+recursive generator. Refinements plus nested, parameter-changing, or mutual
+recursion still need an explicit whole-binding generator. Failure exceptions
+carry `:input` as the minimized binder map, so
 apply counterexample redaction before persisting sensitive data. Plans and
 generator objects are never returned. The runner supports leading universal
 binders only and refuses lifecycle features it cannot preserve, including
