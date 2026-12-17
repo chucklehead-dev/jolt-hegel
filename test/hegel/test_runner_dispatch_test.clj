@@ -66,10 +66,7 @@
    {:id :history-oracle :suite :trace-history :description "independent exhaustive history oracle" :entrypoint 'hegel.suites.trace-history/exhaustive-history-oracle}
    {:id :clojure-test :suite :clojure-test :description "clojure.test integration" :entrypoint 'hegel.suites.clojure-test/clojure-test-integration}
    {:id :counterexample-printing :suite :runner :description "structured counterexample printing" :entrypoint 'hegel.suites.runner/counterexample-printing}
-   {:id :hegel-characterization :suite :conformance :description "hegel.core characterization before vibe.check extraction" :entrypoint 'hegel.suites.conformance/hegel-characterization}
-   {:id :vibe-result-schema :suite :conformance :description "vibe.check result schema and property rules" :entrypoint 'hegel.suites.conformance/result-schema}
-   {:id :vibe-shared-corpus :suite :conformance :description "vibe.check shared corpus on Hegel and test.check" :entrypoint 'hegel.suites.conformance/shared-corpus}
-   {:id :vibe-replay-identity :suite :conformance :description "vibe.check replay identity contract" :entrypoint 'hegel.suites.conformance/replay-identity}])
+   {:id :hegel-characterization :suite :conformance :description "hegel.core characterization before vibe.check extraction" :entrypoint 'hegel.suites.conformance/hegel-characterization}])
 
 (defn pass! [_] nil)
 (defn fail! [_] (throw (ex-info "expected scenario failure" {})))

@@ -36,7 +36,7 @@ corpus carries reviewed generated values across runtimes.
 | Canonical application event profile | [Event contract](EVENT_CONTRACT.md) |
 | Optional compiler-aspect boundary | [Join points](JOINPOINTS.md) |
 | Architecture decisions | [ADR index](adr/README.md) |
-| Engine-independent contract for the planned vibe.check extraction | [vibe.check conformance contract](VIBE_CHECK_CONTRACT.md) |
+| hegel.core behaviour pinned for vibe.check, and where vibe.check lives | [vibe.check](VIBE_CHECK_CONTRACT.md) |
 
 Migration records document older compatibility boundaries. They are useful
 when upgrading saved artifacts or reading historical code, but are not setup

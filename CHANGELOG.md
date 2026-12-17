@@ -6,6 +6,12 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+- Move the test-only vibe.check conformance contract to
+  [vibe.check](https://github.com/chucklehead-dev/vibe.check), whose Hegel
+  engine module depends on jolt-hegel and runs the suite there. jolt-hegel
+  does not depend on vibe.check; it keeps the `hegel.core` characterization
+  suite.
+
 - Compile Writ law-plan v3 finite inclusive `Double` refinement ranges into
   native Hegel generators, including refinements nested in supported data and
   collection shapes. Writ remains authoritative for predicate conformance.
