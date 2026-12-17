@@ -29,7 +29,10 @@
     (cond
       (predicate) true
       (zero? remaining) false
-      :else (do (Thread/sleep 5) (recur (dec remaining))))))
+      ;; Match Ensemble's own cross-host hibernation tests. A one-second
+      ;; window proved too short on a loaded macOS CI runner even though the
+      ;; actor subsequently reached the expected state.
+      :else (do (Thread/sleep 10) (recur (dec remaining))))))
 
 (defn nap [input]
   (let [process @(actor-cell)]
