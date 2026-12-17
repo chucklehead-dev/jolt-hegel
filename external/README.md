@@ -42,6 +42,7 @@ relabeling an old replay blob.
 | Relatum incremental join | Stateful insert/delete/materialize/dematerialize/watch/unwatch swarm; compare the maintained join after every command with a fresh `what-if` rebuild and a pure join oracle | Update the logical model on `delete-a` but skip the SUT delete, leaving a stale joined row |
 | Writ state graph | Deterministic Low/High counter graph; compare valid and invalid states, verdicts, minimized Hegel path, and Writ trace validation | At the rare state `[:High 95]`, advance to invalid `[:High 96]` |
 | Writ value-state graph | Inferred turnstile state/event domains; Writ checks all pairs while Hegel explores histories and default keeps | After `Kick` reaches Broken, let unlisted `Coin` incorrectly unlock it |
+| Writ rewrite backend | Unchanged pinned Writ rewrite rules, ground terms, and runtime model; compare semantic outcomes under JVM test.check and Jolt/Hegel | Replace `count-cons` with the constant zero and require both engines to shrink it to `1` versus `0` |
 | Ensemble life machine | Pinned real target behind a mechanical migration of the application-owned retired `machine`; exercise five events, default keeps, and facade-supplied coverage | Let `Mail` incorrectly revive a dead process |
 | Ensemble life laws | Mechanically migrated application-owned laws over finite `Life × Event` ADTs; automatically derive both constructor generators, exhaust all 20 pairs independently, and require both implication paths | The same revival mutation violates the original wake law and shrinks to `Dead + Mail` |
 | Ensemble actor behaviour | Writ routes a real gen-server through start → hibernate → wake → stop; Hegel derives initial states and brackets every candidate with fixture cleanup; Writ validates the observed trace and wake-state law | Wake the real actor but report its stale pre-nap value |
@@ -56,6 +57,13 @@ Writ's versioned, ephemeral explorer plan so refinement classification and edge
 semantics remain Writ-owned; value-state execution uses the portable descriptor
 directly. The boundary is documented in
 [Writ integration](../docs/WRIT_INTEGRATION.md).
+
+The rewrite-backend pack is a separate qualification of Writ as a consumer of
+the test.check-shaped API. Writ selects `:test-check` by default or `:hegel`
+before its rewrite namespaces load. CI runs the exact same Writ source once in
+each process and compares only pass/fail and minimized semantic meaning—not
+engine-specific random streams, trial counts, or shrink paths. Hegel run/replay
+also verifies fixed-seed requalification in a fresh process.
 
 The JSON identity contract deliberately excludes floats, BigDecimal, ratios,
 sets and keyword keys. Their normalization and numeric semantics need separate

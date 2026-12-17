@@ -16,9 +16,9 @@
   :newsroom {:url "https://github.com/yogthos/newsroom"
              :sha "df9e40da56edfa36fd88b96b350ace3e7e198aab"}
   :writ {:url "https://github.com/casselc/writ"
-         :sha "e1cf9c49aeef1aec2940970f579ac3618d128d74"}
+         :sha "591ca3877e9297df42bc6dda2e8ad7f6b4e57556"}
   :writ-facade {:url "https://github.com/casselc/writ"
-                :sha "e1cf9c49aeef1aec2940970f579ac3618d128d74"}
+                :sha "591ca3877e9297df42bc6dda2e8ad7f6b4e57556"}
   :cognitive-hydraulics
   {:url "https://github.com/yogthos/cognitive-hydraulics"
    :sha "2671974102844812125b843c711431b34fd8fa1d"}

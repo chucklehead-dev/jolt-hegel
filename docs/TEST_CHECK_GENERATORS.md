@@ -147,13 +147,13 @@ vectors and the integer boundary, and reproduce its original and smallest
 arguments from the same seed. This qualifies the runner projection separately
 from the upstream implementation laws.
 
-The pinned Writ façade pilot performs the same exact-require adaptation on
-Writ's real structural-rule and normalizer checks. Correct rewrite rules,
-`ground-check`, and `model-check` must pass; a deliberately unsound count rule
-must return a minimized counterexample plus distinct first/minimal semantic
-evidence through `Result`. A fresh process repeats the checks and compares the
-same-seed report, exercising Writ's actual consumption of `:pass?`, numeric
-seeds, `:result-data`, and `[:shrunk :smallest]`.
+The pinned Writ pilot uses Writ's own process-scoped property-backend seam, so
+its real structural-rule and normalizer source is unchanged. Correct rewrite
+rules, `ground-check`, and `model-check` must pass under both JVM test.check and
+Jolt/Hegel; a deliberately unsound count rule must shrink to the same semantic
+minimum (`1` versus `0`) under both. The comparison deliberately ignores random
+streams and shrink paths, which the engines do not promise to share. A fresh
+Hegel process repeats the fixed-seed report.
 
 The pinned EQL pilot adapts its real recursive query generator to the façade,
 then checks EQL's query-spec validity and query/AST normalization laws on

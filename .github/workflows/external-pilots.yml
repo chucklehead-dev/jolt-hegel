@@ -72,6 +72,15 @@ jobs:
         run: jolt ../../test/pilot/runner_test.clj "$(mktemp -d)"
       - name: Run properties, broken controls and fresh-process replay
         run: python3 script/check-external-pilots.py --pack "${{ inputs.pack || 'all' }}"
+      - name: Compare Writ rewrite semantics with JVM test.check
+        if: matrix.os == 'ubuntu-24.04' && (inputs.pack == '' || inputs.pack == 'all' || inputs.pack == 'writ-facade')
+        working-directory: external/packs/writ-facade
+        env:
+          WRIT_PROPERTY_BACKEND: test-check
+        run: >-
+          clojure -M -m pilot.writ-facade-jvm
+          ../../../target/external-pilot/writ-facade/writ-facade.edn
+          ../../../target/external-pilot/writ-facade/dual-engine.edn
       - name: Qualify the Malli Writ law with test.check on the JVM
         if: matrix.os == 'ubuntu-24.04' && (inputs.pack == '' || inputs.pack == 'all' || inputs.pack == 'writ')
         working-directory: external/packs/writ

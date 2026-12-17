@@ -198,44 +198,17 @@ def prepare_eql_generator(jolt, env, preparation_log):
 
 
 def prepare_writ_facade(jolt, env, preparation_log):
-    """Run pinned Writ rewrite checks with only their test.check requires changed."""
+    """Record the pinned, unchanged Writ rewrite sources used by the pilot."""
     pack = ROOT / 'external/packs/writ-facade'
     classpath = resolve_classpath(jolt, pack, env, preparation_log)
     writ_src = next((Path(p) for p in classpath
                      if 'github.com_casselc_writ' in p and Path(p).name == 'src'), None)
     if not writ_src:
         raise SystemExit('cannot locate pinned Writ Git source for façade pilot')
-    files = ['writ/prove/rewrite/rules.clj', 'writ/prove/rewrite.clj']
-    replacements = {
-        '[clojure.test.check :as tc]': '[hegel.check :as tc]',
-        '[clojure.test.check.generators :as gen]':
-        '[hegel.check.generators :as gen]',
-        '[clojure.test.check.properties :as prop]':
-        '[hegel.check.properties :as prop]'}
-    digests = []
-    for relative in files:
-        source = writ_src / relative
-        text = source.read_text()
-        for old, new in replacements.items():
-            if text.count(old) != 1:
-                raise SystemExit(f'expected exactly one Writ require in {relative}: {old}')
-            text = text.replace(old, new)
-        if relative == 'writ/prove/rewrite/rules.clj':
-            result_replacements = {
-                '[hegel.check.properties :as prop]':
-                '[hegel.check.properties :as prop]\n            [pilot.writ-facade.result :as facade-result]',
-                '(and r (t/same (second l) (second r)))':
-                '(facade-result/rule-result nm l r)',
-                '{:rule nm :ok false :counterexample (get-in res [:shrunk :smallest])}':
-                '{:rule nm :ok false\n       :original (:fail res)\n       :counterexample (get-in res [:shrunk :smallest])\n       :result-data (:result-data res)\n       :smallest-result-data (get-in res [:shrunk :result-data])}'}
-            for old, new in result_replacements.items():
-                if text.count(old) != 1:
-                    raise SystemExit(f'expected exactly one Writ result seam: {old}')
-                text = text.replace(old, new)
-        destination = pack / 'target/patched-source' / relative
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_text(text)
-        digests.append(hashlib.sha256(source.read_bytes()).hexdigest())
+    files = [writ_src / 'writ/prove/rewrite/rules.clj',
+             writ_src / 'writ/prove/rewrite.clj']
+    digests = [hashlib.sha256(source.read_bytes()).hexdigest()
+               for source in files]
     env['PILOT_WRIT_FACADE_SOURCE_SHA256'] = ':'.join(digests)
 
 
@@ -299,8 +272,11 @@ def main():
                 status = 'timeout'
                 try:
                     with log.open('w') as stream:
+                        pack_env = dict(env)
+                        if pack == 'writ-facade':
+                            pack_env['WRIT_PROPERTY_BACKEND'] = 'hegel'
                         process = subprocess.run(command, cwd=ROOT / 'external/packs' / pack,
-                                                 env=env, stdout=stream, stderr=subprocess.STDOUT,
+                                                 env=pack_env, stdout=stream, stderr=subprocess.STDOUT,
                                                  timeout=args.timeout, check=False)
                     status = process.returncode
                 finally:

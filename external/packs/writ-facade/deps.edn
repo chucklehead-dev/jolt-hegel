@@ -1,7 +1,7 @@
-{:paths ["target/patched-source" "src" "../../support"]
+{:paths ["src" "../../support"]
  :mvn/repos {"central" {:url "https://repo.maven.apache.org/maven2/"}}
  :jolt/min-version "0.8.34"
  :deps {io.github.chucklehead-dev/jolt-hegel {:local/root "../../.."}
         io.github.casselc/writ
         {:git/url "https://github.com/casselc/writ"
-         :git/sha "e1cf9c49aeef1aec2940970f579ac3618d128d74"}}}
+         :git/sha "591ca3877e9297df42bc6dda2e8ad7f6b4e57556"}}}

@@ -8,8 +8,10 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 - Add `hegel.check.results/Result` with first-failure and minimized
   `:result-data` projections, including exception evidence.
-- Qualify structured results through Writ's real rewrite checker: its planted
-  bad count rule now retains original and minimized left/right term evidence.
+- Qualify Writ's new property-backend seam without rewriting its source. Its
+  real rule, ground-term, and model checks run under both JVM test.check and
+  Jolt/Hegel, and both engines detect and semantically minimize a planted bad
+  count rule to `1` versus `0`.
 - Add bounded portable `keyword`, `keyword-ns`, `symbol`, and `symbol-ns`
   generators to the test.check-style façade.
 - Qualify EQL's real recursive query generator, query spec, and parameterized
@@ -47,9 +49,9 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
   upstream invariant namespace through the three façade requires, prepares its
   Java implementation, runs selected deterministic specs, and qualifies
   original/minimized evidence with a replayed remove-as-add control.
-- Qualify `quick-check` against Writ's pinned, source-derived rewrite rule,
-  ground-term, and model checks. A deliberately unsound rule must minimize, and
-  a fresh process must reproduce the same-seed report.
+- Qualify `quick-check` against Writ's pinned, unchanged rewrite rule,
+  ground-term, and model checks through Writ's own backend selector. A fresh
+  Hegel process must reproduce the same-seed semantic report.
 - Keep event and stateful ratio coverage usable on jank without depending on
   its currently unimplemented `clojure.core/rationalize` stub.
 - Qualify the Writ law seam against pinned Cognitive Hydraulics and writ-vs-tdd
