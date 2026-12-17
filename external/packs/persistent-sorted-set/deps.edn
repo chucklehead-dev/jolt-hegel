@@ -1,0 +1,8 @@
+{:paths ["target/patched-source" "src"]
+ :mvn/repos {"central" {:url "https://repo.maven.apache.org/maven2/"}}
+ :deps {org.clojure/clojure {:mvn/version "1.12.7"}
+        org.babashka/ffi {:mvn/version "0.1.3"}
+        io.github.chucklehead-dev/jolt-hegel {:local/root "../../.."}
+        org.replikativ/persistent-sorted-set
+        {:git/url "https://github.com/replikativ/persistent-sorted-set"
+         :git/sha "dcb28b6be7bad6598ce1848ad1aa3ede3a0f39d1"}}}

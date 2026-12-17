@@ -120,6 +120,22 @@ options still obey `hegel.check/quick-check` boundaries. In particular, a
 declared `:max-size` or `:reporter-fn` fails clearly rather than silently
 changing semantics.
 
+## Source-derived ecosystem qualification
+
+The JVM persistent-sorted-set pilot pins an upstream revision, prepares its
+Java implementation, and copies its actual invariant namespace while replacing
+exactly the generator, property, and `defspec` requires. Selected deterministic
+specs exercise structural invariants, subtree counts, structural sharing,
+transient isolation, compaction, and navigation through the façade. The
+upstream heavy-rebalancing spec is intentionally excluded because it calls
+host `shuffle` inside the property and therefore cannot reproduce from Hegel's
+generated inputs alone.
+
+A local remove-as-add mutant must fail, minimize to empty setup/operation
+vectors and the integer boundary, and reproduce its original and smallest
+arguments from the same seed. This qualifies the runner projection separately
+from the upstream implementation laws.
+
 This is based on the upstream
 [JVM property](https://github.com/clojure/clojure/blob/master/test/clojure/test_clojure/transducers.clj)
 and its

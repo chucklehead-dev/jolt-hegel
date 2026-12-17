@@ -31,6 +31,10 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 - Add callable `hegel.check.clojure-test/defspec` integration. Declared specs
   are ordinary clojure.test vars and can be invoked with a bounded case count
   and seed for source-derived ecosystem qualification.
+- Add a pinned JVM persistent-sorted-set pilot that mechanically adapts the
+  upstream invariant namespace through the three façade requires, prepares its
+  Java implementation, runs selected deterministic specs, and qualifies
+  original/minimized evidence with a replayed remove-as-add control.
 - Keep event and stateful ratio coverage usable on jank without depending on
   its currently unimplemented `clojure.core/rationalize` stub.
 - Qualify the Writ law seam against pinned Cognitive Hydraulics and writ-vs-tdd
