@@ -139,6 +139,20 @@ def prepare_writ_ecosystem_specs(jolt, env, preparation_log):
     for source, destination, digest_variable in specs:
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, destination)
+        if digest_variable == 'PILOT_COGNITIVE_SPEC_SHA256':
+            # Model the one-time declaration the spec author would make once
+            # refinement sampling is available in a released Writ. Keep this
+            # qualification local to the copied pin and fail closed if the
+            # reviewed upstream declaration changes.
+            text = destination.read_text()
+            old = '(refine Prio [x Double] (<= (abs x) 1000.0))'
+            new = ('(refine Prio [x Double]\n'
+                   '  (<= (abs x) 1000.0)\n'
+                   '  {:generate {:kind :range :min -1000.0 :max 1000.0}})')
+            if text.count(old) != 1:
+                raise SystemExit('pinned Cognitive Hydraulics Prio declaration no longer '
+                                 'matches ' + str(source))
+            destination.write_text(text.replace(old, new))
         if digest_variable == 'PILOT_COGNITIVE_MEMORY_SPEC_SHA256':
             # Current Writ reserves Unit as a built-in type. Apply the reviewed
             # domain rename only at the six known type positions in this pin;

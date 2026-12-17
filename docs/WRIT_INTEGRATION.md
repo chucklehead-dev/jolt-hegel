@@ -337,16 +337,24 @@ pressure absent from the present corpora: bounded `Double` refinements, deeply
 nested maps, structured preference lists, and correlated premises such as
 distinct operators with ordered priorities.
 
-The maintained first slice is `hyd.impasse-spec/max-priority-wins`. Writ derives
-the two ordinary `Keyword` operator domains independently for each backend,
-while sparse Malli overrides supply only the bounded `Prio` refinements that
-cannot be derived structurally. Hegel on Jolt and test.check on the JVM must
-both preserve declaration order and report which binders came from Writ versus
-Malli. Coverage requires both the `a != b && pa > pb` path and its complement;
-a planted first-proposal implementation still fails with a domain-valid,
-symbol-keyed minimized input. The engines agree on those semantics and source
-evidence, not on random streams, case counts, minimized values, or shrink
-paths. This preserves the original Writ law as the oracle.
+The maintained first slice is `hyd.impasse-spec/max-priority-wins`. Its pinned
+upstream `Prio` predicate already defines the finite interval but predates
+Writ's generator descriptors. Preparation makes one guarded transformation to
+the copied spec, adding `{:generate {:kind :range :min -1000.0 :max 1000.0}}`
+to exactly that declaration. This models the one-time annotation a spec author
+would make; it neither changes upstream nor weakens the predicate. Preparation
+fails if the reviewed source form drifts, and provenance retains the digest of
+the unmodified upstream source.
+
+With that annotation, `{:domains {:from :writ}}` derives all four binders.
+Hegel on Jolt must expose two full `[-1000.0, 1000.0]` native
+`:writ-refinement` domains, while test.check independently compiles the same
+plan on the JVM. Coverage requires both the `a != b && pa > pb` path and its
+complement; a planted first-proposal implementation still fails with a
+domain-valid, symbol-keyed minimized input. The engines agree on those
+semantics and Writ-owned source evidence, not on random streams, case counts,
+minimized values, or shrink paths. This preserves the original Writ law and
+refinement predicate as the oracles.
 
 `hyd.memory-spec` is the follow-up for nested schema authoring and shrink
 quality. Its maintained `other-state-other-chunk` slice generates two bounded
@@ -359,7 +367,11 @@ The pinned spec predates Writ reserving `Unit`; preparation applies the reviewed
 domain-specific `SimilarityUnit` rename. Writ's migrator reports the collision
 and candidate review locations without attempting an unsafe global rename.
 
-The remaining DX cost is limited duplicate authoring: Writ refinements do not
-yet provide executable generator descriptors, so the consumer must restate the
-bounded `Prio` domain for both refined bindings. Portable sibling domains no
-longer need to be restated.
+The next useful anti-overfitting slice is `numeric-stage`, whose input is a
+`(List Proposal)`. It is intentionally deferred: `Proposal` is a
+predicate-backed map refinement, while the current portable refinement
+descriptor is narrowly a finite `Double` range. Supporting that law should
+start with a Writ-owned descriptor for the structured refinement rather than a
+pilot-only Malli restatement. Jolt-Hegel's synthetic suite already qualifies a
+range refinement nested in a data constructor and collection, so this gap is
+about the authoring algebra rather than native composition.
