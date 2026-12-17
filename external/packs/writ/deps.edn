@@ -5,7 +5,7 @@
         metosin/malli {:mvn/version "0.20.4"}
         io.github.casselc/writ
         {:git/url "https://github.com/casselc/writ"
-         :git/sha "591ca3877e9297df42bc6dda2e8ad7f6b4e57556"}
+         :git/sha "398b23b8d2dba4d9a3443ee5ced8c4f9d5ba51da"}
         io.github.jlt-commons/ensemble
         {:git/url "https://github.com/jlt-commons/ensemble"
          :git/sha "21b9a72f70d7675ca2e6aab1623d3db10bd45a74"}}

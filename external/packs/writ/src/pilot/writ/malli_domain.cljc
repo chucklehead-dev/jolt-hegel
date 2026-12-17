@@ -20,3 +20,9 @@
 
 (def event-schema
   [:enum [:Hibernate] [:Passivate] [:Mail] [:Signal] [:Exit]])
+
+;; A deliberately small but heterogeneous shared domain for Ensemble's real
+;; repeated-name matcher law.  Both engines must exercise equal and unequal
+;; pairs from this same schema.
+(def match-value-schema
+  [:enum nil false true -1 0 1 :x :y "x"])
