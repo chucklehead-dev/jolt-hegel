@@ -24,6 +24,10 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
   test.check-style property definitions can produce native Hegel properties
   with minimized argument evidence, without claiming runner or rose-tree
   compatibility.
+- Add a conservative `hegel.check/quick-check` adapter with numeric seeds,
+  completed-case counts, original and minimized argument evidence, and the full
+  native result. Size, reporter, RNG, and rose-tree semantics remain explicit
+  unsupported boundaries.
 - Keep event and stateful ratio coverage usable on jank without depending on
   its currently unimplemented `clojure.core/rationalize` stub.
 - Qualify the Writ law seam against pinned Cognitive Hydraulics and writ-vs-tdd

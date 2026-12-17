@@ -157,7 +157,10 @@ cannot preserve Hegel's exploration and replay semantics.
 from independent façade generators. False and nil results retain their
 generated argument vector as failure evidence; thrown exceptions propagate
 with their caller-owned identity. These constructors do not imply test.check
-runner, RNG, size, result-map, or rose-tree compatibility.
+RNG, size, or rose-tree compatibility. `hegel.check/quick-check` provides the
+portable runner projection: verdict, numeric seed, completed cases, original
+and minimized arguments when captured, and the full result at `:hegel/result`.
+It accepts only `:seed`; test.check size and reporter options are rejected.
 
 ## Generators
 

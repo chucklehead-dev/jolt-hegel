@@ -95,8 +95,15 @@ The generated bindings are independent, as they are in test.check. A false or
 nil result becomes a shrinkable Hegel failure whose `:input` is the argument
 vector; a thrown exception retains the caller's original identity and evidence.
 The returned value is a Hegel property function, not a test.check rose tree.
-Runner/result compatibility such as `quick-check` and `defspec` is a separate
-surface and is not implied by these constructors.
+
+`hegel.check/quick-check` runs such a property with test.check's argument order
+and the portable result keys used by existing libraries: `:pass?`, `:result`,
+numeric `:seed`, `:num-tests`, original arguments at `:fail`, and confirmed
+minimal arguments at `[:shrunk :smallest]`. The complete Hegel result remains
+available at `:hegel/result`. Only `:seed` is supported. `:max-size`,
+`:reporter-fn`, unknown options, test.check RNG state, and rose-tree statistics
+are rejected or omitted rather than approximated. `defspec` remains a separate
+surface.
 
 This is based on the upstream
 [JVM property](https://github.com/clojure/clojure/blob/master/test/clojure/test_clojure/transducers.clj)

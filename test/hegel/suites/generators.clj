@@ -4,6 +4,7 @@
             [clojure.test :as t]
             [hegel.big-integer-test]
             [hegel.big-integer-ffi-test]
+            [hegel.check :as check]
             [hegel.check.generators :as check-gen]
             [hegel.check.properties :as check-prop]
             [hegel.float32-test]
@@ -151,7 +152,41 @@
             (= :failed (:status failing))
             (= "hegel.check.properties/false" (:origin fixture))
             (vector? (:input fixture))
-            (= 1 (count (:input fixture))))))))
+            (= 1 (count (:input fixture))))))
+    (let [passing
+          (check/quick-check
+           20
+           (check-prop/for-all [x (check-gen/choose 0 10)] (<= 0 x 10))
+           :seed 20260903)
+          failing
+          (check/quick-check
+           20
+           (check-prop/for-all [x (check-gen/choose 0 10)] (< x 0))
+           :seed 20260904)
+          generated-seed
+          (check/quick-check 1 (check-prop/for-all [] true))
+          unsupported
+          (try
+            (check/quick-check 20 (constantly true) :max-size 20)
+            nil
+            (catch Throwable error error))]
+      (support/check!
+       context "quick-check projects only truthful portable runner evidence"
+       (and (:pass? passing)
+            (= true (:result passing))
+            (= 20 (:num-tests passing))
+            (= 20260903 (:seed passing))
+            (= :passed (get-in passing [:hegel/result :status]))
+            (false? (:pass? failing))
+            (= false (:result failing))
+            (= 20260904 (:seed failing))
+            (vector? (:fail failing))
+            (= [0] (get-in failing [:shrunk :smallest]))
+            (= :failed (get-in failing [:hegel/result :status]))
+            (integer? (:seed generated-seed))
+            (not (neg? (:seed generated-seed)))
+            (= ::check/unsupported-option (:type (ex-data unsupported)))
+            (= :max-size (:option (ex-data unsupported))))))))
 
 (defn test-check-portable-programs [context]
   (let [report (transducer-smoke/qualify!)]
