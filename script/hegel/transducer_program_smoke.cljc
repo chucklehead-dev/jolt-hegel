@@ -1,7 +1,8 @@
 (ns hegel.transducer-program-smoke
   "Portable generated transducer programs shared by every host smoke."
   (:require [hegel.check.generators :as gen]
-            [hegel.core :as h]))
+            [hegel.core :as h]
+            [hegel.host :as host]))
 
 (defn- increment-number [value]
   (if (number? value) (inc value) value))
@@ -112,17 +113,43 @@
     (map-indexed (fn [_ item] item))
     (action->xf action)))
 
+(defn- evaluate-route [route values actions thunk]
+  (host/try-catch-all
+   (thunk)
+   error
+   (do
+     ;; The corpus is bounded generated data, so this diagnostic is safe to
+     ;; retain and makes otherwise opaque experimental-host failures useful.
+     (println "FAIL portable transducer route"
+              (pr-str {:route route :values values :actions actions}))
+     (throw error))))
+
+(defn- route-results [values actions xf]
+  (let [routes
+        {:sequence (evaluate-route :sequence values actions
+                                   #(vec (sequence xf values)))
+         :transduce (evaluate-route :transduce values actions
+                                    #(transduce xf conj [] values))
+         :into (evaluate-route :into values actions
+                               #(into [] xf values))}]
+    ;; jank does not yet expose clojure.core/eduction. Its qualification still
+    ;; compares the direct sequence program with three independent transducer
+    ;; execution paths; other hosts additionally qualify eduction.
+    #?(:jank routes
+       :default
+       (assoc routes :eduction
+              (evaluate-route :eduction values actions
+                              #(vec (eduction xf values)))))))
+
 (defn- require-agreement! [values actions xf-for-action]
   (let [xf (apply comp (map xf-for-action actions))
-        expected (vec (reduce action->seq values actions))]
-    (when-not (= expected
-                 (vec (sequence xf values))
-                 (vec (eduction xf values))
-                 (transduce xf conj [] values)
-                 (into [] xf values))
+        expected (evaluate-route :direct-sequence values actions
+                                 #(vec (reduce action->seq values actions)))
+        results (route-results values actions xf)]
+    (when-not (every? #(= expected %) (vals results))
       (throw (ex-info "generated transducer program disagrees"
                       {:values values :actions actions
-                       :expected expected})))))
+                       :expected expected :routes results})))))
 
 (defn qualify!
   "Run the portable semantic property and its planted indexed-transform control."
