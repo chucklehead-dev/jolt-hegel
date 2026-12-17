@@ -35,6 +35,9 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
   upstream invariant namespace through the three façade requires, prepares its
   Java implementation, runs selected deterministic specs, and qualifies
   original/minimized evidence with a replayed remove-as-add control.
+- Qualify `quick-check` against Writ's pinned, source-derived rewrite rule,
+  ground-term, and model checks. A deliberately unsound rule must minimize, and
+  a fresh process must reproduce the same-seed report.
 - Keep event and stateful ratio coverage usable on jank without depending on
   its currently unimplemented `clojure.core/rationalize` stub.
 - Qualify the Writ law seam against pinned Cognitive Hydraulics and writ-vs-tdd

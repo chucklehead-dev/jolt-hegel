@@ -136,6 +136,13 @@ vectors and the integer boundary, and reproduce its original and smallest
 arguments from the same seed. This qualifies the runner projection separately
 from the upstream implementation laws.
 
+The pinned Writ façade pilot performs the same exact-require adaptation on
+Writ's real structural-rule and normalizer checks. Correct rewrite rules,
+`ground-check`, and `model-check` must pass; a deliberately unsound count rule
+must return a minimized counterexample. A fresh process repeats the checks and
+compares the same-seed report, exercising Writ's actual consumption of
+`:pass?`, numeric seeds, and `[:shrunk :smallest]`.
+
 This is based on the upstream
 [JVM property](https://github.com/clojure/clojure/blob/master/test/clojure/test_clojure/transducers.clj)
 and its

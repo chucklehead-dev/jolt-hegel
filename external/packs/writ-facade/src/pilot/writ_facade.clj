@@ -1,0 +1,43 @@
+(ns pilot.writ-facade
+  (:require [clojure.edn :as edn]
+            [pilot.runner :as runner]
+            [writ.prove.rewrite :as rewrite]
+            [writ.prove.rewrite.rules :as rules]))
+
+(def correct-rule
+  (first (filter #(= 'count-cons (first %)) rules/pattern-rules)))
+
+(def broken-rule
+  (assoc correct-rule 0 'bad-count-cons 2 [:lit 0]))
+
+(defn qualify! []
+  (let [correct (rules/check-rule correct-rule 80 20260930)
+        broken (rules/check-rule broken-rule 80 20260931)
+        ground (rewrite/ground-check 80 20260932)
+        model (rewrite/model-check 80 20260933)]
+    (runner/require! :writ-facade
+                     (and (:ok correct)
+                          (false? (:ok broken))
+                          (vector? (:counterexample broken))
+                          (:ok ground)
+                          (:ok model))
+                     {:correct correct :broken broken
+                      :ground ground :model model})
+    {:correct correct :broken broken :ground ground :model model}))
+
+(defn -main [mode output]
+  (runner/check-pins! :writ-facade)
+  (let [path (str output "/writ-facade.edn")
+        report (assoc (qualify!)
+                      :source-sha256
+                      (System/getenv "PILOT_WRIT_FACADE_SOURCE_SHA256"))
+        encoded (pr-str report)]
+    (case mode
+      "run" (spit path encoded)
+      "replay"
+      (runner/require! :writ-facade (= (edn/read-string (slurp path)) report)
+                       {:kind :same-seed-requalification-mismatch
+                        :expected (edn/read-string (slurp path))
+                        :actual report})
+      (throw (ex-info "Expected run or replay" {:mode mode})))
+    (println "PASS Writ rewrite checks through test.check façade" mode)))

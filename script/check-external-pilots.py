@@ -160,9 +160,39 @@ def prepare_regal_generator(jolt, env, preparation_log):
     env['PILOT_REGAL_GENERATOR_SHA256'] = hashlib.sha256(source.read_bytes()).hexdigest()
 
 
+def prepare_writ_facade(jolt, env, preparation_log):
+    """Run pinned Writ rewrite checks with only their test.check requires changed."""
+    pack = ROOT / 'external/packs/writ-facade'
+    classpath = resolve_classpath(jolt, pack, env, preparation_log)
+    writ_src = next((Path(p) for p in classpath
+                     if 'github.com_casselc_writ' in p and Path(p).name == 'src'), None)
+    if not writ_src:
+        raise SystemExit('cannot locate pinned Writ Git source for façade pilot')
+    files = ['writ/prove/rewrite/rules.clj', 'writ/prove/rewrite.clj']
+    replacements = {
+        '[clojure.test.check :as tc]': '[hegel.check :as tc]',
+        '[clojure.test.check.generators :as gen]':
+        '[hegel.check.generators :as gen]',
+        '[clojure.test.check.properties :as prop]':
+        '[hegel.check.properties :as prop]'}
+    digests = []
+    for relative in files:
+        source = writ_src / relative
+        text = source.read_text()
+        for old, new in replacements.items():
+            if text.count(old) != 1:
+                raise SystemExit(f'expected exactly one Writ require in {relative}: {old}')
+            text = text.replace(old, new)
+        destination = pack / 'target/patched-source' / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(text)
+        digests.append(hashlib.sha256(source.read_bytes()).hexdigest())
+    env['PILOT_WRIT_FACADE_SOURCE_SHA256'] = ':'.join(digests)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--pack', choices=['all', 'regal', 'instaparse', 'yyjson', 'relatum', 'writ', 'writ-ecosystem', 'newsroom'], default='all')
+    parser.add_argument('--pack', choices=['all', 'regal', 'instaparse', 'yyjson', 'relatum', 'writ', 'writ-facade', 'writ-ecosystem', 'newsroom'], default='all')
     parser.add_argument('--output', type=Path, default=ROOT / 'target/external-pilot')
     parser.add_argument('--timeout', type=int, default=240)
     args = parser.parse_args()
@@ -194,13 +224,15 @@ def main():
     env.pop('HEGEL_CACHE_DIR', None)
     env.pop('HEGEL_PROJECT_ROOT', None)
     records = []
-    packs = ['regal', 'instaparse', 'yyjson', 'relatum', 'writ', 'writ-ecosystem', 'newsroom'] if args.pack == 'all' else [args.pack]
+    packs = ['regal', 'instaparse', 'yyjson', 'relatum', 'writ', 'writ-facade', 'writ-ecosystem', 'newsroom'] if args.pack == 'all' else [args.pack]
     if 'regal' in packs:
         prepare_regal_generator(jolt, env, preparation_log)
     if 'relatum' in packs:
         prepare_relatum_spec(jolt, env, preparation_log)
     if 'writ' in packs:
         prepare_ensemble_spec(jolt, env, preparation_log)
+    if 'writ-facade' in packs:
+        prepare_writ_facade(jolt, env, preparation_log)
     if 'writ-ecosystem' in packs:
         prepare_writ_ecosystem_specs(jolt, env, preparation_log)
     if 'newsroom' in packs:
