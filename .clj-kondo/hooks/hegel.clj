@@ -48,3 +48,30 @@
   ordinary Clojure definitions without interpreting type syntax as code."
   [_]
   {:node (api/list-node [(api/token-node 'comment)])})
+
+(defn vibe-for-all
+  "Expose (for-all opts [binding generator ...] body) to clj-kondo as the
+  function over a keyword binding map that the real macro builds."
+  [{:keys [node]}]
+  (let [[_ opts bindings & body] (:children node)
+        pairs (partition 2 (:children bindings))
+        property (api/list-node
+                  (list* (api/token-node 'fn)
+                         (api/vector-node
+                          [(api/map-node [(api/keyword-node :keys)
+                                          (api/vector-node (map first pairs))])])
+                         ;; A property may ignore some generated inputs.
+                         [(api/list-node
+                           (list* (api/token-node 'let)
+                                  (api/vector-node [(api/token-node '_)
+                                                    (api/vector-node (map first pairs))])
+                                  body))]))]
+    {:node
+     (api/list-node
+      (list* (api/list-node
+              [(api/token-node 'fn)
+               (api/vector-node [(api/token-node '_opts) (api/token-node '&)
+                                 (api/token-node '_generators)])
+               property])
+             opts
+             (map second pairs)))}))
