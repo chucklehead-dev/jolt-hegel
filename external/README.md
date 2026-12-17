@@ -45,6 +45,7 @@ relabeling an old replay blob.
 | Writ rewrite backend | Unchanged pinned Writ rewrite rules, ground terms, and runtime model; compare semantic outcomes under JVM test.check and Jolt/Hegel | Replace `count-cons` with the constant zero and require both engines to shrink it to `1` versus `0` |
 | Ensemble life machine | Pinned real target behind a mechanical migration of the application-owned retired `machine`; exercise five events, default keeps, and facade-supplied coverage | Let `Mail` incorrectly revive a dead process |
 | Ensemble life laws | Mechanically migrated application-owned laws over finite `Life × Event` ADTs; automatically derive both constructor generators, exhaust all 20 pairs independently, and require both implication paths | The same revival mutation violates the original wake law and shrinks to `Dead + Mail` |
+| Ensemble repeated-name matching | Pinned application-owned Writ law over one shared Malli domain, run under JVM test.check and Jolt/Hegel; explicit runtime-target evidence covers equal and unequal binder pairs without claiming a static proof of the recursive matcher | Overwrite the earlier binding instead of rejecting two different values for the same name |
 | Ensemble actor behaviour | Writ routes a real gen-server through start → hibernate → wake → stop; Hegel derives initial states and brackets every candidate with fixture cleanup; Writ validates the observed trace and wake-state law | Wake the real actor but report its stale pre-nap value |
 | Newsroom application laws | Three unchanged application-owned laws cover URL normalization, implication non-vacuity, and ordered deduplication over derived list binders; real assumed helpers execute while their contracts remain the ordinary Writ check's responsibility | Replace `canonical-url` with identity; also preserve Hegel's discovery that the unbounded calendar law exceeds its four-digit-year implementation domain |
 | Cognitive Hydraulics decision law | Pinned `max-priority-wins` law; a test.check-style Hegel generator deliberately reaches both sides of its distinct-and-ordered implication | Select the first proposal instead of the proposal with maximum priority |
@@ -64,6 +65,16 @@ before its rewrite namespaces load. CI runs the exact same Writ source once in
 each process and compares only pass/fail and minimized semantic meaning—not
 engine-specific random streams, trial counts, or shrink paths. Hegel run/replay
 also verifies fixed-seed requalification in a fresh process.
+
+Ensemble's repeated-name matcher is the runtime-target qualification case. The
+pack mechanically copies the pinned `ensemble.match-spec` and runs its original
+`a-repeated-name-rejects-different-elements` law; it does not restate the law in
+Hegel. Writ cannot statically qualify the recursive matcher today, so both
+generated backends use explicit `:target-mode :runtime`, and their provenance
+must say that target source was not checked. Writ still owns the proposition,
+binder validation, semantic-path coverage, and verdict. Equal inputs make the
+implication false, unequal inputs exercise its conclusion, and the planted
+merge-overwrite defect must shrink to a schema-valid, replayable unequal pair.
 
 The JSON identity contract deliberately excludes floats, BigDecimal, ratios,
 sets and keyword keys. Their normalization and numeric semantics need separate
