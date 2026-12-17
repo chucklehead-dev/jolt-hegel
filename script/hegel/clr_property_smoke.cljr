@@ -4,6 +4,7 @@
             [hegel.abi :as abi]
             [hegel.clojure-test :as ht]
             [hegel.core :as h]
+            [hegel.ffi :as hffi]
             [hegel.generator :as g]
             [hegel.report :as report]
             [hegel.stateful :as hs]
@@ -151,7 +152,16 @@
               {:result result :observed @observed})))
 
 (defn- check-portable-transducer-programs! []
-  (let [report (transducer-smoke/qualify!)]
+  (let [max-uint64 18446744073709551615N
+        combined (hffi/label-combine! [max-uint64 9223372036854775808N])
+        recombined (hffi/label-combine! [combined 1])
+        report (transducer-smoke/qualify!)]
+    (require! "unsigned composite labels remain reusable"
+              (and (integer? combined)
+                   (<= 0 combined max-uint64)
+                   (integer? recombined)
+                   (<= 0 recombined max-uint64))
+              {:combined combined :recombined recombined})
     (require! "portable generated transducer programs"
               (transducer-smoke/passed? report)
               report)

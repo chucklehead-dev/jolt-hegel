@@ -117,12 +117,12 @@
   (host/try-catch-all
    (thunk)
    error
-   (do
-     ;; The corpus is bounded generated data, so this diagnostic is safe to
-     ;; retain and makes otherwise opaque experimental-host failures useful.
-     (println "FAIL portable transducer route"
-              (pr-str {:route route :values values :actions actions}))
-     (throw error))))
+   (throw (ex-info "portable transducer route failed"
+                   {:type ::route-error
+                    :hegel/origin "transducer-program/route-error"
+                    :route route
+                    :values values
+                    :actions actions}))))
 
 (defn- route-results [values actions xf]
   (let [routes
