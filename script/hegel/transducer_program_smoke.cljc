@@ -116,7 +116,7 @@
 (defn- evaluate-route [route values actions thunk]
   (host/try-catch-all
    (thunk)
-   error
+   _error
    (throw (ex-info "portable transducer route failed"
                    {:type ::route-error
                     :hegel/origin "transducer-program/route-error"

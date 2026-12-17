@@ -20,7 +20,7 @@
             :task (exec 'hegel.abi-check/-main)}
   corpus-test {:extra-paths ["test"]
                :task ((requiring-resolve 'hegel.corpus-contract-runner/-main))}
-  test {:extra-paths ["test"]
+  test {:extra-paths ["test" "script"]
         ;; Development-only: Malli remains optional for consumers.
         :extra-deps {metosin/malli {:mvn/version "0.20.4"}}
         ;; Capture task arguments before resolving the entrypoint, and forward
