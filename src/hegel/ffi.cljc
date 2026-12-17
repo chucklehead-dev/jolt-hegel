@@ -1469,7 +1469,7 @@
            ;; The CLR bridge returns uint64 as System.UInt64. Canonicalize it
            ;; before a larger composite generator reuses the label; otherwise
            ;; a high-bit value is later coerced through Int64 and overflows.
-           #?(:cljr (bigint value)
+           #?(:cljr (System.Numerics.BigInteger/Parse (str value))
               :default
               (if (neg? value) (+ 18446744073709551616N value) value)))
          (finally (backend/free data)))))))
