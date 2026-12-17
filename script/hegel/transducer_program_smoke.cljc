@@ -126,20 +126,20 @@
 
 (defn- route-results [values actions xf]
   (let [routes
-        {:sequence (evaluate-route :sequence values actions
-                                   #(vec (sequence xf values)))
-         :transduce (evaluate-route :transduce values actions
+        {:transduce (evaluate-route :transduce values actions
                                     #(transduce xf conj [] values))
          :into (evaluate-route :into values actions
                                #(into [] xf values))}]
-    ;; jank does not yet expose clojure.core/eduction. Its qualification still
-    ;; compares the direct sequence program with three independent transducer
-    ;; execution paths; other hosts additionally qualify eduction.
+    ;; jank does not yet implement clojure.core/sequence or expose eduction.
+    ;; Its qualification still compares the direct sequence program with two
+    ;; independent transducer execution paths; other hosts qualify both APIs.
     #?(:jank routes
        :default
-       (assoc routes :eduction
-              (evaluate-route :eduction values actions
-                              #(vec (eduction xf values)))))))
+       (assoc routes
+              :sequence (evaluate-route :sequence values actions
+                                        #(vec (sequence xf values)))
+              :eduction (evaluate-route :eduction values actions
+                                        #(vec (eduction xf values)))))))
 
 (defn- require-agreement! [values actions xf-for-action]
   (let [xf (apply comp (map xf-for-action actions))

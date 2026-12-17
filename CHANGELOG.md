@@ -14,7 +14,8 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 - Carry test.check's deprecated positive/negative integer aliases with explicit
   fixed domains, and qualify them with portable generated transducer programs
   compared across sequence, `sequence`, `eduction`, `transduce`, and `into`
-  execution (four paths on jank, which currently lacks `eduction`).
+  execution (direct sequence semantics, `transduce`, and `into` on jank, whose
+  `sequence` remains a stub and which currently lacks `eduction`).
 - Qualify the Writ law seam against pinned Cognitive Hydraulics and writ-vs-tdd
   source specs. The pilots exercise implication non-vacuity, recursive tagged
   expressions, and compiler/evaluator composition, with planted defects and

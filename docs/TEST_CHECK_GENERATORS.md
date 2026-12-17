@@ -56,9 +56,10 @@ composition.
 The maintained generator suite adapts Clojure's generative transducer test into
 portable data: integer inputs plus vectors of tagged operations. Each program
 is interpreted independently as a sequence pipeline and as `sequence`,
-`eduction`, `transduce`, and `into` execution. jank currently lacks
-`clojure.core/eduction`, so its shared smoke compares the other four paths;
-the JVM, Jolt, Babashka, and ClojureCLR qualify all five. Coverage requires every
+`eduction`, `transduce`, and `into` execution. jank currently lacks `eduction`
+and its `sequence` implementation is still a stub, so its shared smoke compares
+direct sequence semantics with `transduce` and `into`; the JVM, Jolt, Babashka,
+and ClojureCLR qualify all five. Coverage requires every
 operation plus high-risk partition/index/termination orderings to occur. A
 planted indexed-transform defect must fail, shrink, and reproduce.
 
