@@ -6,6 +6,7 @@
             [hegel.core :as h]
             [hegel.ffi :as hffi]
             [hegel.generator :as g]
+            [hegel.install.backend :as install-backend]
             [hegel.report :as report]
             [hegel.stateful :as hs]
             [hegel.transducer-program-smoke :as transducer-smoke]))
@@ -212,6 +213,40 @@
               (and (:passed? stateful-result) (pos? @steps))
               {:result stateful-result :steps @steps})))
 
+(defn- check-installer-cache-replacement! []
+  (let [directory (System.IO.Path/Combine
+                   (System.IO.Path/GetTempPath)
+                   (str "jolt-hegel-clr-install-" (random-uuid)))
+        staged (System.IO.Path/Combine directory "libhegel.download")
+        target (System.IO.Path/Combine directory "libhegel.current")]
+    (System.IO.Directory/CreateDirectory directory)
+    (try
+      (System.IO.File/WriteAllText staged "verified-new-library")
+      (System.IO.File/WriteAllText target "verified-old-library")
+      (require! "CLR installer replaces a restored older native cache entry"
+                (and (install-backend/rename-file! staged target)
+                     (= "verified-new-library"
+                        (System.IO.File/ReadAllText target))
+                     (not (System.IO.File/Exists staged)))
+                {:staged staged :target target})
+      (System.IO.File/WriteAllText target "still-good-library")
+      (let [error (try
+                    (install-backend/rename-file! staged target)
+                    nil
+                    (catch System.Exception error error))]
+        (require! "CLR installer preserves its target when publication fails"
+                  (and (some? error)
+                       (= "still-good-library"
+                          (System.IO.File/ReadAllText target)))
+                  {:error error :staged staged :target target}))
+      (finally
+        (when (System.IO.File/Exists staged)
+          (System.IO.File/Delete staged))
+        (when (System.IO.File/Exists target)
+          (System.IO.File/Delete target))
+        (when (System.IO.Directory/Exists directory)
+          (System.IO.Directory/Delete directory))))))
+
 (defn -main [& _]
   (let [value (h/sample 1 (g/grammar
                          {:start :some-rule
@@ -232,4 +267,5 @@
   (check-temporal-generators!)
   (check-portable-transducer-programs!)
   (check-pools-and-stateful!)
+  (check-installer-cache-replacement!)
   (println "PASS CLR shared semantic smoke"))

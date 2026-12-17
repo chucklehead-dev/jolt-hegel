@@ -12,6 +12,9 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 - Upgrade to libhegel 0.53.7, retaining the unchanged 0.53.6 C ABI while
   qualifying improved disjoint-range integer shrinking, fewer redundant shrink
   executions, and more efficient, UTC-date-stable observation-file output.
+- Let ClojureCLR safely replace an older checksum-verified native cache entry,
+  and scope CI fallback caches to one libhegel ABI/version so upgrades do not
+  restore an unusable previous engine before downloading the current asset.
 - Add `hegel.check.results/Result` with first-failure and minimized
   `:result-data` projections, including exception evidence.
 - Qualify Writ's new property-backend seam without rewriting its source. Its

@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/jank.yml'
+      - '.github/actions/cache-libhegel/**'
       - 'bb.edn'
       - 'resources/hegel/abi.edn'
       - 'script/hegel/**'
