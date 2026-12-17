@@ -1459,19 +1459,21 @@
            data (backend/alloc (max 1 (* 8 (count labels))))]
        (try
          (doseq [[index label] (map-indexed vector labels)]
-           (backend/write-value data :int64 (* 8 index)
-                                (long (if (> label 9223372036854775807N)
-                                        (- label 18446744073709551616N)
-                                        #?(:cljr (System.Convert/ToInt64 label)
-                                           :default label)))))
+           #?(:cljr
+              ;; The managed bridge preserves ulong bits through ToUInt64;
+              ;; avoid routing high-bit labels through signed Int64.
+              (backend/write-value data :uint64 (* 8 index) label)
+              :default
+              (backend/write-value data :int64 (* 8 index)
+                                   (long (if (> label 9223372036854775807N)
+                                           (- label 18446744073709551616N)
+                                           label)))))
          (let [value (call-out! backend/null :label-combine :uint64
                        #(c-label-combine backend/null data (count labels) %))]
-           ;; The CLR bridge returns uint64 as System.UInt64. Canonicalize it
-           ;; before a larger composite generator reuses the label; otherwise
-           ;; a high-bit value is later coerced through Int64 and overflows.
-           #?(:cljr (System.Numerics.BigInteger/Parse (str value))
-              :default
-              (if (neg? value) (+ 18446744073709551616N value) value)))
+           #?(:cljr value
+              :default (if (neg? value)
+                         (+ 18446744073709551616N value)
+                         value)))
          (finally (backend/free data)))))))
 
 (defn settings-set-test-location! [ctx settings {:keys [file line namespace name]}]
