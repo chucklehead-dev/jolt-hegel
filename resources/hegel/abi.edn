@@ -1,11 +1,11 @@
 {:schema-version 1,
  :library
  {:name "libhegel",
-  :version "0.53.6",
+  :version "0.53.7",
   :header
   {:repository "hegeldev/hegel",
-   :tag "libhegel/0.53.6",
-   :commit "852c07bba663c688d7985ff7af62833fb0d91eb7",
+   :tag "libhegel/0.53.7",
+   :commit "2ad1e55bee02c728ee5619f12bb61673d67e978b",
    :path "libhegel/include/hegel.h"}},
  :types
  {:hegel/run-result {:kind :opaque},

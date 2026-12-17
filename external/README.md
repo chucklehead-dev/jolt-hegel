@@ -5,8 +5,8 @@ public APIs. The packs cover EQL, Regal, Instaparse and yyjson-jolt, Relatum ope
 law checks, and Writ integrations over Ensemble, Newsroom,
 cognitive-hydraulics, and writ-vs-tdd, all at the exact
 commits in [targets.edn](targets.edn). Normal Hegel consumers do not resolve
-these dependencies. The current pilot uses official Jolt 0.8.34 and libhegel
-0.53.6; Linux amd64 and macOS arm64 have dedicated CI jobs. yyjson builds its
+these dependencies. The current pilot uses official Jolt 0.8.35 and libhegel
+0.53.7; Linux amd64 and macOS arm64 have dedicated CI jobs. yyjson builds its
 vendored C library with `cc`; Windows is outside this pilot's target contract.
 
 From the repository root, with Jolt on PATH and Python 3 installed:

@@ -23,15 +23,17 @@ to enumerate.
 
 | Host | Status |
 | --- | --- |
-| Jolt 0.8.1+ | Supported. Jolt 0.8.32 is the primary CI target on Linux x86_64, Windows x86_64, and macOS arm64. |
+| Jolt 0.8.1+ | Supported. Jolt 0.8.35 is the primary CI target on Linux x86_64, Windows x86_64, and macOS arm64. |
 | FFI-capable Babashka 1.13.220+ | Supported on the same platform matrix. Linux `-static` builds do not include the required FFI support. |
 | JVM Clojure on JDK 25+ | Supported on the same platform matrix. |
 | jank | Experimental on Linux x86_64 and macOS arm64. |
 | ClojureCLR 1.12.6 on .NET 8 | Experimental on Linux, Windows, and macOS. |
 
-The supported hosts call the same libhegel 0.53.6 C ABI through `jolt.ffi` or
-`babashka.ffi`. The experimental ports reuse the shared implementation, but
-their focused CI suites are not yet the supported release contract.
+Current source calls the libhegel 0.53.7 C ABI through `jolt.ffi` or
+`babashka.ffi`. The published v0.10.0 pin below targets libhegel 0.53.6; use
+the matching installer from whichever source revision you select. The
+experimental ports reuse the shared implementation, but their focused CI
+suites are not yet the supported release contract.
 
 ## Install
 

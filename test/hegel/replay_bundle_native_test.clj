@@ -29,7 +29,7 @@
      :options {:stateful-step-count (:stateful-step-count fixture) :verbosity :quiet}
      :failures [(select-keys fixture [:origin :reproduction-blob])]}))
 
-(def step-bundle (fixture-bundle "0.53.6"))
+(def step-bundle (fixture-bundle "0.53.7"))
 
 (defn- step-property [_]
   (hs/run! {:initial-state {:count 0}
@@ -90,7 +90,7 @@
                   hffi/context-new! forbidden hffi/run-start! forbidden]
       ;; A matching blob encoding does not establish compatibility across releases.
       (is (= [{:path [:libhegel-version] :source :bundle
-               :expected "0.53.6" :actual "0.51.6"}]
+               :expected "0.53.7" :actual "0.51.6"}]
              (:mismatches (h/replay-bundle! provenance (fixture-bundle "0.51.6") property))))
       (is (empty? @calls))
       (doseq [[path changed] [[[:hegel-sha] "abcdef0123456789abcdef0123456789abcdef01"]

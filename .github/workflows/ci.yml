@@ -23,19 +23,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download libhegel/0.53.6 --repo hegeldev/hegel \
+          gh release download libhegel/0.53.7 --repo hegeldev/hegel \
             --pattern hegel.h --pattern libhegel-linux-amd64.so --dir "$RUNNER_TEMP"
           cd "$RUNNER_TEMP"
           echo '4ddd44a5dea2b1770e35869b75af0dd5faa5341eb6f6fd06fa71141234f1118e  hegel.h' | sha256sum -c -
-          echo '30706b6e9d98a03ac1a5e3c68b1e298290bc98eb65661bba4fa53644abadc533  libhegel-linux-amd64.so' | sha256sum -c -
+          echo '765bdc34e5155bf09ccd73dd66c984c126d5a46a336a76e9d5f0f0deedb4d770  libhegel-linux-amd64.so' | sha256sum -c -
           cc -std=c99 -Wall -Wextra -Werror -I. "$GITHUB_WORKSPACE/script/hegel/candidate_contract_053.c" \
             ./libhegel-linux-amd64.so -o candidate-contract
           ./candidate-contract
       - uses: ./.github/actions/setup-jolt
         with:
-          version: '0.8.32'
-          asset: jolt-v0.8.32-x86_64-linux.tar.gz
-          sha256: 947c850f1b8ba3a6b15da8f9584f411729107f30c190738193897289d22bca21
+          version: '0.8.35'
+          asset: jolt-v0.8.35-x86_64-linux.tar.gz
+          sha256: 774b9df94720c9949cd8c3a4587c620b8d18098df4c29ff9a61dbb41f49e620f
       - name: Drive Hegel output through a Jolt callback and a native callback pointer
         run: |
           cd "$RUNNER_TEMP"
@@ -190,31 +190,31 @@ jobs:
             name: Linux x86_64
             runner: ubuntu-24.04
             shell: bash
-            # Official jolt-lang/jolt v0.8.32, source commit
-            # 220082caa0b27c021ee35857fdaf09226e38a54e.
-            jolt-version: 0.8.32
-            jolt-asset: jolt-v0.8.32-x86_64-linux.tar.gz
-            jolt-sha256: 947c850f1b8ba3a6b15da8f9584f411729107f30c190738193897289d22bca21
+            # Official jolt-lang/jolt v0.8.35, source commit
+            # 5d43e75303f1af5c13b3c08f7488d17af2dfb34c.
+            jolt-version: 0.8.35
+            jolt-asset: jolt-v0.8.35-x86_64-linux.tar.gz
+            jolt-sha256: 774b9df94720c9949cd8c3a4587c620b8d18098df4c29ff9a61dbb41f49e620f
           - runtime: Jolt
             host: jolt
             name: Windows x86_64
             runner: windows-2022
             shell: pwsh
-            # Official jolt-lang/jolt v0.8.32, source commit
-            # 220082caa0b27c021ee35857fdaf09226e38a54e.
-            jolt-version: 0.8.32
-            jolt-asset: jolt-v0.8.32-x86_64-windows.zip
-            jolt-sha256: 9f387f8a05f54533540cbd05745032785157555ed11508234e30f8a4043bd50b
+            # Official jolt-lang/jolt v0.8.35, source commit
+            # 5d43e75303f1af5c13b3c08f7488d17af2dfb34c.
+            jolt-version: 0.8.35
+            jolt-asset: jolt-v0.8.35-x86_64-windows.zip
+            jolt-sha256: 4e638706ff89b4b0fd6c56932ab3654a1907e597a40c1008608505f663703a4a
           - runtime: Jolt
             host: jolt
             name: macOS arm64
             runner: macos-26
             shell: bash
-            # Official jolt-lang/jolt v0.8.32, source commit
-            # 220082caa0b27c021ee35857fdaf09226e38a54e.
-            jolt-version: 0.8.32
-            jolt-asset: jolt-v0.8.32-aarch64-macos.tar.gz
-            jolt-sha256: 97cc4227b6fe2b61a6f6fb0bb3e39d75baf0d2473f411ead00d87d9244cd09e5
+            # Official jolt-lang/jolt v0.8.35, source commit
+            # 5d43e75303f1af5c13b3c08f7488d17af2dfb34c.
+            jolt-version: 0.8.35
+            jolt-asset: jolt-v0.8.35-aarch64-macos.tar.gz
+            jolt-sha256: d451ed3738211fd3c03f8cf1cdbf20eaa6d5b6779ec39b6adfc023dc04807b41
           # Keep the declared compatibility floor executable without making it
           # the primary cross-platform runtime. This row runs every existing
           # Jolt gate below, including the Linux-only relocated consumer.
@@ -398,7 +398,7 @@ jobs:
           clojure -J--enable-native-access=ALL-UNNAMED -M:published:development -m reference.java-clojure-test
 
       - name: Run shared reference contracts on Jolt
-        if: matrix.jolt-version == '0.8.32' && runner.os == 'Linux'
+        if: matrix.jolt-version == '0.8.35' && runner.os == 'Linux'
         env:
           REFERENCE_HEGEL_SHA: ${{ github.sha }}
         run: jolt -Scp src:resources:test/reference/src -m reference.ffi
@@ -433,14 +433,14 @@ jobs:
 
       - name: Build and relocate standalone resource consumer (Jolt Linux)
         if: matrix.host == 'jolt' && runner.os == 'Linux'
-        run: bash script/check-standalone-resources.sh ${{ matrix.jolt-version == '0.8.32' && '--shared-cache' || '' }}
+        run: bash script/check-standalone-resources.sh ${{ matrix.jolt-version == '0.8.35' && '--shared-cache' || '' }}
 
       - name: Check consumer edits and compiler diagnostics
-        if: matrix.jolt-version == '0.8.32' && runner.os == 'Linux'
+        if: matrix.jolt-version == '0.8.35' && runner.os == 'Linux'
         run: bash script/check-jolt-consumer.sh
 
       - name: Verify Windows Maven cache root from a warm consumer
-        if: matrix.jolt-version == '0.8.32' && runner.os == 'Windows'
+        if: matrix.jolt-version == '0.8.35' && runner.os == 'Windows'
         working-directory: test/consumer
         run: |
           function Test-ConsumerCache($cacheHome) {
@@ -461,7 +461,7 @@ jobs:
           jolt -A:test -m consumer.smoke
 
       - name: Acquire native package and check supported static relocation (current Jolt)
-        if: matrix.host == 'jolt' && matrix.jolt-version == '0.8.32'
+        if: matrix.host == 'jolt' && matrix.jolt-version == '0.8.35'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash script/check-native-package.sh

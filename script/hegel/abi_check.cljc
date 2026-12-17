@@ -23,8 +23,8 @@
   (let [descriptor (abi/validate!)
         functions (abi/functions)
         descriptor-text (pr-str descriptor)]
-    (require! "descriptor identifies libhegel 0.53.6"
-              (= "0.53.6" (get-in descriptor [:library :version])))
+    (require! "descriptor identifies libhegel 0.53.7"
+              (= "0.53.7" (get-in descriptor [:library :version])))
     ;; Complete equality with the pinned header belongs to header-audit; this
     ;; portable backend gate deliberately retains its native coverage checks.
     (require! "descriptor retains 243 supported binding entries"

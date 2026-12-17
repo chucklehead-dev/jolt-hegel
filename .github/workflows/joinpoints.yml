@@ -73,7 +73,7 @@ jobs:
           bb -m hegel.install
           native="$HEGEL_CACHE_DIR/libhegel_c.so"
           test -f "$native"
-          echo "30706b6e9d98a03ac1a5e3c68b1e298290bc98eb65661bba4fa53644abadc533  $native" | sha256sum --check
+          echo "765bdc34e5155bf09ccd73dd66c984c126d5a46a336a76e9d5f0f0deedb4d770  $native" | sha256sum --check
           echo "HEGEL_LIBHEGEL_LIBRARY=$native" >> "$GITHUB_ENV"
       - name: Check actual manifest, compiler reports and runtime controls
         run: bash script/check-joinpoints.sh

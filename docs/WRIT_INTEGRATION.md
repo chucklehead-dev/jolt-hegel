@@ -13,7 +13,7 @@ The maintained Writ pilot answers two separate questions:
 ## Current qualified experiment
 
 The external pack uses the seam prototype from the `casselc/writ` fork at
-commit `c8a5d726855b71ab80ec043bcb627b4ce4fd3537` and Jolt 0.8.34. It checks the
+commit `591ca3877e9297df42bc6dda2e8ad7f6b4e57556` and Jolt 0.8.35. It checks the
 same counter under Writ's graph walker and jolt-hegel's type-state adapter. The
 correct implementation passes. A planted step from `[:High 95]` to invalid
 `[:High 96]` fails both; the deterministic run records the 23-command failing

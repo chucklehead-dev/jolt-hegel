@@ -6,6 +6,12 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+- Adopt Jolt 0.8.35 as the primary runtime. Its collector fix removes an
+  intermittent invalid-memory-reference failure observed in allocation-heavy
+  Writ qualification, and a focused pilot now runs with `JOLT_CHECK_HEAP=1`.
+- Upgrade to libhegel 0.53.7, retaining the unchanged 0.53.6 C ABI while
+  qualifying improved disjoint-range integer shrinking, fewer redundant shrink
+  executions, and more efficient, UTC-date-stable observation-file output.
 - Add `hegel.check.results/Result` with first-failure and minimized
   `:result-data` projections, including exception evidence.
 - Qualify Writ's new property-backend seam without rewriting its source. Its
@@ -75,7 +81,7 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
   `state-graph-explorer-plan`. Writ retains refinement classification, target
   resolution, edge-local landing checks, and structured target failures;
   jolt-hegel supplies generated sequences, shrinking, replay, coverage, and
-  outcome-only journals. The pinned Writ/Jolt 0.8.34 pilot qualifies both graph
+  outcome-only journals. The pinned Writ/Jolt 0.8.35 pilot qualifies both graph
   adapters against planted transition defects.
 
 ## [0.10.0] - 2026-12-15

@@ -1,7 +1,9 @@
 (ns hegel.libhegel-upgrade-test
-  "Focused libhegel v0.53.6 regression checks. Run only with the verified
+  "Focused libhegel v0.53.7 regression checks. Run only with the verified
   upgrade asset selected by HEGEL_LIBHEGEL_LIBRARY."
   (:require [clojure.edn :as edn]
+            [clojure.java.io :as io]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [hegel.core :as h]
             [hegel.ffi :as hffi]
@@ -12,7 +14,7 @@
 ;; Generated independently with the released C library and a one-rule state
 ;; machine. The native choices for this property still encode identically.
 (def ^:private step-51-blob
-  (:reproduction-blob (edn/read-string (host/resource-text "fixtures/hegel-0.53.6/step-51.edn"))))
+  (:reproduction-blob (edn/read-string (host/resource-text "fixtures/hegel-0.53.7/step-51.edn"))))
 
 (defn- step-51-machine []
   {:initial-state {:count 0}
@@ -182,7 +184,7 @@
         failure (first (:failures result))
         direct-52 (replay-step-51 52)
         direct-50 (replay-step-51 50)]
-    (testing "the recorded v0.53.6 seed produces the bounded property failure"
+    (testing "the recorded v0.53.7 seed produces the bounded property failure"
       (is (false? (:passed? result)))
       (is (= :failed (:status result)))
       (is (= step-51-blob (:reproduction-blob failure)))
@@ -256,6 +258,76 @@
     (is (= 5 final-value))
     (is (true? (:reproduced? failure)))
     (is (= :interesting (:status failure)))))
+
+(deftest integer-shrinking-clears-nonmonotonic-high-bits
+  (let [initial (atom nil)
+        result (h/run-test! {:test-cases 1
+                             ;; The released 0.53.7 engine draws 0x0fd277 for
+                             ;; this seed, then must cross a non-interesting
+                             ;; gap to minimize the low-byte predicate.
+                             :seed 2004
+                             :database ""
+                             :verbosity :quiet}
+                            (fn [_]
+                              (let [value (h/draw!
+                                           (g/integer 0 9223372036854775807))]
+                                (when (= 0x77 (mod value 256))
+                                  (swap! initial #(or % value))
+                                  (throw
+                                   (ex-info
+                                    "integer has the selected low byte"
+                                    {:hegel/origin
+                                     "hegel.libhegel-upgrade/nonmonotonic-integer"
+                                     :value value}))))))
+        failure (first (:failures result))
+        minimized (:value (ex-data (:exception failure)))]
+    (is (= 1036919 @initial))
+    (is (false? (:passed? result)))
+    (is (= "hegel.libhegel-upgrade/nonmonotonic-integer" (:origin failure)))
+    (is (= 0x77 minimized))
+    (is (true? (:reproduced? failure)))))
+
+(deftest observability-files-share-the-run-start-date-and-close-at-run-end
+  (let [directory (io/file "target" (str "observability-0537-" (random-uuid)))]
+    (is (.mkdirs directory))
+    (try
+      (let [result (h/run-test!
+                    {:test-cases 1 :seed 42 :database "" :verbosity :quiet
+                     :test-location
+                     {:file "libhegel_upgrade_test.clj" :line 1
+                      :namespace "hegel.libhegel-upgrade-test"
+                      :name "observability-disk-output"}
+                     :engine-observability {:directory (.getPath directory)}}
+                    (fn [_] true))
+            files (vec (.listFiles directory))
+            dated-files (filterv #(<= 10 (count (.getName %))) files)
+            by-suffix (into {} (map (fn [file]
+                                      [(subs (.getName file) 10) file]))
+                            dated-files)
+            info (some-> (get by-suffix "_info.jsonl") slurp str/trim)
+            cases (some-> (get by-suffix "_testcases.jsonl") slurp str/trim)
+            dates (map #(subs (.getName %) 0 10) dated-files)]
+        (is (:passed? result))
+        (is (= (count files) (count dated-files)))
+        (is (= #{"_info.jsonl" "_testcases.jsonl"} (set (keys by-suffix))))
+        (is (every? #(re-matches #"\d{4}-\d{2}-\d{2}" %) dates))
+        (is (= 1 (count (set dates))))
+        (is (str/includes? info "\"type\":\"info\""))
+        (is (str/includes? info "\"title\":\"Hegel Statistics\""))
+        (is (str/includes? cases "\"type\":\"test_case\""))
+        (is (every? #(str/includes?
+                      %
+                      "\"property\":\"hegel.libhegel-upgrade-test::observability-disk-output\"")
+                    [info cases]))
+        ;; Deleting immediately is an observable check that 0.53.7 released
+        ;; its cached observation handles when the run completed.
+        (is (every? #(.delete %) files))
+        (is (.delete directory)))
+      (finally
+        (doseq [file (or (.listFiles directory) [])]
+          (.delete file))
+        (when (.exists directory)
+          (.delete directory))))))
 
 (deftest raw-aggregate-time-and-datetime-preserve-nanoseconds
   (let [time-minimum {:hour 0 :minute 0 :second 0 :nanosecond 0}

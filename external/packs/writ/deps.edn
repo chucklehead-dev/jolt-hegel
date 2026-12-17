@@ -1,6 +1,6 @@
 {:paths ["target/migrated-spec" "src" "../../support"]
  :mvn/repos {"central" {:url "https://repo.maven.apache.org/maven2/"}}
- :jolt/min-version "0.8.34"
+ :jolt/min-version "0.8.35"
  :deps {io.github.chucklehead-dev/jolt-hegel {:local/root "../../.."}
         metosin/malli {:mvn/version "0.20.4"}
         io.github.casselc/writ

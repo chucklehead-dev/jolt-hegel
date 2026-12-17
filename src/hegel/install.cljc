@@ -17,31 +17,31 @@
 (def ^:private libhegel-assets
   {[:linux "amd64"]
    {:name "libhegel-linux-amd64.so"
-    :sha256 "30706b6e9d98a03ac1a5e3c68b1e298290bc98eb65661bba4fa53644abadc533"}
+    :sha256 "765bdc34e5155bf09ccd73dd66c984c126d5a46a336a76e9d5f0f0deedb4d770"}
 
    [:linux "arm64"]
    {:name "libhegel-linux-arm64.so"
-    :sha256 "2a1bb6b911af148ef4ca74aa7591b97da74d4b5b569a479fb9fddb2d9ba9b594"}
+    :sha256 "e1a82d5a8eefe73f423851f74c69368e5f146b18eac8f2d44abb9189c80d04a1"}
 
    [:darwin "arm64"]
    {:name "libhegel-darwin-arm64.dylib"
-    :sha256 "53ec08b53b66e2e56c2a739a0ffbdc386c114ea9a54b9718f48da960f8a09121"}
+    :sha256 "2f9fb57b0978d35dc50f9c92068d1107d8ed87d0da06be2154590a3ad0083821"}
 
    [:windows "amd64"]
    {:name "libhegel-windows-amd64.dll"
-    :sha256 "bc1fa9bc4e1089177d6e79263582b2c5ea021c6382da0b8af43a1f5871be3cb1"}
+    :sha256 "3cc91fe9b5ab2af098fe45fedfd5854db06f54e55f1b85447bccc27b5011c7c7"}
 
    [:windows "arm64"]
    {:name "libhegel-windows-arm64.dll"
-    :sha256 "b65073e0af4de419d6f1629ee98a2095e1894d1bc6e29329cfc6724b9642abd7"}})
+    :sha256 "0116bb88f6abd6966ff21902bfa910c267c8a75097ef5c049faf0bbd2d0b5de6"}})
 
 (def ^:private libhegel-static-assets
   {[:linux "amd64"] {:name "libhegel-linux-amd64.a"
-                     :sha256 "944b8b1663a8425562261b29286561a0458ba41f3182dbd22f0037b743f93a87"}
+                     :sha256 "86e52f1f660af063a0903a3e348ec3442bc61e4ae32da2afe08e5db3093e22eb"}
    [:linux "arm64"] {:name "libhegel-linux-arm64.a"
-                     :sha256 "9b69634e5b66ea23e00666393d59b8336b119c946c0f08e177fd73cada4cfa6b"}
+                     :sha256 "88989dff86dc9d7a0b24fe4f9d0c7a3b503b8aeffcd61304249ce3e7d1f04ba0"}
    [:darwin "arm64"] {:name "libhegel-darwin-arm64.a"
-                      :sha256 "fede8c9be3cc8909ec476d256b4c68bfa400550aec6fdc5e694a82c17794c8f7"}})
+                      :sha256 "86ef3a8673579665f62bfd9095ff0cd8c450682438325b69d98d29fcb68fd689"}})
 
 (def ^:private jolt? (= :jolt (host/runtime)))
 
@@ -333,6 +333,8 @@
 (defn -main [& arguments]
   #?(:cljr (run-cli arguments)
      :jank (run-cli arguments)
-     :jolt (run-cli arguments)
+     ;; Jolt's JVM compatibility helpers, including shell-backed architecture
+     ;; probing, can leave agent-pool threads alive after a CLI invocation.
+     :jolt (try (run-cli arguments) (finally (shutdown-agents)))
      :bb (run-cli arguments)
      :clj (try (run-cli arguments) (finally (shutdown-agents)))))

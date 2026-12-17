@@ -69,7 +69,7 @@ internal static class Program
             {
                 Ok("version", context, versionOut);
                 var versionPointer = (IntPtr)Bridge.ReadValue("pointer", versionOut);
-                Require("libhegel version", Bridge.ReadUtf8(versionPointer, checked((int)(ulong)Bridge.ReadValue("uint64", IntPtr.Add(versionOut, 8)))) == "0.53.6");
+                Require("libhegel version", Bridge.ReadUtf8(versionPointer, checked((int)(ulong)Bridge.ReadValue("uint64", IntPtr.Add(versionOut, 8)))) == "0.53.7");
             }
             finally
             {

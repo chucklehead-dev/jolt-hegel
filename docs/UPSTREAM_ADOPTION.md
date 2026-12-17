@@ -1,8 +1,23 @@
-# Jolt 0.8.32 qualification
+# Jolt 0.8.35 and libhegel 0.53.7 qualification
 
-The development matrix and v0.10.0 release target Jolt 0.8.32. The v0.9.1
-release used 0.8.31; v0.9.2 also used 0.8.32.
-The Linux minimum lane still targets 0.8.1.
+The development matrix targets Jolt 0.8.35 and libhegel 0.53.7. The Linux
+minimum lane still targets Jolt 0.8.1. Jolt 0.8.35 fixes weak-pair/ephemeron
+card marking that could otherwise produce intermittent invalid memory
+references in long, allocation-heavy suites; the focused Writ pilot therefore
+also runs under `JOLT_CHECK_HEAP=1`. The verifier is a diagnostic lane, not a
+recommended default for every suite, because it substantially increases run
+time.
+
+libhegel 0.53.7 keeps the 0.53.6 C header and ABI unchanged. It avoids
+redundant shrink executions, improves integer shrinking across disjoint ranges,
+writes observation files more efficiently, and keeps a run's observation file
+date stable across UTC midnight. Existing 0.53.6 replay fixtures remain
+historical, engine-pinned evidence; current qualification uses fresh 0.53.7
+fixtures rather than relabeling old blobs.
+
+[Jolt 0.8.35 changelog](https://github.com/jolt-lang/jolt/blob/v0.8.35/CHANGELOG.md) · [libhegel 0.53.7 changelog](https://github.com/hegeldev/hegel/blob/libhegel/0.53.7/libhegel/CHANGELOG.md)
+
+## Historical Jolt 0.8.32 qualification
 
 - **Native packages.** Use normal dependency resolution for first-use native
   acquisition. The explicit classpath printed by `jolt path` contains the
@@ -27,7 +42,7 @@ The Linux minimum lane still targets 0.8.1.
   0.8.32 warm samples ranged from 21.3 to 66.5 ms. This small workload gives
   a clearer signal for compilation than for steady-state execution.
 
-[Upstream changelog](https://github.com/jolt-lang/jolt/blob/v0.8.32/CHANGELOG.md)
+[Jolt 0.8.32 changelog](https://github.com/jolt-lang/jolt/blob/v0.8.32/CHANGELOG.md)
 
 ## Upstream changes adopted through v0.7.0
 
@@ -53,6 +68,9 @@ That release targets libhegel 0.53.2, Jolt 0.8.31 and Babashka
 | Hegel 0.53.4 made span-label ordering independent of label hashes. | Renaming a generator label no longer perturbs mutation selection through hash iteration. Seeds intentionally produce a one-time different sequence across this engine upgrade, so durable native replay remains version-pinned. |
 | Hegel 0.53.5 corrected statistics and unsatisfiable-run diagnostics. | Native statistics omit irrelevant nondeterminism handling and supplied test names reach unsatisfiable-run errors. |
 | Hegel 0.53.6 added per-case JSON observations and final run summaries. | `:engine-observability` exposes bounded native file or callback records, phase selection, deferred redaction, and safe static metadata without automatically serializing generated inputs. |
+| Hegel 0.53.7 skips redundant shrink candidates and improves integer shrinking across disjoint ranges. | Native regression coverage requires the minimized value to cross range boundaries correctly without depending on engine-internal execution counts. |
+| Hegel 0.53.7 improves observation-file writes and fixes UTC-date drift across midnight. | Disk observability remains bounded and parseable, and all files from one run retain its start-date prefix. |
+| Jolt 0.8.35 fixes weak-pair and ephemeron card marking and adds `JOLT_CHECK_HEAP`. | The primary matrix receives the collector correctness fix. A focused, allocation-heavy Writ/Hegel pilot runs with heap verification so the former intermittent fault path is exercised without imposing verifier cost on every job. |
 
 ## Calendar and clock properties
 
@@ -94,7 +112,7 @@ depending on their date-time classes.
 ## Native data and replay across the upgrade
 
 Run the installer from the same Git checkout as the binding. It selects the
-0.53.6 library for the host and verifies the asset digest. Update any explicit
+0.53.7 library for the host and verifies the asset digest. Update any explicit
 `HEGEL_LIBHEGEL_LIBRARY` override to that release. A saved failure bundle
 whose manifest names an earlier engine version will report `:incompatible`.
 Keep the old deployment to replay its saved choices, or run the original
@@ -106,7 +124,7 @@ use the plain EDN input retained by `hegel.report/failure-fixtures`.
 
 | Area | Adoption |
 | --- | --- |
-| Native ABI | The descriptor covers the released 0.53.6 header (243 exported functions); UTF-8 views, owned strings, aggregate returns, state-machine builders, observability callbacks, and generated jank/CLR adapters are audited. |
+| Native ABI | The descriptor covers the released 0.53.7 header (243 exported functions); UTF-8 views, owned strings, aggregate returns, state-machine builders, observability callbacks, and generated jank/CLR adapters are audited. The header is byte-identical to 0.53.6, while provenance and current replay evidence identify 0.53.7 explicitly. |
 | Capture and replay | Follow native capture/confirmation and blob replay; retain caveats; expose stop-on-first-failure and nondeterminism strictness. Strictness defaults to `:error`. |
 | FFI correctness | Check Jolt 0.8.27's stack-argument ABI probe when available. Older supported Jolt releases lack that probe. |
 | Native distribution | Optional `packaging/jolt` dependency uses lazy `:jolt/native`, a checksum-verified build task, and static archives on Linux/macOS. Preloaded/static symbols avoid redundant shared-library loading. |
