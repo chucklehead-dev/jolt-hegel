@@ -3,36 +3,25 @@
             [clojure.java.io :as io]
             [expr.core]
             [expr.core-spec]
-            [hegel.check.generators :as gen]
             [hyd.impasse :as impasse]
             [hyd.impasse-spec]
             [stack.core :as stack]
             [stack.core-spec]
+            [writ.generated :as generated]
             [writ.hegel :as writ-hegel]))
 
-(def run-options
-  {:test-cases 160
-   :seed 20260831
-   :database ""
-   :verbosity :quiet})
+(def run-options {:test-cases 160 :seed 20260831})
 
-(def names (gen/elements [:a :b :c :x]))
+(def backend-options {:database "" :verbosity :quiet})
 
-(def priority-premise-true
-  (gen/let [a names
-            b (gen/elements (vec (remove #{a} [:a :b :c :x])))
-            lower (gen/choose -20 19)
-            distance (gen/choose 1 20)]
-    [a b (double (+ lower distance)) (double lower)]))
-
-(def priority-premise-false
-  (gen/let [a names
-            priority (gen/choose -20 20)]
-    [a a (double priority) (double priority)]))
-
-(def priority-inputs
-  (gen/frequency [[3 priority-premise-true]
-                  [1 priority-premise-false]]))
+(def priority-domains
+  {'max-priority-wins
+   {:malli
+    [:map {:closed true}
+     ['a [:enum :a :b :c :x]]
+     ['b [:enum :a :b :c :x]]
+     ['pa [:double {:min -20.0 :max 20.0}]]
+     ['pb [:double {:min -20.0 :max 20.0}]]]}})
 
 (defn- require! [label predicate evidence]
   (when-not predicate
@@ -50,15 +39,18 @@
 
 (defn- qualify []
   (let [priority
-        (writ-hegel/check-laws
+        (generated/check-laws
          'hyd.impasse-spec
-         {:laws ['max-priority-wins]
-          :input-generators {'max-priority-wins priority-inputs}
+         {:backend :hegel
+          :target-mode :runtime
+          :laws ['max-priority-wins]
+          :domains priority-domains
           :law-coverage
           {'max-priority-wins {:min-hypothesis-true 20
                                :min-hypothesis-false 5
                                :min-conclusion-checks 20}}
-          :run-options run-options})
+          :run-options run-options
+          :backend-options backend-options})
         simplify
         (writ-hegel/check-laws
          'expr.core-spec
@@ -84,11 +76,14 @@
                 {:type :select :op (:op proposal)
                  :candidates [(:op proposal)]}
                 (original preferences)))]
-           (writ-hegel/check-laws
+           (generated/check-laws
             'hyd.impasse-spec
-            {:laws ['max-priority-wins]
-             :input-generators {'max-priority-wins priority-inputs}
-             :run-options run-options})))
+            {:backend :hegel
+             :target-mode :runtime
+             :laws ['max-priority-wins]
+             :domains priority-domains
+             :run-options run-options
+             :backend-options backend-options})))
         compiler-control
         (let [original stack/compile-expr]
           (with-redefs
@@ -101,6 +96,19 @@
              :run-options run-options})))
         reports {:priority priority :simplify simplify :compiler compiler}
         controls {:priority priority-control :compiler compiler-control}]
+    (require! :priority-whole-binding-domain
+              (= {:shape :binding-map
+                  :kind :malli
+                  :bindings ['a 'b 'pa 'pb]}
+                 (get-in priority
+                         [:provenance :domains 'max-priority-wins]))
+              (:provenance priority))
+    (require! :priority-control-binding-map
+              (let [failure (get-in priority-control [:runs 0 :failure])]
+                (and (true? (get-in failure [:schema :valid?]))
+                     (= :binding-map (get-in failure [:schema :shape]))
+                     (= #{'a 'b 'pa 'pb} (set (keys (:input failure))))))
+              priority-control)
     (require! :recursive-expression-derived
               (and (= :derived
                       (get-in simplify
