@@ -239,10 +239,11 @@ test.check generators or adequacy phase. A successful run is
 `:evidence :generated`, never proof or a replacement for `writ.spec/check`.
 
 Applications that already own Malli schemas can instead use
-`writ.generated/check-laws`. Its `:domains` map assigns one `{:malli schema}`
-descriptor to every selected law binding, and `:backend` selects
-`:test-check` or `:hegel` without changing that map. Writ validates exact law
-and binding coverage before resolving either optional adapter, retains the
+`writ.generated/check-laws`. Its `:domains` map assigns either one
+`{:malli schema}` descriptor to every selected law binding or one closed,
+symbol-keyed Malli map schema to the complete binding set. `:backend` selects
+`:test-check` or `:hegel` without changing that domain. Writ validates exact
+law and binding coverage before resolving either optional adapter, retains the
 original proposition as the oracle, and returns a common Writ verdict envelope
 with backend-specific details under `:backend-report`. The test.check path uses
 Malli's stock generator on the JVM. The Hegel path calls
@@ -282,10 +283,10 @@ explicit `Long/MAX_VALUE` case whose derived value becomes BigInt. The planted
 left-only union fails the original commutativity proposition and minimizes to
 `{a 0, b 1}`. The Writ-owned Malli facade now independently runs that union
 law on Hegel/Jolt and test.check/JVM from one integer schema; both backends find
-the same minimal values. Per-binding schemas do not replace the Hegel swarm:
-they cannot require categories such as equal versus distinct or ascending
-versus descending bindings. A portable whole-binding domain is the remaining
-gap if those relationships are to be expressed once.
+the same minimal values. Whole-binding schemas can now express the bounded
+input once, but Malli alone does not construct arbitrary relationships such as
+equal versus distinct or ascending versus descending bindings. The manual
+Hegel swarm remains useful when every category must be generated deliberately.
 
 Pinned Ensemble is the second application corpus. Its mechanically migrated
 `life-spec` retains two universal laws over the finite `Life` and `Event` data
@@ -320,7 +321,7 @@ pre-hibernation value; Writ's value law rejects it and Hegel shrinks and
 reproduces the failure. This exercises actor behavior, not merely the pure
 `ensemble.life/step` model.
 
-## Next ecosystem corpus
+## Cognitive-hydraulics qualification
 
 `yogthos/cognitive-hydraulics` is the strongest next DX candidate found in the
 current Writ ecosystem. Its five application specs contain 118 laws, including
@@ -329,11 +330,14 @@ pressure absent from the present corpora: bounded `Double` refinements, deeply
 nested maps, structured preference lists, and correlated premises such as
 distinct operators with ordered priorities.
 
-The first useful slice is `hyd.impasse-spec/max-priority-wins`. It can expose
-whether independent Malli binder domains make its `a != b` and `pa > pb`
-premise too discard-heavy, and whether a whole-binding domain is needed for
-portable correlated generation. `hyd.memory-spec` is the follow-up for nested
-schema authoring and shrink quality. The main anticipated DX cost is duplicate
-authoring: Writ refinements currently do not provide Malli schemas, so the
-consumer must restate those value domains before either generated backend can
-use them.
+The maintained first slice is `hyd.impasse-spec/max-priority-wins`. One closed
+Malli binding map now drives Writ's Hegel backend on Jolt. Coverage requires
+both the `a != b && pa > pb` path and its complement; a planted first-proposal
+implementation still fails with a schema-valid, symbol-keyed minimized input.
+This replaces the pilot's engine-specific Hegel generator while preserving the
+original Writ law as the oracle.
+
+`hyd.memory-spec` is the follow-up for nested schema authoring and shrink
+quality. The remaining DX cost is duplicate authoring: Writ refinements do not
+yet provide Malli schemas, so the consumer must restate those value domains
+before either generated backend can use them.
