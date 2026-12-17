@@ -6,6 +6,11 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+- Add bounded portable `keyword`, `keyword-ns`, `symbol`, and `symbol-ns`
+  generators to the test.check-style façade.
+- Qualify EQL's real recursive query generator, query spec, and parameterized
+  query/AST normalization law through the façade with explicit portable EDN
+  bounds and a parameter-loss control.
 - Preserve generated arguments and original causes when test.check-style
   properties throw, and treat returned throwable values as failures rather
   than truthy passes.

@@ -160,6 +160,43 @@ def prepare_regal_generator(jolt, env, preparation_log):
     env['PILOT_REGAL_GENERATOR_SHA256'] = hashlib.sha256(source.read_bytes()).hexdigest()
 
 
+def prepare_eql_generator(jolt, env, preparation_log):
+    """Adapt EQL's real generator source to explicit portable Hegel bounds."""
+    pack = ROOT / 'external/packs/eql'
+    classpath = resolve_classpath(jolt, pack, env, preparation_log)
+    eql_src = next((Path(p) for p in classpath
+                    if 'github.com_edn-query-language_eql' in p
+                    and Path(p).name == 'src'), None)
+    if not eql_src:
+        raise SystemExit('cannot locate pinned EQL Git source')
+    source = eql_src / 'edn_query_language/gen.cljc'
+    destination = pack / 'target/patched-source/edn_query_language/gen.cljc'
+    text = source.read_text()
+    replacements = {
+        '[clojure.test.check]\n    ': '',
+        '[clojure.test.check.generators :as gen #?@(:cljs [:include-macros true])]':
+        '[hegel.check.generators :as gen]',
+        '[clojure.test.check.properties]\n    ': '',
+        '[edn-query-language.core :as eql]))':
+        '[edn-query-language.core :as eql]\n    [pilot.eql.portable :as portable]))',
+        '(gen/frequency [[15 gen/simple-type-printable]':
+        '(gen/frequency [[15 portable/simple-type-printable]',
+        '(gen/map gen/any-printable gen/any-printable)': 'portable/params',
+        '(gen/map (gen-union-key env) (gen-query env) {:min-elements 1})':
+        '(gen/map (gen-union-key env) (gen-query env) {:min-elements 1 :max-elements 4})',
+        '(gen/vector (gen-query-expr (update env ::gen-max-depth dec)))':
+        '(gen/vector (gen-query-expr (update env ::gen-max-depth dec)) 0 5)',
+        '(gen/vector-distinct (gen-property env))':
+        '(gen/vector-distinct (gen-property env) {:max-elements 5})'}
+    for old, new in replacements.items():
+        if text.count(old) != 1:
+            raise SystemExit(f'expected exactly one EQL generator seam: {old}')
+        text = text.replace(old, new)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(text)
+    env['PILOT_EQL_GENERATOR_SHA256'] = hashlib.sha256(source.read_bytes()).hexdigest()
+
+
 def prepare_writ_facade(jolt, env, preparation_log):
     """Run pinned Writ rewrite checks with only their test.check requires changed."""
     pack = ROOT / 'external/packs/writ-facade'
@@ -192,7 +229,7 @@ def prepare_writ_facade(jolt, env, preparation_log):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--pack', choices=['all', 'regal', 'instaparse', 'yyjson', 'relatum', 'writ', 'writ-facade', 'writ-ecosystem', 'newsroom'], default='all')
+    parser.add_argument('--pack', choices=['all', 'eql', 'regal', 'instaparse', 'yyjson', 'relatum', 'writ', 'writ-facade', 'writ-ecosystem', 'newsroom'], default='all')
     parser.add_argument('--output', type=Path, default=ROOT / 'target/external-pilot')
     parser.add_argument('--timeout', type=int, default=240)
     args = parser.parse_args()
@@ -224,7 +261,9 @@ def main():
     env.pop('HEGEL_CACHE_DIR', None)
     env.pop('HEGEL_PROJECT_ROOT', None)
     records = []
-    packs = ['regal', 'instaparse', 'yyjson', 'relatum', 'writ', 'writ-facade', 'writ-ecosystem', 'newsroom'] if args.pack == 'all' else [args.pack]
+    packs = ['eql', 'regal', 'instaparse', 'yyjson', 'relatum', 'writ', 'writ-facade', 'writ-ecosystem', 'newsroom'] if args.pack == 'all' else [args.pack]
+    if 'eql' in packs:
+        prepare_eql_generator(jolt, env, preparation_log)
     if 'regal' in packs:
         prepare_regal_generator(jolt, env, preparation_log)
     if 'relatum' in packs:

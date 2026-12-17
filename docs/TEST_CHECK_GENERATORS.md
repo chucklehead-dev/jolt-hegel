@@ -30,7 +30,7 @@ be passed to `test.check/quick-check`.
 | `frequency` | Source and weighted domain for integer weights | Native choice shrinking, not rose-tree order |
 | `recursive-gen` | Source and recursive shape | Hegel depth/leaf budgeting replaces size recursion |
 | `such-that`, `not-empty` | Domain | Hegel rejects a case after its native retry budget |
-| `boolean`, strings, `small-integer`, `nat`, `large-integer` | Familiar value generators | No test.check size ramp; see below |
+| `boolean`, strings, keywords, symbols, `small-integer`, `nat`, `large-integer` | Familiar value generators | No test.check size ramp; lexical values use an explicit bound; see below |
 | `pos-int`, `neg-int`, `s-pos-int`, `s-neg-int` | Deprecated test.check aliases | Fixed domains derived from this façade's `nat` |
 | `char` | Source and Latin-1 domain | Hegel generates a native character through its string engine |
 | `sample`, one-argument `generate` | Source, count, and value domain | Eager native Hegel values; no size ramp and random streams do not match test.check |
@@ -93,7 +93,7 @@ syntax:
 
 The generated bindings are independent, as they are in test.check. A false or
 nil result becomes a shrinkable Hegel failure whose `:input` is the argument
-vector; a thrown exception retains the caller's original identity and evidence.
+vector; a thrown exception retains the original throwable as cause and result.
 The returned value is a Hegel property function, not a test.check rose tree.
 False, nil, returned throwable values, and thrown predicate exceptions all
 retain the generated argument vector for shrinking and replay. Thrown
@@ -146,6 +146,12 @@ Writ's real structural-rule and normalizer checks. Correct rewrite rules,
 must return a minimized counterexample. A fresh process repeats the checks and
 compares the same-seed report, exercising Writ's actual consumption of
 `:pass?`, numeric seeds, and `[:shrunk :smallest]`.
+
+The pinned EQL pilot adapts its real recursive query generator to the façade,
+then checks EQL's query-spec validity and query/AST normalization laws on
+Jolt. Its broader printable values use a pack-local, explicitly bounded EDN
+profile; they are not presented as implementations of test.check's
+size-sensitive `simple-type-printable` or `any-printable` APIs.
 
 This is based on the upstream
 [JVM property](https://github.com/clojure/clojure/blob/master/test/clojure/test_clojure/transducers.clj)

@@ -1,7 +1,7 @@
 # External Hegel pilot packs
 
 These isolated consumers exercise Hegel against real libraries using their
-public APIs. The packs cover Instaparse and yyjson-jolt, Relatum operation and
+public APIs. The packs cover EQL, Regal, Instaparse and yyjson-jolt, Relatum operation and
 law checks, and Writ integrations over Ensemble, Newsroom,
 cognitive-hydraulics, and writ-vs-tdd, all at the exact
 commits in [targets.edn](targets.edn). Normal Hegel consumers do not resolve
@@ -29,6 +29,8 @@ relabeling an old replay blob.
 
 | Property | Domain/oracle | Broken control |
 | --- | --- | --- |
+| EQL generated queries | Pinned recursive EQL generator adapted to bounded portable EDN values; EQL's own query spec | Append an invalid nil expression |
+| EQL parameterized AST normalization | Nonempty parameterized query expressions; repeated `query->ast`/`ast->query` normalization | Recursively discard parameter maps from the AST |
 | Instaparse acceptance | Native grammar strings; separately handwritten parser grammar; recursive/nonrecursive, compact/spaced forms | A parser that excludes zero and compound expressions |
 | Instaparse optimization | Fixed `S = A*; A = 'ab'` grammar; normal versus memory-optimized hiccup and enlive trees; confirm optimization is actually used for nonempty input | Lose the optimized tree's child structure |
 | Instaparse meaning | Bounded integer/addition AST; independent evaluator versus fully parenthesized print/parse/transform | Transform addition into subtraction |

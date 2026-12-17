@@ -3,7 +3,9 @@
  :runtime {:host :jolt :version "v0.8.34" :platforms [:linux-amd64 :darwin-arm64]}
  :libhegel "0.53.6"
  :targets
- {:regal {:url "https://github.com/lambdaisland/regal"
+ {:eql {:url "https://github.com/edn-query-language/eql"
+        :sha "bf9dd1d4891de3a1df506c32fff0c3db5f2ee606"}
+  :regal {:url "https://github.com/lambdaisland/regal"
           :sha "32db4c66a04f6e4636afb8658232f57b0d63778d"}
   :instaparse {:url "https://github.com/jlt-commons/instaparse"
               :sha "6105ad194ab5f52c255fe475fb20c59f0dde64e9"}

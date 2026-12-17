@@ -72,6 +72,10 @@
                    :list-round-trip
                    (h/draw! (check-gen/list check-gen/small-integer))
                    :character (h/draw! check-gen/char)
+                   :lexical [(h/draw! check-gen/keyword)
+                             (h/draw! check-gen/keyword-ns)
+                             (h/draw! check-gen/symbol)
+                             (h/draw! check-gen/symbol-ns)]
                    :expression (h/draw! expression-generator)})))]
     (support/check! context
                     "test.check-style generators are native Hegel generators"
@@ -82,7 +86,7 @@
      context "test.check-style composition preserves requested domains"
      (every?
       (fn [{:keys [user weighted distinct fixed integer-aliases zero-weight
-                   list-round-trip character expression]}]
+                   list-round-trip character lexical expression]}]
         (and (<= 1 (:id user) 100000)
              (string? (:name user))
              (some? (re-matches #"[A-Za-z0-9]*" (:name user)))
@@ -102,6 +106,16 @@
              (= list-round-trip (apply list (vec list-round-trip)))
              (char? character)
              (<= 0 (int character) 255)
+             (let [[plain-keyword namespaced-keyword plain-symbol
+                    namespaced-symbol] lexical]
+               (and (keyword? plain-keyword)
+                    (nil? (namespace plain-keyword))
+                    (keyword? namespaced-keyword)
+                    (some? (namespace namespaced-keyword))
+                    (symbol? plain-symbol)
+                    (or (= '/ plain-symbol) (nil? (namespace plain-symbol)))
+                    (symbol? namespaced-symbol)
+                    (some? (namespace namespaced-symbol))))
              (contains? #{:num :neg :add} (first expression))))
       @values))
     (support/check!

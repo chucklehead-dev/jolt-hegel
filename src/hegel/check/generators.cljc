@@ -6,8 +6,8 @@
   records.  The familiar names and argument order make application-owned
   generator libraries easier to port; generation, shrinking, replay, size and
   retry semantics remain Hegel's."
-  (:refer-clojure :exclude [boolean char hash-map int let list map not-empty
-                            return set string vector])
+  (:refer-clojure :exclude [boolean char hash-map int keyword let list map
+                            not-empty return set string symbol vector])
   (:require [hegel.core :as h]
             [hegel.generator :as g]))
 
@@ -62,6 +62,27 @@
   (g/string {:alphabet
              "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"}))
 
+(def ^:private symbol-initial
+  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ*+!-_?.")
+(def ^:private symbol-rest
+  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789*+!-_?.")
+(def ^:private symbol-token
+  (g/bind (fn [initial]
+            (g/fmap #(str initial %)
+                    (g/string {:alphabet symbol-rest :max-size 11})))
+          (g/character {:alphabet symbol-initial})))
+
+(def keyword
+  "Generate bounded, readable keywords without namespaces. The lexical domain
+  follows test.check; length uses a fixed Hegel bound rather than its size
+  ramp."
+  (g/fmap clojure.core/keyword symbol-token))
+
+(def keyword-ns
+  "Generate bounded, readable namespaced keywords."
+  (g/fmap (fn [[namespace name]] (clojure.core/keyword namespace name))
+          (g/tuple symbol-token symbol-token)))
+
 (defn elements [values]
   (g/sampled-from values))
 
@@ -108,6 +129,16 @@
       (g/bind (fn [draw]
                 (second (nth pairs (weighted-index pairs draw))))
               (g/integer 0 (dec total))))))
+
+(def symbol
+  "Generate bounded, readable symbols without namespaces, including `/`."
+  (frequency [[100 (g/fmap clojure.core/symbol symbol-token)]
+              [1 (return '/)]]))
+
+(def symbol-ns
+  "Generate bounded, readable namespaced symbols."
+  (g/fmap (fn [[namespace name]] (clojure.core/symbol namespace name))
+          (g/tuple symbol-token symbol-token)))
 
 (defn tuple [& generators]
   (apply g/tuple generators))
