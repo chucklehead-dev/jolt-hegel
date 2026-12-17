@@ -25,6 +25,7 @@
 (defn -main [& _]
   (contracts/check!
    {:integer g/integer :set-gen g/set :vector-gen g/vector :map-gen g/map :fmap g/fmap
+    :bind g/bind :filter g/filter :tuple g/tuple :just g/just
     :composite g/composite-fn :draw h/draw! :assume h/assume!
     :machine machine :run #(h/run-test! contracts/opts %)
     :counts #(hash-map :total (:test-cases %)
