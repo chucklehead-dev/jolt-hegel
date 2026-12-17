@@ -283,12 +283,13 @@ combines automatically derived `Int` binders with whole-input swarms for
 equal/distinct union rows and ascending/equal/descending filter bounds, plus an
 explicit `Long/MAX_VALUE` case whose derived value becomes BigInt. The planted
 left-only union fails the original commutativity proposition and minimizes to
-`{a 0, b 1}`. The Writ-owned Malli facade now independently runs that union
-law on Hegel/Jolt and test.check/JVM from one integer schema; both backends find
-the same minimal values. Whole-binding schemas can now express the bounded
-input once, but Malli alone does not construct arbitrary relationships such as
-equal versus distinct or ascending versus descending bindings. The manual
-Hegel swarm remains useful when every category must be generated deliberately.
+`{a 0, b 1}`. Writ's portable structural profile now compiles that law's
+declared `Int × Int` domain independently through Hegel/Jolt and
+test.check/JVM, without a parallel Malli schema; both backends find the same
+minimal values. Independent binders do not deliberately construct
+relationships such as equal versus distinct or ascending versus descending
+inputs, so the manual Hegel swarm remains useful when every category must be
+generated deliberately.
 
 Pinned Ensemble is the second application corpus. Its mechanically migrated
 `life-spec` retains two universal laws over the finite `Life` and `Event` data
