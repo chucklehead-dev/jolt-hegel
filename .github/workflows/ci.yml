@@ -377,7 +377,7 @@ jobs:
 
       - name: Check out pinned hegel-clj development reference
         if: matrix.host == 'jvm' && runner.os == 'Linux'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: aphyr/hegel-clj
           ref: 6da98b8c715140eab3d84114f5d5fed25f62abc5
