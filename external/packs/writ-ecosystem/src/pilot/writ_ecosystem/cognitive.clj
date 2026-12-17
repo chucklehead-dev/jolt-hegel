@@ -10,13 +10,11 @@
 (def run-options {:test-cases 160 :seed 20260831})
 
 (def priority-domains
-  {'max-priority-wins
-   {:malli
-    [:map {:closed true}
-     ['a [:enum :a :b :c :x]]
-     ['b [:enum :a :b :c :x]]
-     ['pa [:double {:min -20.0 :max 20.0}]]
-     ['pb [:double {:min -20.0 :max 20.0}]]]}})
+  {:from :writ
+   :overrides
+   {'max-priority-wins
+    {'pa {:malli [:double {:min -20.0 :max 20.0}]}
+     'pb {:malli [:double {:min -20.0 :max 20.0}]}}}})
 
 (def state-schema
   [:map-of {:max 1}
@@ -81,42 +79,67 @@
                        [:hypothesis-true :hypothesis-false
                         :conclusion-checks]))}))
 
-(defn- domain-summary [report law bindings]
+(defn- priority-domain-summary [report]
+  {:mixed-provenance?
+   (= {:shape :bindings
+       :source :mixed
+       :profile :portable-structural-v1
+       :bindings [{:binding 'a :source :writ :declared-type 'Keyword}
+                  {:binding 'b :source :writ :declared-type 'Keyword}
+                  {:binding 'pa :source :malli}
+                  {:binding 'pb :source :malli}]}
+      (get-in report [:provenance :domains 'max-priority-wins]))})
+
+(defn- memory-domain-summary [report]
   {:binding-map-provenance?
-   (= {:shape :binding-map :kind :malli :bindings bindings}
-      (get-in report [:provenance :domains law]))})
+   (= {:shape :binding-map :kind :malli
+       :bindings ['s 't 'o 'g 'u]}
+      (get-in report
+              [:provenance :domains 'other-state-other-chunk]))})
 
 (defn- control-summary [report bindings premise?]
   (let [failure (get-in report [:runs 0 :failure])
-        input (:input failure)]
+        input (:input failure)
+        validation (or (:domain failure) (:schema failure))]
     {:detected? (not (:ok report))
      :failed-status? (= :failed (:status report))
-     :schema-valid? (true? (get-in failure [:schema :valid?]))
+     :domain-valid? (true? (:valid? validation))
      :binding-keys-exact? (= (set bindings) (set (keys input)))
      :premise-retained? (boolean (and input (premise? input)))}))
+
+(defn- mixed-control-summary [report]
+  (let [bindings (get-in report [:runs 0 :failure :domain :bindings])]
+    {:derived-evidence?
+     (every? #(= {:source :writ :basis :writ-evaluator}
+                 (select-keys (get bindings %) [:source :basis]))
+             ['a 'b])
+     :override-evidence?
+     (every? #(= {:source :malli :valid? true}
+                 (select-keys (get bindings %) [:source :valid?]))
+             ['pa 'pb])}))
 
 (defn- semantic-summary [priority memory-run priority-control memory-control]
   {:priority
    {:law (merge {:passed? (true? (:ok priority))}
                 (coverage-summary priority)
-                (domain-summary priority 'max-priority-wins
-                                ['a 'b 'pa 'pb]))
+                (priority-domain-summary priority))
     :control
-    (control-summary priority-control ['a 'b 'pa 'pb]
-                     (fn [input]
-                       (and (not= (get input 'a) (get input 'b))
-                            (> (get input 'pa) (get input 'pb)))))}
+    (merge
+     (control-summary priority-control ['a 'b 'pa 'pb]
+                      (fn [input]
+                        (and (not= (get input 'a) (get input 'b))
+                             (> (get input 'pa) (get input 'pb)))))
+     (mixed-control-summary priority-control))}
    :memory
    {:law (merge {:passed? (true? (:ok memory-run))}
                 (coverage-summary memory-run)
-                (domain-summary memory-run 'other-state-other-chunk
-                                ['s 't 'o 'g 'u]))
+                (memory-domain-summary memory-run))
     :control
     (control-summary memory-control ['s 't 'o 'g 'u]
                      #(not= (get % 's) (get % 't)))}})
 
 (defn qualify!
-  "Qualify the two whole-binding domains under `:hegel` or `:test-check`.
+  "Qualify mixed derived/refined and whole-binding domains under either backend.
   Returns raw reports for diagnostics and an engine-neutral summary for parity."
   [backend]
   (let [priority

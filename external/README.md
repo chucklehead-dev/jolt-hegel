@@ -48,7 +48,7 @@ relabeling an old replay blob.
 | Ensemble repeated-name matching | Pinned application-owned Writ law over one shared Malli domain, run under JVM test.check and Jolt/Hegel; explicit runtime-target evidence covers equal and unequal binder pairs without claiming a static proof of the recursive matcher | Overwrite the earlier binding instead of rejecting two different values for the same name |
 | Ensemble actor behaviour | Writ routes a real gen-server through start → hibernate → wake → stop; Hegel derives initial states and brackets every candidate with fixture cleanup; Writ validates the observed trace and wake-state law | Wake the real actor but report its stale pre-nap value |
 | Newsroom application laws | Three unchanged application-owned laws cover URL normalization, implication non-vacuity, and ordered deduplication over derived list binders; real assumed helpers execute while their contracts remain the ordinary Writ check's responsibility | Replace `canonical-url` with identity; also preserve Hegel's discovery that the unbounded calendar law exceeds its four-digit-year implementation domain |
-| Cognitive Hydraulics decision and memory laws | Pinned `max-priority-wins` and `other-state-other-chunk` laws; the same closed Malli binding maps drive Hegel/Jolt and test.check/JVM, with semantic parity and both implication paths required | Select the first proposal instead of the maximum-priority proposal; deduplicate chunks without considering their state |
+| Cognitive Hydraulics decision and memory laws | Pinned `max-priority-wins` and `other-state-other-chunk` laws; Writ derives the ordinary priority-law binders while sparse Malli overrides supply its refined priorities, and a closed Malli map supplies the memory law under Hegel/Jolt and test.check/JVM | Select the first proposal instead of the maximum-priority proposal; deduplicate chunks without considering their state |
 | writ-vs-tdd recursive expression laws | Pinned simplify idempotence and compiler/evaluator agreement; Writ's recursive `Expr` constructors and map binder lower automatically to native Hegel generators | Omit variable-load instructions from compiled programs |
 
 The Writ fork is exact-SHA-pinned. The pack enters through `writ.hegel/explore`;
@@ -160,13 +160,14 @@ copying their laws into Hegel. Cognitive Hydraulics supplies an implication
 whose premise combines distinct names and ordered priorities; explicit law
 coverage proves that both premise paths and real conclusions ran. writ-vs-tdd
 supplies recursive `Expr` values and a compiler/evaluator composition law.
-Cognitive Hydraulics uses portable whole-binding Malli schemas under both Writ
-generated-law backends; writ-vs-tdd instead derives its recursive `Expr`, scalar
-fields, and bounded map directly from Writ's v2 descriptors. The same pack
-therefore qualifies cross-engine generated-law semantics, native recursive
-shrinking, Writ's whole-input seam, and automatic constructor lowering. Writ
-refinement predicates and cross-binding relationships remain explicit rather
-than being silently approximated.
+Cognitive Hydraulics derives the ordinary `Keyword` binders for its priority
+law while sparse Malli overrides supply only its refined priorities; its memory
+law continues to use a portable whole-binding Malli schema. writ-vs-tdd derives
+its recursive `Expr`, scalar fields, and bounded map directly from Writ's v2
+descriptors. The same pack therefore qualifies cross-engine generated-law
+semantics, mixed and whole-input seams, native recursive shrinking, and
+automatic constructor lowering. Writ refinement predicates and cross-binding
+relationships remain explicit rather than being silently approximated.
 
 The incremental Relatum property is a native replay-bundle qualification. Its
 model owns bounded logical table sets independently of the accumulated Relatum
