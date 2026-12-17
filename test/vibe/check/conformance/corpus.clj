@@ -109,6 +109,14 @@
                 true)
     :expect {:status :exhausted :discards :all :discard-class :assumption}}
 
+   {:id :sparse-discard
+    ;; About one input in a hundred is valid: too few for the requested 100
+    ;; valid trials within either engine's attempt budget.
+    :property (for-all {:id (id "sparse-discard")} [x (gen/integer 0 100)]
+                (p/assume! (zero? x))
+                true)
+    :expect {:status :exhausted :discards :all :discard-class :assumption}}
+
    {:id :generator-discard
     :property (for-all {:id (id "generator-discard")}
                 [x (gen/such-that #(> % 10) (gen/integer 0 10))]

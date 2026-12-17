@@ -29,7 +29,7 @@
    :property (identity/of prop)
    :requires (:requires prop)
    :capabilities-used #{}
-   :counts {:trials 0 :passed 0 :discarded 0}
+   :counts {:requested 0 :trials 0 :passed 0 :discarded 0}
    :discards :none})
 
 (defn unsupported-result [engine prop phase capabilities & {:as extra}]
@@ -61,18 +61,45 @@
           {:result (error-result engine prop :compile (ex-message e)
                                  {:generator (gen/structure (:generator data))
                                   :reason (:reason data)})}
-          (throw e))))))
+          ;; Validation should stop malformed input first; anything an
+          ;; engine's compiler still throws is reported, not propagated.
+          {:result (error-result engine prop :compile (or (ex-message e) (str (type e)))
+                                 {:reason :compiler-exception})})))))
+
+(defn generation-result
+  "Run result for a generator problem found while generating: a bind result
+  or a description passed to draw!. Returns nil for any other error."
+  [engine prop e]
+  (let [data (ex-data e)]
+    (cond
+      (gen/invalid-generator? e)
+      (error-result engine prop :compile (ex-message e)
+                    {:generator (gen/structure (:generator data))
+                     :reason (:reason data)
+                     :during :generation})
+
+      (gen/unsupported-generator? e)
+      (assoc (base-result engine prop)
+             :status :unsupported
+             :unsupported {:phase :compile :capabilities #{}
+                           :generator (gen/structure (:generator data))
+                           :reason (:reason data)}))))
+
+(def default-trials 100)
+
+(defn requested-trials [opts] (or (:trials opts) default-trials))
 
 (defn check
   "Run prop on engine. Returns a version 1 run result; never throws for a
   property verdict, an unsupported capability, or a broken generator."
   ([engine prop] (check engine prop {}))
   ([engine prop opts]
-   (let [missing (remove (capabilities engine) (:requires prop))]
-     (if (seq missing)
-       (unsupported-result engine prop :preflight missing)
-       (let [{:keys [compiled result]} (compile-bindings engine prop)]
-         (or result ((:run engine) prop compiled opts)))))))
+   (let [missing (remove (capabilities engine) (:requires prop))
+         result (if (seq missing)
+                  (unsupported-result engine prop :preflight missing)
+                  (let [{:keys [compiled result]} (compile-bindings engine prop)]
+                    (or result ((:run engine) prop compiled opts))))]
+     (assoc-in result [:counts :requested] (requested-trials opts)))))
 
 (defn undeclared
   "Trial capabilities the body used without declaring. :assume never needs a

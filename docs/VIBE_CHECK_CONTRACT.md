@@ -56,6 +56,16 @@ set is `integer`, `boolean`, `elements`, `just`, `tuple`, `vector`, `set`,
 compiles descriptions itself and may refuse one it cannot implement faithfully;
 `native` wraps an engine-specific generator that only that engine compiles.
 
+`for-all` checks only that each binding is a description (its head is known).
+The whole tree is validated before any engine compiler runs: arity, integer
+bounds, size options (`:min-size`/`:max-size` only, non-negative, ordered),
+non-empty `elements`, function arguments, and every nested description. A
+`bind` result and a description passed to `draw!` are only known while
+generating, so they are validated then. Every validation failure is an
+`:error` result at `:phase :compile` naming the description and a `:reason`
+(with `:during :generation` for the late ones). If an engine's compiler still
+throws, the run is `:error` at `:compile` with `:reason :compiler-exception`.
+
 The common guarantee is domain validity and property semantics. Generated
 values, frequencies, size schedules, shrink paths and exact minima are not
 promised to match across engines.
@@ -117,9 +127,11 @@ the predicates in `result.clj` (`explain-run`, `run?`, `trial?`, `pass?`,
  :property          {:origin "codec/roundtrip" :fingerprint "<sha256>" :revision "2"?}
  :requires          #{...}          ; declared
  :capabilities-used #{...}          ; actually exercised
- :counts            {:trials n :passed n :discarded n} ; engine-specific, never compared
+ :counts            {:requested n   ; valid trials asked for (:trials option, default 100)
+                     :trials n :passed n :discarded n} ; engine-specific, never compared
  :discards          :none | :some | :all
  ;; exactly one of these, matching :status
+ :completion  :trials | :search-space                                 ; :pass
  :failure     {:original trial :minimal trial}                       ; :fail
  :exhausted   {:discard :assumption | :generator}                     ; :exhausted
  :unsupported {:phase :preflight | :trial | :compile
@@ -139,6 +151,31 @@ generator description is `:error` at `:compile`; a valid description an engine
 cannot honour (another engine's `native` generator) is `:unsupported` at
 `:compile`.
 
+## Trial and attempt budgets
+
+`:trials` requests a number of **valid** trials: trials that were neither
+discarded by `assume!` nor rejected by a filtering generator. A run is `:pass`
+only when
+
+* `:completion :trials`: at least `:requested` valid trials passed; or
+* `:completion :search-space`: the engine proved it had tried every distinct
+  input first. Hegel does this for a property with no inputs; test.check never
+  does.
+
+Discards do not count toward the request. Each engine has a separate attempt
+budget, and when it runs out before the request is met, the run is
+`:exhausted`, never a thin `:pass`:
+
+* Hegel's budget is its own: its `:test-cases` already counts valid cases, and
+  its `FilterTooMuch` health check ends a run that rejects too much.
+* The test.check adapter allows `:max-discard-ratio` discarded attempts per
+  requested trial (default 10). It asks test.check for that many attempts and
+  stops evaluating once the request is met.
+
+Budgets are engine-defined, so a property near the boundary can be `:pass` on
+one engine and `:exhausted` on the other. The corpus uses discard rates that sit
+clearly on one side (about 50% and about 1%).
+
 ## Discards
 
 Engines count discards differently: Hegel counts invalid cases against a health
@@ -157,7 +194,8 @@ There are two replay paths.
 
 A **portable example** is a failing run's minimal bindings, the expected cause,
 and the property identity. `replay-portable` re-runs it against the property
-with no engine, so any engine's example is a regression for every engine.
+with no engine, so an example found by either engine can be kept as a
+regression whichever engine the suite uses.
 `assume!` is honoured; `target!`, `event!` and `observe!` are accepted and
 ignored because they cannot change a verdict. `draw!` is `:unsupported`, since
 a concrete example records no mid-trial choices.
@@ -225,6 +263,8 @@ bundles with provenance refusal.
 unchanged on Hegel and test.check and checks:
 
 * every result conforms to the schema and matches its semantic outcome;
+* every `:pass` reached the requested number of valid trials, and a smaller
+  attempt budget turns a half-discarding pass into `:exhausted`;
 * domain validity and correlated inputs (`bind`, dependent bounds);
 * falsified, thrown, correlated and collection failures, where both the original
   and minimal examples must be real counterexamples in the domain (minima may
@@ -232,7 +272,13 @@ unchanged on Hegel and test.check and checks:
 * partial and total discards by class;
 * capability refusals at preflight (the body is never called), at trial time
   (never `:fail`), and at compile time;
-* portable examples from each engine reproduce, including the other engine's.
+* malformed descriptions (nested, size options, `bind` results, `draw!`
+  arguments) are `:error` at `:compile` on both engines;
+* the original and minimal examples from either engine still falsify the
+  property when re-run with the engine-independent example evaluator. This
+  shows the evidence is portable data. It does not yet show that the other
+  engine's runner accepts and executes the example: no engine exposes an
+  "execute this example" entry point in this contract yet.
 
 **Replay identity** (`vibe.check.conformance.replay-test`) checks Hegel native
 replay and every refusal path: another origin, changed inputs, a new

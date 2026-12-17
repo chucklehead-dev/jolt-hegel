@@ -95,8 +95,9 @@
         (catch Throwable e
           (cond
             (assumption-signal? e) (do (swap! counters update :discarded inc) (throw e))
-            (property/unsupported-signal? e)
-            (do (reset! unsupported (ex-data e))
+            (or (property/unsupported-signal? e) (gen/invalid-generator? e)
+                (gen/unsupported-generator? e))
+            (do (reset! unsupported e)
                 ;; Inconclusive errors leave Hegel's run immediately instead of
                 ;; becoming an interesting (failing) test case.
                 (throw (ex-info (ex-message e) (assoc (ex-data e) :hegel/inconclusive? true))))
@@ -122,6 +123,9 @@
                               (case-fn prop compiled used counters unsupported))
                  (catch Throwable e
                    (cond
+                     (some->> @unsupported (engine/generation-result (:engine config) prop))
+                     (engine/generation-result (:engine config) prop @unsupported)
+
                      @unsupported ::unsupported
                      (exhausted-error? e) ::exhausted
                      :else (assoc (engine/error-result (:engine config) prop :run (ex-message e)
@@ -132,14 +136,14 @@
           (= ::unsupported native)
           (assoc base :status :unsupported
                  :unsupported {:phase :trial
-                               :capabilities #{(:capability @unsupported)}
-                               :operation (:operation @unsupported)})
+                               :capabilities #{(:capability (ex-data @unsupported))}
+                               :operation (:operation (ex-data @unsupported))})
 
           (= ::exhausted native)
           (assoc base :status :exhausted :discards :all
                  :exhausted {:discard (discard-class)})
 
-          (::thrown native) (dissoc native ::thrown)
+          (:vibe.check/result native) (dissoc native ::thrown)
 
           (= :error (:status native))
           (assoc base :status :error :error {:phase :run :message (str (:error native))
@@ -155,7 +159,11 @@
                              {:native (native-reference config prop native)})))
 
           :else
-          (cond-> (assoc base :status :pass)
+          ;; Hegel's :test-cases counts valid cases, so a passing run reaches
+          ;; the request unless Hegel exhausted every distinct input first.
+          (cond-> (assoc base :status :pass
+                         :completion (if (>= (:passed @counters) (engine/requested-trials opts))
+                                       :trials :search-space))
             (:observations native) (assoc :engine-data {:observations (:observations native)})))]
     (engine/finish prop
                    (cond-> (assoc partial :counts (counts))

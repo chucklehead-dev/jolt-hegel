@@ -17,7 +17,8 @@
 (def run-statuses
   "The outcome of a whole run. Exactly one applies.
 
-  :pass         every trial that counted passed
+  :pass         the requested number of valid trials passed, or the engine
+                proved there are no other inputs (see :completion)
   :fail         a trial failed; :failure carries original and minimal evidence
   :exhausted    the engine could not produce enough valid trials (discards)
   :unsupported  the property needs a capability the engine lacks
@@ -68,6 +69,15 @@
 
 (def error-phases #{:compile :run})
 
+(def completions
+  "How a :pass run ended.
+  :trials        at least :requested valid trials passed
+  :search-space  fewer valid trials passed because the engine proved it had
+                 tried every distinct input (e.g. a property with no inputs)"
+  #{:trials :search-space})
+
+(def count-keys #{:requested :trials :passed :discarded})
+
 ;; ---------------------------------------------------------------------------
 ;; Predicates
 
@@ -113,7 +123,8 @@
 
 (def ^:private status-keys
   "Status-specific keys. A key belongs to exactly one status."
-  {:fail #{:failure}
+  {:pass #{:completion}
+   :fail #{:failure}
    :exhausted #{:exhausted}
    :unsupported #{:unsupported}
    :error #{:error}})
@@ -121,6 +132,15 @@
 (defn- explain-status-payload [run]
   (let [status (:status run)]
     (case status
+      :pass
+      (let [{:keys [requested passed]} (:counts run)]
+        (cond-> []
+          (not (completions (:completion run)))
+          (conj (problem [:completion] ":pass needs :completion :trials or :search-space"))
+          (and (= :trials (:completion run)) (integer? requested) (integer? passed)
+               (< passed requested))
+          (conj (problem [:counts :passed] ":completion :trials needs at least :requested valid trials"))))
+
       :fail
       (let [{:keys [original minimal]} (:failure run)]
         (cond-> []
@@ -187,9 +207,9 @@
         (not (and (set? (:capabilities-used run)) (every? capabilities (:capabilities-used run))))
         (conj (problem [:capabilities-used] ":capabilities-used must be a set of known capabilities"))
 
-        (not (and (map? counts) (every? nonneg-int? (vals (select-keys counts [:trials :passed :discarded])))
-                  (= #{:trials :passed :discarded} (set (keys counts)))))
-        (conj (problem [:counts] ":counts needs non-negative :trials :passed :discarded"))
+        (not (and (map? counts) (= count-keys (set (keys counts)))
+                  (every? nonneg-int? (vals counts))))
+        (conj (problem [:counts] ":counts needs non-negative :requested :trials :passed :discarded"))
 
         (not (discard-behaviours (:discards run)))
         (conj (problem [:discards] ":discards must be :none, :some or :all"))

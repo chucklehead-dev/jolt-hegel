@@ -12,7 +12,8 @@
 (def base (engine/base-result engines/hegel prop))
 
 (def examples
-  {:pass (assoc base :status :pass)
+  {:pass (assoc base :status :pass :completion :trials
+               :counts {:requested 10 :trials 12 :passed 10 :discarded 2})
    :fail (assoc base :status :fail
                 :failure {:original {:outcome :fail :bindings {:x 1} :cause {:kind :falsified}}
                           :minimal {:outcome :fail :bindings {:x 1}
@@ -47,7 +48,11 @@
                        "exhausted without class" (assoc (:exhausted examples) :exhausted {})
                        "error without phase" (assoc (:error examples) :error {:message "x"})
                        "missing identity" (dissoc (:pass examples) :property)
-                       "count discards" (assoc (:pass examples) :discards 3)}]
+                       "count discards" (assoc (:pass examples) :discards 3)
+                       "pass without completion" (dissoc (:pass examples) :completion)
+                       "thin pass" (assoc-in (:pass examples) [:counts :passed] 1)
+                       "completion on a failure" (assoc (:fail examples) :completion :trials)
+                       "counts without request" (update (:pass examples) :counts dissoc :requested)}]
     (testing label (is (seq (r/explain-run run))))))
 
 (deftest verdicts-are-pass-fail-or-exhausted

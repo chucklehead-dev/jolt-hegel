@@ -52,26 +52,79 @@
   (throw (ex-info (str "invalid generator description: " reason)
                   {:type ::invalid-generator :generator description :reason reason})))
 
-(defn check-description!
-  "Shallow structural validation shared by every compiler."
+(def ^:private size-option-keys #{:min-size :max-size})
+
+(defn- size-options! [d opts]
+  (when-not (map? opts) (invalid! d :size-options-map-required))
+  (when-let [unknown (seq (remove size-option-keys (keys opts)))]
+    (invalid! d {:unknown-options (vec unknown)}))
+  (doseq [k size-option-keys :when (contains? opts k)]
+    (let [v (get opts k)]
+      (when-not (and (integer? v) (not (neg? v))) (invalid! d {:option k :non-negative-integer-required v}))))
+  (let [{:keys [min-size max-size]} opts]
+    (when (and min-size max-size (> min-size max-size))
+      (invalid! d :size-bounds))))
+
+(defn- arity! [d n]
+  (when-not (= n (count (rest d))) (invalid! d {:arity-required n})))
+
+(defn check-node!
+  "Validate one description node's own arguments, not its children. Children
+  are validated when the walk reaches them."
   [d]
   (when-not (generator? d) (invalid! d :unknown-head))
   (let [[head & args] d]
     (case head
-      :integer (let [[lo hi] args]
-                 (when-not (and (integer? lo) (integer? hi) (<= lo hi))
-                   (invalid! d :integer-bounds)))
-      (:vector :set) (let [{:keys [min-size max-size]} (second args)]
-                       (when (and min-size max-size (> min-size max-size))
-                         (invalid! d :size-bounds)))
-      :elements (when (empty? (first args)) (invalid! d :empty-elements))
-      nil))
+      :integer (do (arity! d 2)
+                   (let [[lo hi] args]
+                     (when-not (and (integer? lo) (integer? hi) (<= lo hi))
+                       (invalid! d :integer-bounds))))
+      :boolean (arity! d 0)
+      :elements (do (arity! d 1)
+                    (when-not (and (sequential? (first args)) (seq (first args)))
+                      (invalid! d :non-empty-elements-required)))
+      :just (arity! d 1)
+      :tuple nil
+      (:vector :set) (do (arity! d 2) (size-options! d (second args)))
+      :hash-map (do (arity! d 1)
+                    (when-not (map? (first args)) (invalid! d :map-of-generators-required)))
+      (:fmap :such-that) (do (arity! d 2)
+                             (when-not (fn? (first args)) (invalid! d :function-required)))
+      :bind (do (arity! d 2)
+                (when-not (fn? (second args)) (invalid! d :function-required)))
+      :native (do (arity! d 2)
+                  (when-not (keyword? (first args)) (invalid! d :engine-id-required)))))
   d)
 
+(defn children
+  "The child descriptions of a node that are known before generation."
+  [[head & args]]
+  (case head
+    :tuple args
+    (:vector :set) [(first args)]
+    :hash-map (vals (first args))
+    (:fmap :such-that) [(second args)]
+    :bind [(first args)]
+    []))
+
+(defn check-description!
+  "Validate a whole description tree. A bind result is only known during
+  generation; compile-with validates it when it is produced."
+  [d]
+  (check-node! d)
+  (doseq [child (children d)] (check-description! child))
+  d)
+
+(defn invalid-generator? [e] (= ::invalid-generator (:type (ex-data e))))
+(defn unsupported-generator? [e] (= ::unsupported-generator (:type (ex-data e))))
+
 (defn compile-with
-  "Walk a description with an engine's leaf compilers. `compilers` maps a head
-  to (fn [description compile-child] engine-generator)."
+  "Walk a description with an engine's compilers. `compilers` maps a head to
+  (fn [description compile-child] engine-generator). The whole tree is
+  validated before any compiler runs, so a malformed child never reaches an
+  engine as an ordinary exception."
   [engine-id compilers description]
+  (check-description! description)
   (letfn [(walk [d]
             (check-description! d)
             (if-let [f (get compilers (first d))]

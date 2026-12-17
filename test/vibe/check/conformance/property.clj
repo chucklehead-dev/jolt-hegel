@@ -147,6 +147,8 @@
       (catch Throwable e
         (cond
           (unsupported-signal? e) (throw e)
+          ;; A broken description is a definition problem, not a verdict.
+          (or (gen/invalid-generator? e) (gen/unsupported-generator? e)) (throw e)
           (discard-signal? e) {:outcome :discard :bindings bindings :discard :assumption}
           (propagate? e) (throw e)
           :else {:outcome :fail :bindings bindings :cause (thrown-cause e)})))))

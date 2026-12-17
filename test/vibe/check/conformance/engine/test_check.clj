@@ -60,8 +60,15 @@
 (defn- fresh-counters []
   (atom {:trials 0 :passed 0 :discarded 0 :assumption-rejections 0}))
 
-(defn- run [eng prop compiled {:keys [trials seed]}]
-  (let [used (atom #{})
+(def default-max-discard-ratio
+  "test.check has no discard budget of its own. The adapter allows this many
+  discarded attempts per requested valid trial before it reports :exhausted."
+  10)
+
+(defn- run [eng prop compiled {:keys [seed max-discard-ratio] :as opts}]
+  (let [requested (engine/requested-trials opts)
+        max-attempts (* requested (inc (or max-discard-ratio default-max-discard-ratio)))
+        used (atom #{})
         counters (fresh-counters)
         unsupported (atom nil)
         failed? (atom false)
@@ -69,12 +76,20 @@
         names (mapv first compiled)
         bindings-gen (tg/fmap #(zipmap names %) (apply tg/tuple (map second compiled)))
         body (fn [bindings]
-               (if @unsupported
-                 true ; stop doing work while test.check unwinds its shrink
+               (cond
+                 ;; Stop doing work while test.check unwinds its shrink.
+                 @unsupported true
+                 ;; test.check counts a discarded trial as a test. The adapter
+                 ;; asks for the whole attempt budget and stops evaluating once
+                 ;; the requested number of valid trials has passed.
+                 (and (not @failed?) (>= (:passed @counters) requested)) true
+                 :else
                  (let [trial (try (evaluate bindings)
                                   (catch Throwable e
-                                    (if (property/unsupported-signal? e)
-                                      (do (reset! unsupported (ex-data e)) nil)
+                                    (if (or (property/unsupported-signal? e)
+                                            (gen/invalid-generator? e)
+                                            (gen/unsupported-generator? e))
+                                      (do (reset! unsupported e) nil)
                                       (throw e))))]
                    (when (and trial (not @failed?))
                      (swap! counters update :trials inc)
@@ -83,23 +98,32 @@
                        :discard (swap! counters update :discarded inc)
                        nil))
                    (cond
-                     (nil? trial) (throw (ex-info "vibe.check unsupported operation" {}))
+                     (nil? trial) (throw (ex-info "vibe.check run stopped" {}))
                      (= :fail (:outcome trial)) (do (reset! failed? true) false)
                      :else true))))
         base (engine/base-result eng prop)
         native (try
-                 (tc/quick-check (or trials 100) (tp/for-all* [bindings-gen] body)
+                 (tc/quick-check max-attempts (tp/for-all* [bindings-gen] body)
                                  :seed (or seed 0))
                  (catch Throwable e
-                   (if (such-that-exhausted? e) ::such-that e)))
+                   (cond
+                     (such-that-exhausted? e) ::such-that
+                     ;; A bind result is validated while test.check generates.
+                     (or (gen/invalid-generator? e) (gen/unsupported-generator? e))
+                     (do (reset! unsupported e) ::stopped)
+                     :else e)))
         counts (select-keys @counters [:trials :passed :discarded])
+        stopped @unsupported
         partial
         (cond
-          @unsupported
+          (and stopped (engine/generation-result eng prop stopped))
+          (engine/generation-result eng prop stopped)
+
+          stopped
           (assoc base :status :unsupported
                  :unsupported {:phase :trial
-                               :capabilities #{(:capability @unsupported)}
-                               :operation (:operation @unsupported)})
+                               :capabilities #{(:capability (ex-data stopped))}
+                               :operation (:operation (ex-data stopped))})
 
           (= ::such-that native)
           (assoc base :status :exhausted :discards :all :exhausted {:discard :generator})
@@ -120,10 +144,11 @@
               (engine/error-result eng prop :run "failure did not reproduce on re-evaluation"
                                    {:original (:outcome original) :minimal (:outcome minimal)})))
 
-          (and (zero? (:passed counts)) (pos? (:discarded counts)))
+          (< (:passed counts) requested)
+          ;; The attempt budget ran out before enough valid trials passed.
           (assoc base :status :exhausted :discards :all :exhausted {:discard :assumption})
 
-          :else (assoc base :status :pass))]
+          :else (assoc base :status :pass :completion :trials))]
     (engine/finish prop
                    (cond-> (assoc partial :counts counts)
                      (and (not= :all (:discards partial)) (pos? (:discarded counts)))
