@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import time
@@ -137,11 +138,27 @@ def prepare_writ_ecosystem_specs(jolt, env, preparation_log):
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, destination)
         if digest_variable == 'PILOT_COGNITIVE_MEMORY_SPEC_SHA256':
-            # Current Writ reserves Unit as a built-in type. The pinned spec's
-            # refinement predates that name; renaming the local type is purely
-            # mechanical and leaves its predicate and every use unchanged.
-            destination.write_text(
-                destination.read_text().replace('Unit', 'SimilarityUnit'))
+            # Current Writ reserves Unit as a built-in type. Apply the reviewed
+            # domain rename only at the six known type positions in this pin;
+            # never perform a global symbol replacement.
+            text = destination.read_text()
+            replacements = [
+                ('(refine Unit [x Double]',
+                 '(refine SimilarityUnit [x Double]', 1),
+                ('(ann similarity [State State -> Unit])',
+                 '(ann similarity [State State -> SimilarityUnit])', 1),
+                ('(ann recall [Store State Keyword Unit -> (List Chunk)])',
+                 '(ann recall [Store State Keyword SimilarityUnit -> (List Chunk)])', 1),
+                ('(forall [st Store, s State, g Keyword, t Unit]',
+                 '(forall [st Store, s State, g Keyword, t SimilarityUnit]', 3)]
+            for old, new, expected in replacements:
+                if text.count(old) != expected:
+                    raise SystemExit('pinned Cognitive Hydraulics Unit migration no longer matches '
+                                     + str(source) + ': ' + old)
+                text = text.replace(old, new)
+            if re.search(r'\bUnit\b', text):
+                raise SystemExit('unreviewed Unit occurrence remains in ' + str(source))
+            destination.write_text(text)
         migration = subprocess.run([jolt, str(migrator), str(destination)], cwd=pack,
                                    env=env, text=True, capture_output=True,
                                    check=False)

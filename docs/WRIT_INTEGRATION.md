@@ -331,19 +331,23 @@ nested maps, structured preference lists, and correlated premises such as
 distinct operators with ordered priorities.
 
 The maintained first slice is `hyd.impasse-spec/max-priority-wins`. One closed
-Malli binding map now drives Writ's Hegel backend on Jolt. Coverage requires
-both the `a != b && pa > pb` path and its complement; a planted first-proposal
-implementation still fails with a schema-valid, symbol-keyed minimized input.
-This replaces the pilot's engine-specific Hegel generator while preserving the
-original Writ law as the oracle.
+Malli binding map now drives both Writ generated-law backends: Hegel on Jolt and
+test.check on the JVM. Coverage requires both the `a != b && pa > pb` path and
+its complement; a planted first-proposal implementation still fails with a
+schema-valid, symbol-keyed minimized input. The engines must agree on those
+semantics, not on random streams, case counts, minimized values, or shrink
+paths. This preserves the original Writ law as the oracle.
 
 `hyd.memory-spec` is the follow-up for nested schema authoring and shrink
 quality. Its maintained `other-state-other-chunk` slice generates two bounded
 nested states, an operator map, goal and utility from one binding schema.
 Coverage confirms equal and unequal state pairs. A planted deduplicator that
 ignores state fails with distinct minimized states and a reproduced,
-schema-valid input. The pinned spec predates Writ reserving `Unit`; preparation
-mechanically renames that local refinement without changing its predicate.
+schema-valid input. The same schema, law, coverage obligations, and defect now
+run under JVM test.check as an independent check of the adapter and domain.
+The pinned spec predates Writ reserving `Unit`; preparation applies the reviewed
+domain-specific `SimilarityUnit` rename. Writ's migrator reports the collision
+and candidate review locations without attempting an unsafe global rename.
 
 The remaining DX cost is duplicate authoring: Writ refinements do not yet
 provide Malli schemas, so the consumer must restate those value domains before
