@@ -59,6 +59,22 @@
     (is (= :incompatible (:status (engine/replay-native engines/hegel (threshold {}) foreign))))
     (is (zero? @calls))))
 
+(deftest replay-rejects-missing-or-unknown-envelope-versions-before-running
+  (let [example (engine/portable-example recorded)]
+    (doseq [[replay version-key envelope]
+            [[#(engine/replay-native engines/hegel (threshold {}) %)
+              :vibe.check/native-reference reference]
+             [#(engine/replay-portable (threshold {}) %)
+              :vibe.check/example example]]
+            candidate [(dissoc envelope version-key)
+                       (assoc envelope version-key 2)]]
+      (reset! calls 0)
+      (let [result (replay candidate)]
+        (is (= :incompatible (:status result)))
+        (is (= [version-key] (get-in result [:mismatches 0 :path])))
+        (is (= 1 (get-in result [:mismatches 0 :expected])))
+        (is (zero? @calls))))))
+
 (deftest engines-without-native-replay-say-so
   (let [ref (assoc reference :engine {:id :test-check :version nil})]
     (is (= {:status :unsupported :capabilities #{:native-replay}}

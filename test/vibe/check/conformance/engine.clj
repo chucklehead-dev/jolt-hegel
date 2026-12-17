@@ -131,7 +131,14 @@
   "Re-run a concrete example. Engine-independent by construction.
   Returns {:status :reproduced|:not-reproduced|:unsupported|:incompatible ...}."
   [prop example]
-  (let [mismatches (identity/mismatches (:property example) prop)]
+  (let [version-mismatch
+        (when-not (= 1 (:vibe.check/example example))
+          {:path [:vibe.check/example]
+           :expected 1
+           :actual (:vibe.check/example example)})
+        mismatches (if version-mismatch
+                     [version-mismatch]
+                     (identity/mismatches (:property example) prop))]
     (if (seq mismatches)
       {:status :incompatible :mismatches mismatches}
       (let [trial (property/replay-example prop example)
@@ -151,13 +158,20 @@
   name this engine, its version and this property's identity."
   ([engine prop reference] (replay-native engine prop reference {}))
   ([engine prop reference opts]
-   (let [mismatches (cond-> (identity/mismatches (:property reference) prop)
+   (let [version-mismatch
+         (when-not (= 1 (:vibe.check/native-reference reference))
+           {:path [:vibe.check/native-reference]
+            :expected 1
+            :actual (:vibe.check/native-reference reference)})
+         mismatches (if version-mismatch
+                      [version-mismatch]
+                      (cond-> (identity/mismatches (:property reference) prop)
                       (not= (:id engine) (get-in reference [:engine :id]))
                       (conj {:path [:engine :id] :expected (get-in reference [:engine :id])
                              :actual (:id engine)})
                       (not= (:version engine) (get-in reference [:engine :version]))
                       (conj {:path [:engine :version] :expected (get-in reference [:engine :version])
-                             :actual (:version engine)}))]
+                             :actual (:version engine)})))]
      (cond
        (seq mismatches) {:status :incompatible :mismatches mismatches}
        (not (supports? engine :native-replay))
