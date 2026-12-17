@@ -604,30 +604,60 @@
 (defn- writ-simple-symbol? [value]
   (and (symbol? value) (nil? (namespace value))))
 
-(defn- validate-law-types! [types]
+(defn- finite-number? [value]
+  (and (number? value)
+       (let [value (double value)]
+         (and (= value value) (< ##-Inf value ##Inf)))))
+
+(defn- validate-data-type! [type {:keys [kind parameters constructors]
+                                  :as descriptor}]
+  (when-not (and (= #{:kind :parameters :constructors}
+                    (set (keys descriptor)))
+                 (= :data kind)
+                 (vector? parameters)
+                 (every? writ-simple-symbol? parameters)
+                 (= (count parameters) (count (distinct parameters)))
+                 (vector? constructors))
+    (invalid-law-plan! :invalid-type-descriptor {:declared-type type}))
+  (doseq [{:keys [tag fields] :as constructor} constructors]
+    (when-not (and (map? constructor)
+                   (= #{:tag :fields} (set (keys constructor)))
+                   (keyword? tag) (nil? (namespace tag))
+                   (vector? fields))
+      (invalid-law-plan! :invalid-constructor-descriptor
+                         {:declared-type type})))
+  (when-not (= (count constructors)
+               (count (distinct (map :tag constructors))))
+    (invalid-law-plan! :duplicate-constructor-tags
+                       {:declared-type type})))
+
+(defn- validate-refinement-type! [type {:keys [kind base generate]
+                                        :as descriptor}]
+  (when-not (and (= #{:kind :base :generate} (set (keys descriptor)))
+                 (= :refinement kind)
+                 (= 'Double base)
+                 (map? generate)
+                 (= #{:kind :min :max} (set (keys generate)))
+                 (= :range (:kind generate))
+                 (finite-number? (:min generate))
+                 (finite-number? (:max generate))
+                 (<= (double (:min generate)) (double (:max generate))))
+    (invalid-law-plan! :invalid-refinement-descriptor
+                       {:declared-type type})))
+
+(defn- validate-law-types! [version types]
   (when-not (map? types)
     (invalid-law-plan! :invalid-types {}))
-  (doseq [[type {:keys [kind parameters constructors] :as descriptor}] types]
-    (when-not (and (writ-simple-symbol? type)
-                   (map? descriptor)
-                   (= #{:kind :parameters :constructors} (set (keys descriptor)))
-                   (= :data kind)
-                   (vector? parameters)
-                   (every? writ-simple-symbol? parameters)
-                   (= (count parameters) (count (distinct parameters)))
-                   (vector? constructors))
+  (doseq [[type descriptor] types]
+    (when-not (and (writ-simple-symbol? type) (map? descriptor))
       (invalid-law-plan! :invalid-type-descriptor {:declared-type type}))
-    (doseq [{:keys [tag fields] :as constructor} constructors]
-      (when-not (and (map? constructor)
-                     (= #{:tag :fields} (set (keys constructor)))
-                     (keyword? tag) (nil? (namespace tag))
-                     (vector? fields))
-        (invalid-law-plan! :invalid-constructor-descriptor
-                           {:declared-type type})))
-    (when-not (= (count constructors)
-                 (count (distinct (map :tag constructors))))
-      (invalid-law-plan! :duplicate-constructor-tags
-                         {:declared-type type})))
+    (case (:kind descriptor)
+      :data (validate-data-type! type descriptor)
+      :refinement (if (= 3 version)
+                    (validate-refinement-type! type descriptor)
+                    (invalid-law-plan! :invalid-type-descriptor
+                                       {:declared-type type}))
+      (invalid-law-plan! :invalid-type-descriptor {:declared-type type})))
   types)
 
 (defn- law-plan-context! [plan]
@@ -637,6 +667,7 @@
         fields (case version
                  1 #{:writ/law-execution-plan :spec :target :laws}
                  2 #{:writ/law-execution-plan :spec :target :types :laws}
+                 3 #{:writ/law-execution-plan :spec :target :types :laws}
                  (invalid-law-plan! :unsupported-version {:version version}))]
     (when-not (= fields (set (keys plan)))
       (invalid-law-plan! :invalid-plan-fields {:version version})))
@@ -651,7 +682,7 @@
         (mapv
          (fn [{:keys [id bindings logic evaluate!] :as law}]
            (when-not (= (cond-> #{:id :bindings :evaluate!}
-                          (= 2 version) (conj :logic))
+                          (contains? #{2 3} version) (conj :logic))
                         (set (keys law)))
              (invalid-law-plan! :invalid-law-fields {:law id}))
            (when-not (symbol? id)
@@ -667,7 +698,7 @@
              (invalid-law-plan! :duplicate-bindings {:law id}))
            (when-not (fn? evaluate!)
              (invalid-law-plan! :invalid-evaluator {:law id}))
-           (when (and (= 2 version)
+           (when (and (contains? #{2 3} version)
                       (not (and (map? logic)
                                 (= #{:kind} (set (keys logic)))
                                 (contains? #{:implication :unconditional}
@@ -678,8 +709,8 @@
         ids (mapv :id laws)]
     (when-not (= (count ids) (count (distinct ids)))
       (invalid-law-plan! :duplicate-law-ids {:laws ids}))
-    (when (= 2 version)
-      (validate-law-types! (:types plan)))
+    (when (contains? #{2 3} version)
+      (validate-law-types! version (:types plan)))
     {:version version :laws laws :types (:types plan)}))
 
 (defn- default-law-generator [type]
@@ -748,8 +779,9 @@
     (g/one-of (mapv :generator parts))))
 
 (defn- data-type-generator [types type arguments stack]
-  (when-let [{:keys [parameters constructors]} (get types type)]
-    (when (= (count parameters) (count arguments))
+  (when-let [{:keys [kind parameters constructors]} (get types type)]
+    (when (and (= :data kind)
+               (= (count parameters) (count arguments)))
       ;; Guard by declaration name, not instantiation: `(Grow a) ->
       ;; (Grow (List a))` must not evade the cycle check forever. Direct,
       ;; same-instantiation self references are compiled by this invocation;
@@ -789,10 +821,23 @@
                       :constructors (mapv :domain
                                           (concat leaf-parts branch-parts))}}))))))
 
+(defn- refinement-type-generator [types type arguments]
+  (when (empty? arguments)
+    (let [{:keys [kind base generate]} (get types type)]
+      (when (= :refinement kind)
+        {:generator (g/double {:min (:min generate)
+                               :max (:max generate)
+                               :nan? false
+                               :infinity? false})
+         :domain {:kind :writ-refinement
+                  :type type
+                  :base base
+                  :generate generate}}))))
+
 (defn- derived-type-generator [types type stack]
   (writ-shape-generator types type stack))
 
-(declare declared-data-type? unsupported-data-limitation)
+(declare declared-writ-type? unsupported-data-limitation)
 
 (defn- derived-law-input [types law binding-generators]
   (let [mixed? (seq binding-generators)
@@ -806,7 +851,7 @@
                                {:law (:id law) :binding name
                                 :declared-type type
                                 :limitation
-                                (when (declared-data-type? types type)
+                                (when (declared-writ-type? types type)
                                   (unsupported-data-limitation types [type]))
                                 :remedy :supply-binding-generator})))))
                     (:bindings law))]
@@ -825,13 +870,14 @@
                  :caller-bindings
                  :else :mixed)})))
 
-(defn- declared-data-type? [types type]
+(defn- declared-writ-type? [types type]
   (contains? types (first (applied-type type))))
 
 (defn- unsupported-data-limitation [types binding-types]
   (if (some (fn [type]
               (let [[name _] (applied-type type)]
                 (and (contains? types name)
+                     (= :data (get-in types [name :kind]))
                      (empty? (get-in types [name :constructors])))))
             binding-types)
     :uninhabited-data
@@ -876,7 +922,7 @@
       (if-let [derived (derived-law-input types law binding-generators)]
         derived
         (let [binding-types (mapv :type (:bindings law))]
-          (if (some #(declared-data-type? types %) binding-types)
+          (if (some #(declared-writ-type? types %) binding-types)
             (invalid-law-plan!
              :unsupported-automatic-generator
              {:law id :types binding-types
@@ -1108,12 +1154,14 @@
      :passed? (every? :passed? checks)}))
 
 (defn law-properties
-  "Compile a Writ v1 or v2 law execution plan into independent Hegel properties.
+  "Compile a Writ v1, v2 or v3 law execution plan into independent Hegel properties.
 
   Built-in Writ scalar, literal, tuple, option, union, list, vector, set, map,
   and fixed-map binders are mapped to native Hegel generators. V2 Writ data
   descriptors are also derived, including constructor fields, instantiated
-  type parameters, and direct same-instantiation recursion. Optional
+  type parameters, and direct same-instantiation recursion. V3 additionally
+  derives finite inclusive `Double` refinement ranges, including when nested
+  inside supported data and collection shapes. Optional
   `:input-generators` entries override individual laws with one generator
   producing the complete vector of binder values. A whole-input override
   permits correlated values and shrinks the binding environment as one unit.
@@ -1245,7 +1293,8 @@
         (collection-shape-generator types shape stack))
       (let [[name arguments] (applied-type shape)]
         (when (writ-simple-symbol? name)
-          (data-type-generator types name arguments stack)))))
+          (or (refinement-type-generator types name arguments)
+              (data-type-generator types name arguments stack))))))
 
 (defn- behaviour-options! [plan opts]
   (when-not (map? opts)

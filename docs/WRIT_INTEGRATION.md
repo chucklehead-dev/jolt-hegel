@@ -191,7 +191,7 @@ recording the original source digest.
 
 Graph exploration does not execute Writ `(law ...)` forms. The separate
 `writ.hegel/check-laws` workflow now supplements it: Writ exposes an ephemeral
-version-2 evaluator plan for explicitly selected universal laws, and
+version-2 or version-3 evaluator plan for explicitly selected universal laws, and
 `hegel.writ/law-properties` supplies native generation, shrinking, and replay.
 The original registered Writ proposition remains the oracle and invokes the
 real target implementation; there is no hand-translated Hegel property.
@@ -204,8 +204,12 @@ data descriptors. Constructor fields and instantiated type parameters are
 lowered to native Hegel generators and recorded in callback-free provenance.
 Direct recursion at the same type instantiation uses Hegel's native recursive
 generator; nested, parameter-changing, and mutual recursion remain explicit
-boundaries. Refinements still require an explicit generator and fail with an
-actionable setup error rather than silently approximating their predicates. A
+boundaries. Version 3 additionally carries finite inclusive `Double`
+refinement-range descriptors, which compile directly or through supported
+nested data and collection shapes. Writ's predicate remains the conformance
+oracle. Refinements without such a descriptor still require an explicit
+generator and fail with an actionable setup error rather than silently
+approximating their predicates. A
 caller may sparsely provide `:binding-generators` for those bindings while
 Hegel derives their portable siblings in declaration order. A caller may also
 override a law with one whole-binding-vector generator for correlated values;

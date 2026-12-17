@@ -808,6 +808,22 @@ set, map, and fixed-map shapes, then shrinks and replays failures. Writ
 validates every generated value and owns
 `:pass`/`:fail`/`:discard` semantics. Each law is an independent Hegel run.
 
+Version-3 plans can additionally carry a Writ-owned finite inclusive `Double`
+refinement range:
+
+```clojure
+{:kind :refinement
+ :base 'Double
+ :generate {:kind :range :min -1000.0 :max 1000.0}}
+```
+
+Hegel compiles that portable descriptor natively, including when the refined
+type appears inside supported data and collection shapes. The descriptor is a
+sampling policy, not a replacement for the refinement predicate: Writ still
+validates every generated value before invoking the target. Non-finite,
+reversed, malformed, or non-`Double` range descriptors are rejected before
+generation.
+
 For an application type or correlated inputs, override one law with a generator
 of its complete binding vector:
 
@@ -838,8 +854,9 @@ overrides for the same law.
 
 Derived generator domains and caller overrides are distinguished in
 provenance. Direct same-instantiation data recursion lowers to Hegel's native
-recursive generator. Refinements plus nested, parameter-changing, or mutual
-recursion still need an explicit binding or whole-binding generator. Failure exceptions
+recursive generator. Refinements without a supported v3 range descriptor still
+need an explicit generator, as do nested, parameter-changing, or mutual data
+recursion. Failure exceptions
 carry `:input` as the minimized binder map, so
 apply counterexample redaction before persisting sensitive data. Plans and
 generator objects are never returned. The runner supports leading universal
