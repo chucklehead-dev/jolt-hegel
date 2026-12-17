@@ -148,7 +148,10 @@ distribution, retry, or rose-tree shrinking behavior. Read
 porting code that uses `sized`, `resize`, `scale`, custom retry counts, or
 test.check internals. The deprecated `pos-int`, `neg-int`, `s-pos-int`, and
 `s-neg-int` names are available with documented fixed domains because Clojure
-core and established generator libraries still use them.
+core and established generator libraries still use them. The Latin-1 `char`
+domain and interactive `sample` and one-argument `generate` helpers are also
+available; explicit test.check size/seed generation is rejected because it
+cannot preserve Hegel's exploration and replay semantics.
 
 ## Generators
 

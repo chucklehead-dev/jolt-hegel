@@ -139,9 +139,30 @@ def prepare_writ_ecosystem_specs(jolt, env, preparation_log):
         env[digest_variable] = hashlib.sha256(source.read_bytes()).hexdigest()
 
 
+def prepare_regal_generator(jolt, env, preparation_log):
+    """Run Regal's pinned generator source with only its backend require changed."""
+    pack = ROOT / 'external/packs/regal'
+    classpath = resolve_classpath(jolt, pack, env, preparation_log)
+    regal_src = next((Path(p) for p in classpath
+                      if 'github.com_lambdaisland_regal' in p
+                      and Path(p).name == 'src'), None)
+    if not regal_src:
+        raise SystemExit('cannot locate pinned Regal Git source')
+    source = regal_src / 'lambdaisland/regal/generator.cljc'
+    destination = pack / 'target/patched-source/lambdaisland/regal/generator.cljc'
+    original = source.read_text()
+    old = '[clojure.test.check.generators :as gen]'
+    new = '[hegel.check.generators :as gen]'
+    if original.count(old) != 1:
+        raise SystemExit('Regal generator backend require was not found exactly once')
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(original.replace(old, new))
+    env['PILOT_REGAL_GENERATOR_SHA256'] = hashlib.sha256(source.read_bytes()).hexdigest()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--pack', choices=['all', 'instaparse', 'yyjson', 'relatum', 'writ', 'writ-ecosystem', 'newsroom'], default='all')
+    parser.add_argument('--pack', choices=['all', 'regal', 'instaparse', 'yyjson', 'relatum', 'writ', 'writ-ecosystem', 'newsroom'], default='all')
     parser.add_argument('--output', type=Path, default=ROOT / 'target/external-pilot')
     parser.add_argument('--timeout', type=int, default=240)
     args = parser.parse_args()
@@ -173,7 +194,9 @@ def main():
     env.pop('HEGEL_CACHE_DIR', None)
     env.pop('HEGEL_PROJECT_ROOT', None)
     records = []
-    packs = ['instaparse', 'yyjson', 'relatum', 'writ', 'writ-ecosystem', 'newsroom'] if args.pack == 'all' else [args.pack]
+    packs = ['regal', 'instaparse', 'yyjson', 'relatum', 'writ', 'writ-ecosystem', 'newsroom'] if args.pack == 'all' else [args.pack]
+    if 'regal' in packs:
+        prepare_regal_generator(jolt, env, preparation_log)
     if 'relatum' in packs:
         prepare_relatum_spec(jolt, env, preparation_log)
     if 'writ' in packs:

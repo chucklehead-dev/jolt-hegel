@@ -16,6 +16,10 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
   compared across sequence, `sequence`, `eduction`, `transduce`, and `into`
   execution (direct sequence semantics, `transduce`, and `into` on jank, whose
   `sequence` remains a stub and which currently lacks `eduction`).
+- Extend the façade with test.check's Latin-1 `char` domain and interactive
+  `sample`/`generate` helpers. A pinned Regal pilot runs the upstream generator
+  source through the façade and qualifies matching, boundary coverage,
+  shrinking, and replay against Regal's independent regex compiler.
 - Keep event and stateful ratio coverage usable on jank without depending on
   its currently unimplemented `clojure.core/rationalize` stub.
 - Qualify the Writ law seam against pinned Cognitive Hydraulics and writ-vs-tdd

@@ -32,6 +32,8 @@ be passed to `test.check/quick-check`.
 | `such-that`, `not-empty` | Domain | Hegel rejects a case after its native retry budget |
 | `boolean`, strings, `small-integer`, `nat`, `large-integer` | Familiar value generators | No test.check size ramp; see below |
 | `pos-int`, `neg-int`, `s-pos-int`, `s-neg-int` | Deprecated test.check aliases | Fixed domains derived from this façade's `nat` |
+| `char` | Source and Latin-1 domain | Hegel generates a native character through its string engine |
+| `sample`, one-argument `generate` | Source and value domain | Native Hegel generation; random streams do not match test.check |
 
 The façade currently excludes engine-specific operations such as `make-gen`,
 `call-gen`, `no-shrink`, `sized`, `resize`, and `scale`. It also rejects custom
@@ -45,6 +47,8 @@ generative tests and established libraries still use those names.
 Unconstrained collection and string lengths use Hegel's own exploration model.
 Code whose correctness depends on test.check's current size parameter is not
 source-portable yet; use explicit bounds in shared generator libraries.
+The two- and three-argument `generate` overloads exist so adapted namespaces
+load, but reject test.check size and seed arguments with an actionable error.
 
 Shrunk values, random sequences, and branch preferences are not promised to
 match test.check. The useful promise is that generated values satisfy the same
@@ -62,6 +66,13 @@ direct sequence semantics with `transduce` and `into`; the JVM, Jolt, Babashka,
 and ClojureCLR qualify all five. Coverage requires every
 operation plus high-risk partition/index/termination orderings to occur. A
 planted indexed-transform defect must fail, shrink, and reproduce.
+
+A pinned Regal pilot takes the library's actual generator source, replaces
+only its `clojure.test.check.generators` require with this façade, and checks
+that generated strings match Regal's independently compiled regular
+expressions. Coverage includes alternation arms, optional/repeated boundaries,
+anchors, classes, captures, negation, and line breaks. A narrowed alternation
+matcher is the planted defect and must fail, shrink, and replay.
 
 This is based on the upstream
 [JVM property](https://github.com/clojure/clojure/blob/master/test/clojure/test_clojure/transducers.clj)

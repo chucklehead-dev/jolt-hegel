@@ -69,6 +69,7 @@
                               [1 (check-gen/return :reachable)]]))
                    :list-round-trip
                    (h/draw! (check-gen/list check-gen/small-integer))
+                   :character (h/draw! check-gen/char)
                    :expression (h/draw! expression-generator)})))]
     (support/check! context
                     "test.check-style generators are native Hegel generators"
@@ -79,7 +80,7 @@
      context "test.check-style composition preserves requested domains"
      (every?
       (fn [{:keys [user weighted distinct fixed integer-aliases zero-weight
-                   list-round-trip expression]}]
+                   list-round-trip character expression]}]
         (and (<= 1 (:id user) 100000)
              (string? (:name user))
              (some? (re-matches #"[A-Za-z0-9]*" (:name user)))
@@ -97,16 +98,40 @@
                     (<= -101 negative -1)))
              (= :reachable zero-weight)
              (= list-round-trip (apply list (vec list-round-trip)))
+             (and (char? character) (<= 0 (int character) 255))
              (contains? #{:num :neg :add} (first expression))))
       @values))
     (support/check!
+     context "test.check-style interactive helpers return domain values"
+     (let [default-samples (check-gen/sample (check-gen/return :default))
+           samples (check-gen/sample (check-gen/elements [:a :b]) 5)
+           generated (check-gen/generate (check-gen/return :only))]
+       (and (= 10 (count default-samples))
+            (every? #{:default} default-samples)
+            (= 5 (count samples))
+            (every? #{:a :b} samples)
+            (= [] (check-gen/sample (check-gen/return :unused) 0))
+            (= :only generated))))
+    (support/check!
      context "engine-specific retry options fail with an actionable boundary"
-     (let [error (try
-                   (check-gen/such-that even? (check-gen/choose 0 10) 100)
-                   nil
-                   (catch Throwable error error))]
-       (and (= ::check-gen/unsupported (:type (ex-data error)))
-            (= :such-that (:operation (ex-data error))))))))
+     (let [retry-error (try
+                         (check-gen/such-that even? (check-gen/choose 0 10) 100)
+                         nil
+                         (catch Throwable error error))
+           size-error (try
+                        (check-gen/generate (check-gen/return :unused) 10)
+                        nil
+                        (catch Throwable error error))
+           seed-error (try
+                        (check-gen/generate (check-gen/return :unused) 10 42)
+                        nil
+                        (catch Throwable error error))]
+       (and (= ::check-gen/unsupported (:type (ex-data retry-error)))
+            (= :such-that (:operation (ex-data retry-error)))
+            (= ::check-gen/unsupported (:type (ex-data size-error)))
+            (= :generate (:operation (ex-data size-error)))
+            (= ::check-gen/unsupported (:type (ex-data seed-error)))
+            (= :generate (:operation (ex-data seed-error))))))))
 
 (defn test-check-portable-programs [context]
   (let [report (transducer-smoke/qualify!)]

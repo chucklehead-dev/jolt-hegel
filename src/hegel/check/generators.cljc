@@ -6,9 +6,10 @@
   records.  The familiar names and argument order make application-owned
   generator libraries easier to port; generation, shrinking, replay, size and
   retry semantics remain Hegel's."
-  (:refer-clojure :exclude [boolean hash-map int let list map not-empty return
-                            set string vector])
-  (:require [hegel.generator :as g]))
+  (:refer-clojure :exclude [boolean char hash-map int let list map not-empty
+                            return set string vector])
+  (:require [hegel.core :as h]
+            [hegel.generator :as g]))
 
 (defn- unsupported! [operation message data]
   (throw (ex-info message
@@ -41,6 +42,10 @@
 (def ^{:deprecated "0.10.0"} s-pos-int (g/fmap inc nat))
 (def ^{:deprecated "0.10.0"} s-neg-int (g/fmap (comp dec -) nat))
 (def large-integer (g/integer))
+
+;; test.check 1.1.x bounds `char` to code points 0..255. Hegel represents a
+;; generated scalar as a one-code-point string, so expose its first character.
+(def char (g/fmap first (g/character {:min-codepoint 0 :max-codepoint 255})))
 
 (defn large-integer*
   [{:keys [min max] :as opts}]
@@ -172,6 +177,31 @@
 
 (defn not-empty [generator]
   (g/filter clojure.core/not-empty generator))
+
+(defn sample
+  "Generate values for interactive inspection using Hegel's native engine."
+  ([generator]
+   (sample generator 10))
+  ([generator num-samples]
+   (if (zero? num-samples)
+     []
+     (h/sample num-samples generator))))
+
+(defn generate
+  "Generate one value using Hegel's native engine.
+
+  test.check's size and seed overloads are intentionally rejected: Hegel's
+  exploration and replay model cannot preserve their meaning."
+  ([generator]
+   (first (h/sample 1 generator)))
+  ([_generator size]
+   (unsupported! :generate
+                 "test.check's explicit size is not supported; use bounded Hegel generators"
+                 {:size size}))
+  ([_generator size seed]
+   (unsupported! :generate
+                 "test.check's explicit size and RNG seed are not supported; use Hegel replay options"
+                 {:size size :seed seed})))
 
 (defn recursive-gen
   "Build a recursive Hegel generator from test.check-style arguments.
