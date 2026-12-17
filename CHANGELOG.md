@@ -6,6 +6,11 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+- Run on nbb (experimental). A koffi backend loads libhegel from the npm
+  package Hegel publishes for its TypeScript frontend, and the shared
+  implementation gains ClojureScript branches. JavaScript numbers limit exact
+  64-bit draws to 2^53. See [nbb](docs/NBB.md).
+
 - Move the test-only vibe.check conformance contract to
   [vibe.check](https://github.com/chucklehead-dev/vibe.check), whose Hegel
   engine module depends on jolt-hegel and runs the suite there. jolt-hegel

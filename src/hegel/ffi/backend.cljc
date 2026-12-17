@@ -5,7 +5,8 @@
                :jolt [hegel.ffi.jolt :as impl]
                :bb [hegel.ffi.babashka :as impl]
                :jank [hegel.ffi.jank-backend :as impl]
-               :clj [hegel.ffi.babashka :as impl])))
+               :clj [hegel.ffi.babashka :as impl]
+               :cljs [hegel.ffi.koffi :as impl])))
 
 (defn load! [library-path] (impl/load! library-path))
 (defn function
@@ -39,6 +40,7 @@
   [text]
   #?(:jolt (impl/alloc-utf8 text)
      :jank (impl/alloc-utf8 text)
+     :cljs (impl/alloc-utf8 text)
      :default
      (let [bytes #?(:cljr (.GetBytes System.Text.Encoding/UTF8 text)
                     :default (.getBytes ^String text "UTF-8"))

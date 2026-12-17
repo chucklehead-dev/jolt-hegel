@@ -24,7 +24,7 @@
 (def ^:private max-int64 9223372036854775807N)
 (def ^:private max-uint64 18446744073709551615N)
 
-(def ^:private runtime-hosts #{:jolt :bb :jvm :jank :clr})
+(def ^:private runtime-hosts #{:jolt :bb :jvm :jank :clr :nbb :cljs})
 (def ^:private backend-values #{:auto :default :urandom})
 (def ^:private verbosity-values #{:quiet :normal :verbose :debug})
 (def ^:private phase-values #{:explicit :reuse :generate :target :shrink})
@@ -120,7 +120,7 @@
                  (re-matches #"(?:0|[1-9][0-9]*)" value)
                  (<= (count value) 20))
     (invalid! path :canonical-unsigned64-seed-required))
-  (let [seed (bigint value)]
+  (let [seed #?(:cljs (js/BigInt value) :default (bigint value))]
     (when (> seed max-uint64)
       (invalid! path :canonical-unsigned64-seed-required)))
   value)

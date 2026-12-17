@@ -50,6 +50,7 @@ guides: [libhegel 0.36](LIBHEGEL-036-MIGRATION.md) and
 | Set up a checkout and run focused suites | [Development](DEVELOPMENT.md) |
 | jank status and verification | [jank](JANK.md) |
 | ClojureCLR status and verification | [ClojureCLR](CLR.md) |
+| nbb status and verification | [nbb](NBB.md) |
 | Bounded dev-only type-checking experiment | [Typed Clojure](TYPED_CLOJURE.md) |
 | Release procedure and version pins | [Releasing](RELEASING.md) |
 | External consumer and DX studies | [External pilots](../external/README.md) |

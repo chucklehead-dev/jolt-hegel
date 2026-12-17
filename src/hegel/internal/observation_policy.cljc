@@ -117,6 +117,9 @@
                                              ;; the available portable fallback.
                                              (>= (/ (double hits) valid-cases)
                                                  minimum-fraction)
+                                             :cljs
+                                             (>= (/ hits valid-cases)
+                                                 minimum-fraction)
                                              :default
                                              (>= (/ hits valid-cases)
                                                  (rationalize minimum-fraction)))))}))

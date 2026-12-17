@@ -1,0 +1,267 @@
+(ns hegel.ffi.koffi
+  "JavaScript implementation of the narrow native boundary, through koffi.
+
+  Runs on Node (and so nbb), where koffi loads the same libhegel C ABI as the
+  other hosts. Signatures and layouts are derived from hegel/abi.edn.
+
+  Koffi 3 represents pointers as BigInt addresses and NULL as nil, so pointer
+  arithmetic is BigInt addition. Memory comes from koffi's malloc and is
+  released explicitly, as in the Jolt backend.
+
+  JavaScript numbers are exact only up to 2^53. 64-bit values that koffi
+  returns as BigInt are converted to the nearest Number, and UINT64_MAX,
+  which reads as 2^64 once it is a Number, is passed back as UINT64_MAX."
+  (:require [hegel.abi :as abi]
+            ["koffi$default" :as koffi]))
+
+(def ^:private two-64 (js/Math.pow 2 64))
+
+(defn- scalar-type [type-id]
+  (case type-id
+    (:c/void :void) "void"
+    ;; libhegel's public C wrapper accepts and returns one-byte numeric flags.
+    (:c/bool :c/uint8 :uint8) "uint8_t"
+    (:c/int8 :int8) "int8_t"
+    (:c/int16 :int16) "int16_t"
+    (:c/uint16 :uint16) "uint16_t"
+    (:c/int32 :int32 :int) "int32_t"
+    (:c/uint32 :uint32 :uint) "uint32_t"
+    (:c/int64 :int64) "int64_t"
+    (:c/uint64 :uint64) "uint64_t"
+    (:c/size :size_t) "size_t"
+    (:c/float :float) "float"
+    (:c/double :double) "double"
+    (:c/string :pointer) "void *"
+    nil))
+
+(declare native-type)
+
+(defonce ^:private struct-types* (atom {}))
+
+(defn- struct-type [type-id descriptor]
+  (or (get @struct-types* type-id)
+      (let [fields (get-in descriptor [:types type-id :fields])
+            spec (reduce (fn [o {field-name :name field-type :type}]
+                           (doto o
+                             (aset (name field-name)
+                                   (native-type field-type descriptor))))
+                         #js {}
+                         fields)
+            t (koffi/struct spec)]
+        (swap! struct-types* assoc type-id t)
+        t)))
+
+(defn native-type [type descriptor]
+  (cond
+    (vector? type)
+    (let [[kind target] type]
+      (case kind
+        :pointer "void *"
+        :by-value (native-type target descriptor)
+        (throw (ex-info "unsupported koffi ABI type form" {:type type}))))
+
+    (scalar-type type) (scalar-type type)
+
+    :else
+    (case (get-in descriptor [:types type :kind])
+      :opaque (throw (ex-info "opaque values must be passed through pointers"
+                              {:type type}))
+      :struct (struct-type type descriptor)
+      :function-pointer "void *"
+      (throw (ex-info "unsupported koffi ABI type"
+                      {:type type
+                       :descriptor (get-in descriptor [:types type])})))))
+
+(defn- bigint? [value] (and (some? value) (identical? js/BigInt (.-constructor value))))
+
+(defn- from-native [value]
+  (if (bigint? value) (js/Number value) value))
+
+(defn- to-unsigned-64 [value]
+  (cond
+    (bigint? value) value
+    (and (number? value) (>= value two-64)) (js/BigInt "18446744073709551615")
+    (and (number? value) (> value 9007199254740991)) (js/BigInt value)
+    :else value))
+
+(defn- to-signed-64 [value]
+  (if (and (number? value)
+           (or (> value 9007199254740991) (< value -9007199254740991)))
+    (js/BigInt value)
+    value))
+
+(defn- coerce-argument [type value]
+  (cond
+    (contains? #{:c/uint64 :c/size} type) (to-unsigned-64 value)
+    (= :c/int64 type) (to-signed-64 value)
+    (= :c/bool type) (if (boolean? value) (if value 1 0) value)
+    :else value))
+
+(defn capability [_function-id function descriptor]
+  (try
+    (doseq [t (conj (:args function) (:return function))]
+      (native-type t descriptor))
+    {:status :supported :route :js/koffi}
+    (catch :default error
+      {:status :unsupported
+       :route :js/koffi
+       :reason (ex-message error)
+       :data (ex-data error)})))
+
+(def backend
+  {:id :koffi
+   :check-signature capability})
+
+(defonce ^:private library* (atom nil))
+(defonce ^:private functions* (atom nil))
+
+(defn- by-value-return? [function]
+  (let [return (:return function)]
+    (and (vector? return) (= :by-value (first return)))))
+
+(defn- make-binding [library function descriptor]
+  (let [args (:args function)
+        raw (.func library (:symbol function)
+                   (native-type (:return function) descriptor)
+                   (into-array (map #(native-type % descriptor) args)))
+        expected (count args)
+        call (fn [values]
+               (when-not (= expected (count values))
+                 (throw (ex-info (str "libhegel function " (:symbol function)
+                                      " expects " expected " args, got "
+                                      (count values))
+                                 {:type ::wrong-arity
+                                  :symbol (:symbol function)})))
+               (from-native (.apply raw nil (into-array (map coerce-argument args values)))))]
+    (if (by-value-return? function)
+      (let [return-type (native-type (:return function) descriptor)]
+        ;; By-value returns write into a caller-provided destination first.
+        (fn [destination & values]
+          (koffi/encode destination return-type
+                        (.apply raw nil (into-array (map coerce-argument args values))))))
+      (fn [& values] (call (vec values))))))
+
+(defn load! [library-path]
+  (or @functions*
+      (let [descriptor (abi/validate!)
+            coverage (abi/check-backend backend descriptor)]
+        (when-not (:supported? coverage)
+          (throw (ex-info "koffi cannot express the canonical libhegel ABI"
+                          coverage)))
+        (let [library (koffi/load library-path)
+              bindings (into {}
+                             (map (fn [[function-id function]]
+                                    [function-id (make-binding library function descriptor)]))
+                             (:functions descriptor))]
+          (reset! library* library)
+          (reset! functions* bindings)
+          (abi/register-backend-report! coverage)
+          bindings))))
+
+(defn function [function-id]
+  (or (get @functions* function-id)
+      (throw (ex-info "koffi libhegel bindings are not loaded"
+                      {:function function-id}))))
+
+(def null nil)
+(defn null? [pointer] (or (nil? pointer) (and (bigint? pointer) (zero? (js/Number pointer)))))
+
+(defn with-native-scope [call] (call))
+
+(def ^:private output-proto
+  (delay (koffi/proto "void hegel_output_callback(void *, void *, size_t)")))
+
+(defn with-output-callback
+  "Keep a synchronous output callback registered for the full lexical call."
+  [callback call]
+  (let [registered (koffi/register (fn [_user-data data length]
+                                     (callback data (from-native length)))
+                                   (koffi/pointer @output-proto))]
+    (try
+      (call registered)
+      (finally (koffi/unregister registered)))))
+
+(defn alloc [size] (koffi/alloc "uint8_t" (max 1 size)))
+(defn free [pointer] (when-not (null? pointer) (koffi/free pointer)))
+
+(defn- type-name [type]
+  (if (string? type) type (or (scalar-type type) (throw (ex-info "unknown native type" {:type type})))))
+
+(defn sizeof [type] (koffi/sizeof (type-name type)))
+
+(defn read-value
+  ([pointer type] (read-value pointer type 0))
+  ([pointer type offset]
+   (from-native (koffi/decode pointer offset (type-name type)))))
+
+(defn write-value [pointer type offset value]
+  (koffi/encode pointer offset (type-name type)
+                (case (type-name type)
+                  ("uint64_t" "size_t") (to-unsigned-64 value)
+                  "int64_t" (to-signed-64 value)
+                  value)))
+
+(defn read-array
+  "Copy `length` bytes into a vector of signed bytes, like a JVM byte[]."
+  [pointer length]
+  (if (zero? length)
+    []
+    (vec (js/Array.from (js/Int8Array. (koffi/view pointer length))))))
+
+(defn write-array [pointer value]
+  (let [n (count value)]
+    (when (pos? n)
+      (.set (js/Uint8Array. (koffi/view pointer n))
+            (js/Uint8Array.from (into-array value))))))
+
+(defn read-utf8 [pointer length]
+  (if (zero? length)
+    ""
+    (.decode (js/TextDecoder. "utf-8") (js/Uint8Array. (koffi/view pointer length)))))
+
+(defn alloc-utf8
+  "Return [pointer byte-count] for one UTF-8 copy. The caller frees the pointer."
+  [text]
+  (let [bytes (.encode (js/TextEncoder.) text)
+        n (.-length bytes)
+        pointer (alloc (max 1 n))]
+    (when (pos? n)
+      (.set (js/Uint8Array. (koffi/view pointer n)) bytes))
+    [pointer n]))
+
+(defn native->string [pointer] (koffi/decode pointer "char *"))
+
+;; A layout is the koffi struct type for a descriptor type.
+(defn layout [type-id] (native-type type-id (abi/descriptor)))
+(defn layout-size [layout] (koffi/sizeof layout))
+
+(defn- field-place
+  "Return [offset koffi-type] for a field path within a struct layout."
+  [layout path]
+  (reduce (fn [[offset t] field]
+            (let [members (.-members (koffi/type t))
+                  member (aget members (name field))]
+              (when-not member
+                (throw (ex-info "unknown struct field" {:field field :path path})))
+              [(+ offset (.-offset member)) (.-type member)]))
+          [0 layout]
+          path))
+
+(defn read-field [pointer layout path]
+  (let [[offset t] (field-place layout path)]
+    (from-native (koffi/decode pointer offset t))))
+
+(defn write-field [pointer layout path value]
+  (let [[offset t] (field-place layout path)
+        tname (.-name (koffi/type t))]
+    (koffi/encode pointer offset t
+                  (case tname
+                    ("uint64_t" "size_t" "unsigned long" "ulong" "uint64") (to-unsigned-64 value)
+                    ("int64_t" "long" "int64") (to-signed-64 value)
+                    value))))
+
+(defn by-value
+  "Copy a descriptor-derived aggregate from native memory to the JS object
+  koffi passes by value."
+  [pointer layout]
+  (koffi/decode pointer layout))

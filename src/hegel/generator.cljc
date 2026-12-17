@@ -1488,6 +1488,9 @@
               :jank
               (ex-info "hegel.generator/let requires an even binding vector"
                        {:type ::invalid-bindings})
+              :cljs
+              (ex-info "hegel.generator/let requires an even binding vector"
+                       {:type ::invalid-bindings})
               :default
               (IllegalArgumentException.
                "hegel.generator/let requires an even binding vector"))))

@@ -14,3 +14,4 @@ refs/
 .nrepl-port
 *.log
 .DS_Store
+test/nbb/node_modules/
