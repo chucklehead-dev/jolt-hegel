@@ -94,7 +94,9 @@
             selected-eligible (get counts :guard-passed 0)
             ratio (when (pos? eligible) (/ selected-eligible eligible))]
         (cond-> (assoc check :selection-ratio (when ratio (double ratio)))
-          (or (nil? ratio) (< ratio (rationalize minimum)))
+          (or (nil? ratio)
+              #?(:jank (< (double ratio) minimum)
+                 :default (< ratio (rationalize minimum))))
           (assoc :passed? false :valid-counts (or counts {}))))
       check)))
 

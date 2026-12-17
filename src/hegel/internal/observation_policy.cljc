@@ -109,8 +109,17 @@
                                           ;; decimal value of the normalized
                                           ;; double threshold. Display rounding
                                           ;; must not turn n-1 of n into 100%.
-                                          (>= (/ hits valid-cases)
-                                              (rationalize minimum-fraction))))}))
+                                          #?(:jank
+                                             ;; jank currently exposes
+                                             ;; rationalize as an unimplemented
+                                             ;; core stub. Counts are bounded by
+                                             ;; the run, so double comparison is
+                                             ;; the available portable fallback.
+                                             (>= (/ (double hits) valid-cases)
+                                                 minimum-fraction)
+                                             :default
+                                             (>= (/ hits valid-cases)
+                                                 (rationalize minimum-fraction)))))}))
               (sort-by key (:requirements coverage)))]
     {:scope (:scope coverage)
      :valid-cases valid-cases

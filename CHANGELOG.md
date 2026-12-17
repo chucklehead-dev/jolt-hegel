@@ -16,6 +16,8 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
   compared across sequence, `sequence`, `eduction`, `transduce`, and `into`
   execution (direct sequence semantics, `transduce`, and `into` on jank, whose
   `sequence` remains a stub and which currently lacks `eduction`).
+- Keep event and stateful ratio coverage usable on jank without depending on
+  its currently unimplemented `clojure.core/rationalize` stub.
 - Qualify the Writ law seam against pinned Cognitive Hydraulics and writ-vs-tdd
   source specs. The pilots exercise implication non-vacuity, recursive tagged
   expressions, and compiler/evaluator composition, with planted defects and
