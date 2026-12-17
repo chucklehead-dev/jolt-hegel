@@ -10,6 +10,19 @@ on:
       - '.github/actions/cache-libhegel/**'
       - '.github/actions/setup-jolt/**'
       - '.github/workflows/external-pilots.yml'
+  # PR caches are scoped to their synthetic merge refs. A successful main run
+  # maintains the dependency cache that later PRs are actually allowed to see.
+  push:
+    branches: [main]
+    paths:
+      - 'external/**'
+      - 'script/check-external-pilots.py'
+      - 'src/**'
+      - 'resources/**'
+      - 'deps.edn'
+      - '.github/actions/cache-libhegel/**'
+      - '.github/actions/setup-jolt/**'
+      - '.github/workflows/external-pilots.yml'
   workflow_dispatch:
     inputs:
       pack:

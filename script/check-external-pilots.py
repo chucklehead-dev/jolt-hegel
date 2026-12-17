@@ -25,7 +25,9 @@ def resolve_classpath(jolt, pack, env, log):
             stream.write(process.stdout)
             stream.write(process.stderr)
         if attempt < 3:
-            time.sleep(5 * attempt)
+            # Maven Central rate-limit windows routinely outlive a few seconds.
+            # Retry politely rather than multiplying requests from parallel OSes.
+            time.sleep(30 * attempt)
     raise SystemExit(f'cannot resolve dependencies for {pack}; see {log}')
 
 
