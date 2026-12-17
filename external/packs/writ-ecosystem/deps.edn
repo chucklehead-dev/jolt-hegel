@@ -5,7 +5,7 @@
         metosin/malli {:mvn/version "0.20.4"}
         io.github.casselc/writ
         {:git/url "https://github.com/casselc/writ"
-         :git/sha "1253ce954f5bc32b280ed1599c726377474ce2f0"}
+         :git/sha "b69a545dc22b1a1b5c82038954ad66c2fafb0be7"}
         io.github.yogthos/cognitive-hydraulics
         {:git/url "https://github.com/yogthos/cognitive-hydraulics"
          :git/sha "2671974102844812125b843c711431b34fd8fa1d"}
@@ -13,4 +13,8 @@
         {:git/url "https://github.com/yogthos/writ-vs-tdd"
          :git/sha "9b1de8042829452f030ec7b23c3158ade5b314ab"
          :deps/root "runs/t7-writ"
-         :exclusions [io.github.jlt-commons/writ]}}}
+         :exclusions [io.github.jlt-commons/writ]}}
+ :aliases
+ {:jvm-check
+  {:extra-deps {org.clojure/clojure {:mvn/version "1.12.7"}}
+   :main-opts ["-m" "pilot.writ-ecosystem-jvm"]}}}
