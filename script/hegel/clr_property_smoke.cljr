@@ -6,7 +6,8 @@
             [hegel.core :as h]
             [hegel.generator :as g]
             [hegel.report :as report]
-            [hegel.stateful :as hs]))
+            [hegel.stateful :as hs]
+            [hegel.transducer-program-smoke :as transducer-smoke]))
 
 (defn- require! [description condition data]
   (when-not condition
@@ -149,6 +150,15 @@
                            @observed))
               {:result result :observed @observed})))
 
+(defn- check-portable-transducer-programs! []
+  (let [report (transducer-smoke/qualify!)]
+    (require! "portable generated transducer programs"
+              (transducer-smoke/passed? report)
+              report)
+    (require! "portable transducer planted control"
+              (transducer-smoke/control-detected? report)
+              report)))
+
 (defn- check-pools-and-stateful! []
   (let [pool-observations (atom [])
         pool-result
@@ -212,5 +222,6 @@
   (check-clojure-test-integration!)
   (check-shrinking-and-replay!)
   (check-temporal-generators!)
+  (check-portable-transducer-programs!)
   (check-pools-and-stateful!)
   (println "PASS CLR shared semantic smoke"))

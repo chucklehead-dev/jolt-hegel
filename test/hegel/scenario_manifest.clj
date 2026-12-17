@@ -25,6 +25,7 @@
    {:id :grammar-dsl :suite :generators :description "Clojure grammar DSL" :entrypoint 'hegel.suites.generators/grammar-contract}
    {:id :generator-cleanup :suite :generators :description "generator cleanup exception precedence" :entrypoint 'hegel.suites.generators/generator-cleanup-contract}
    {:id :test-check-generator-facade :suite :generators :description "test.check generator source-compatibility facade" :entrypoint 'hegel.suites.generators/test-check-generator-facade}
+   {:id :test-check-portable-programs :suite :generators :description "test.check-style portable generated programs" :entrypoint 'hegel.suites.generators/test-check-portable-programs}
    {:id :sequence-generators :suite :generators :description "permutations subsequences and samples" :entrypoint 'hegel.suites.generators/sequence-generators-contract}
    {:id :big-integer :suite :generators :description "arbitrary-width integer domains and ownership" :entrypoint 'hegel.suites.generators/big-integer-contract}
    {:id :float32 :suite :generators :description "native float32 domains and exact bounds" :entrypoint 'hegel.suites.generators/float32-contract}

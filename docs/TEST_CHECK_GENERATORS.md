@@ -31,6 +31,7 @@ be passed to `test.check/quick-check`.
 | `recursive-gen` | Source and recursive shape | Hegel depth/leaf budgeting replaces size recursion |
 | `such-that`, `not-empty` | Domain | Hegel rejects a case after its native retry budget |
 | `boolean`, strings, `small-integer`, `nat`, `large-integer` | Familiar value generators | No test.check size ramp; see below |
+| `pos-int`, `neg-int`, `s-pos-int`, `s-neg-int` | Deprecated test.check aliases | Fixed domains derived from this façade's `nat` |
 
 The façade currently excludes engine-specific operations such as `make-gen`,
 `call-gen`, `no-shrink`, `sized`, `resize`, and `scale`. It also rejects custom
@@ -38,6 +39,9 @@ The façade currently excludes engine-specific operations such as `make-gen`,
 retry behavior.
 
 `small-integer` and `nat` use fixed `[-100,100]` and `[0,100]` domains.
+Consequently, the deprecated integer aliases use `[0,100]`, `[-100,0]`,
+`[1,101]`, and `[-101,-1]`, respectively. They exist because Clojure's own
+generative tests and established libraries still use those names.
 Unconstrained collection and string lengths use Hegel's own exploration model.
 Code whose correctness depends on test.check's current size parameter is not
 source-portable yet; use explicit bounds in shared generator libraries.
@@ -46,6 +50,23 @@ Shrunk values, random sequences, and branch preferences are not promised to
 match test.check. The useful promise is that generated values satisfy the same
 stated domain while Hegel retains native shrinking, replay, targeting, and
 composition.
+
+## Cross-runtime qualification
+
+The maintained generator suite adapts Clojure's generative transducer test into
+portable data: integer inputs plus vectors of tagged operations. Each program
+is interpreted independently as a sequence pipeline and as `sequence`,
+`eduction`, `transduce`, and `into` execution. Coverage requires every
+operation plus high-risk partition/index/termination orderings to occur. A
+planted indexed-transform defect must fail, shrink, and reproduce.
+
+This is based on the upstream
+[JVM property](https://github.com/clojure/clojure/blob/master/test/clojure/test_clojure/transducers.clj)
+and its
+[ClojureCLR port](https://github.com/clojure/clojure-clr/blob/master/Clojure/Clojure.Tests/clojure/test_clojure/transducers.clj).
+The CLR property remains disabled upstream with a note about a rare indexing
+exception, making the portable program corpus useful for both compatibility
+qualification and focused bug finding.
 
 ## Sharing a generator library
 

@@ -146,7 +146,9 @@ test.check `Generator` records and does not promise identical size,
 distribution, retry, or rose-tree shrinking behavior. Read
 [`docs/TEST_CHECK_GENERATORS.md`](../../../docs/TEST_CHECK_GENERATORS.md) before
 porting code that uses `sized`, `resize`, `scale`, custom retry counts, or
-test.check internals.
+test.check internals. The deprecated `pos-int`, `neg-int`, `s-pos-int`, and
+`s-neg-int` names are available with documented fixed domains because Clojure
+core and established generator libraries still use them.
 
 ## Generators
 

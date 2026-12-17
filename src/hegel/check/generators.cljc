@@ -36,6 +36,10 @@
 (def small-integer (g/integer -100 100))
 (def int small-integer)
 (def nat (g/integer 0 100))
+(def ^{:deprecated "0.10.0"} pos-int nat)
+(def ^{:deprecated "0.10.0"} neg-int (g/fmap - nat))
+(def ^{:deprecated "0.10.0"} s-pos-int (g/fmap inc nat))
+(def ^{:deprecated "0.10.0"} s-neg-int (g/fmap (comp dec -) nat))
 (def large-integer (g/integer))
 
 (defn large-integer*

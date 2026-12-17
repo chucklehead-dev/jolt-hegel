@@ -11,6 +11,10 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
   shrinking. Common dependent, collection, weighted, filtered, and recursive
   composition is supported without adding test.check as a runtime dependency;
   size-sensitive and engine-internal operations remain explicit boundaries.
+- Carry test.check's deprecated positive/negative integer aliases with explicit
+  fixed domains, and qualify them with portable generated transducer programs
+  compared across sequence, `sequence`, `eduction`, `transduce`, and `into`
+  execution.
 - Qualify the Writ law seam against pinned Cognitive Hydraulics and writ-vs-tdd
   source specs. The pilots exercise implication non-vacuity, recursive tagged
   expressions, and compiler/evaluator composition, with planted defects and

@@ -16,7 +16,8 @@
             [hegel.report :as report]
             [hegel.sequence-generators-test]
             [hegel.temporal-test]
-            [hegel.test-support :as support]))
+            [hegel.test-support :as support]
+            [hegel.transducer-program-smoke :as transducer-smoke]))
 
 (defn test-check-generator-facade [context]
   (let [user-generator
@@ -57,6 +58,17 @@
                            (check-gen/hash-map
                             :enabled check-gen/boolean
                             :limit (check-gen/choose 1 9)))
+                   :integer-aliases
+                   [(h/draw! check-gen/pos-int)
+                    (h/draw! check-gen/neg-int)
+                    (h/draw! check-gen/s-pos-int)
+                    (h/draw! check-gen/s-neg-int)]
+                   :zero-weight
+                   (h/draw! (check-gen/frequency
+                             [[0 (check-gen/return :unreachable)]
+                              [1 (check-gen/return :reachable)]]))
+                   :list-round-trip
+                   (h/draw! (check-gen/list check-gen/small-integer))
                    :expression (h/draw! expression-generator)})))]
     (support/check! context
                     "test.check-style generators are native Hegel generators"
@@ -66,7 +78,8 @@
     (support/check!
      context "test.check-style composition preserves requested domains"
      (every?
-      (fn [{:keys [user weighted distinct fixed expression]}]
+      (fn [{:keys [user weighted distinct fixed integer-aliases zero-weight
+                   list-round-trip expression]}]
         (and (<= 1 (:id user) 100000)
              (string? (:name user))
              (some? (re-matches #"[A-Za-z0-9]*" (:name user)))
@@ -77,6 +90,13 @@
              (= (count distinct) (count (clojure.core/set distinct)))
              (boolean? (:enabled fixed))
              (<= 1 (:limit fixed) 9)
+             (let [[nonnegative nonpositive positive negative] integer-aliases]
+               (and (<= 0 nonnegative 100)
+                    (<= -100 nonpositive 0)
+                    (<= 1 positive 101)
+                    (<= -101 negative -1)))
+             (= :reachable zero-weight)
+             (= list-round-trip (apply list (vec list-round-trip)))
              (contains? #{:num :neg :add} (first expression))))
       @values))
     (support/check!
@@ -87,6 +107,17 @@
                    (catch Throwable error error))]
        (and (= ::check-gen/unsupported (:type (ex-data error)))
             (= :such-that (:operation (ex-data error))))))))
+
+(defn test-check-portable-programs [context]
+  (let [report (transducer-smoke/qualify!)]
+    (support/check!
+     context
+     "portable generated transducer programs agree across five execution paths"
+     (transducer-smoke/passed? report))
+    (support/check!
+     context
+     "the generated-program swarm finds and reproduces an indexed-transform defect"
+     (transducer-smoke/control-detected? report))))
 
 (defn- valid-ipv4? [value]
   (let [parts (str/split value #"\.")]

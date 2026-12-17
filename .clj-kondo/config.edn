@@ -9,7 +9,13 @@
   :unused-private-var
   {:exclude [hegel.host/join-path]}}
  :config-in-ns
- {hegel.typed.controls.text-size-wrong-input
+ {;; These qualification namespaces intentionally exercise deprecated
+  ;; test.check aliases which remain common in upstream generator libraries.
+  hegel.suites.generators
+  {:linters {:deprecated-var {:level :off}}}
+  hegel.transducer-program-smoke
+  {:linters {:deprecated-var {:level :off}}}
+  hegel.typed.controls.text-size-wrong-input
   {:linters {:type-mismatch {:level :off}}}
   ;; These are Writ DSL source fixtures. Their type names, law binders and
   ;; graph states are data consumed by Writ macros, not Clojure locals.

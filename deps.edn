@@ -25,7 +25,7 @@
                   :main-opts ["-m" "hegel.generate-jank-bindings"]}
    :clr-codegen {:extra-paths ["script"]
                  :main-opts ["-m" "hegel.generate-clr-bindings"]}
-   :test {:extra-paths ["test"]
+   :test {:extra-paths ["test" "script"]
          :extra-deps {metosin/malli {:mvn/version "0.20.4"}}
          :main-opts ["-m" "hegel.test-runner"]}
    :harness-test {:extra-paths ["test"]
