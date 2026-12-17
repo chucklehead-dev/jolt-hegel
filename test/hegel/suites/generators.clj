@@ -7,6 +7,7 @@
             [hegel.check :as check]
             [hegel.check.generators :as check-gen]
             [hegel.check.properties :as check-prop]
+            [hegel.check.results :as check-results]
             [hegel.float32-test]
             [hegel.signed-bytes-test]
             [hegel.core :as h]
@@ -21,7 +22,34 @@
             [hegel.test-support :as support]
             [hegel.transducer-program-smoke :as transducer-smoke]))
 
+(defrecord EvidenceResult [passed? data]
+  check-results/Result
+  (pass? [_] passed?)
+  (result-data [_] data))
+
+(defn single-dispatch-result [data]
+  (let [verdict-calls (atom 0)
+        data-calls (atom 0)]
+    (reify check-results/Result
+      (pass? [_]
+        (when-not (= 1 (swap! verdict-calls inc))
+          (throw (ex-info "pass? called more than once" {})))
+        false)
+      (result-data [_]
+        (when-not (= 1 (swap! data-calls inc))
+          (throw (ex-info "result-data called more than once" {})))
+        data))))
+
 (defn test-check-generator-facade [context]
+  (support/check!
+   context "test.check-style Result defaults preserve Clojure truth semantics"
+   (and (false? (check-results/pass? false))
+        (false? (check-results/pass? nil))
+        (check-results/pass? true)
+        (check-results/pass? 0)
+        (check-results/pass? [])
+        (check-results/pass? "")
+        (nil? (check-results/result-data :ordinary-value))))
   (let [user-generator
         (check-gen/let
          [id (check-gen/choose 1 100000)
@@ -192,6 +220,30 @@
            (check-prop/for-all [x (check-gen/choose 0 10)]
              (throw (ex-info "predicate exploded" {:value x})))
            :seed 20260907)
+          structured
+          (check/quick-check
+           20
+           (check-prop/for-all [x (check-gen/choose 0 10)]
+             (->EvidenceResult false {:value x :reason :not-negative}))
+           :seed 20260910)
+          structured-again
+          (check/quick-check
+           20
+           (check-prop/for-all [x (check-gen/choose 0 10)]
+             (->EvidenceResult false {:value x :reason :not-negative}))
+           :seed 20260910)
+          structured-pass
+          (check/quick-check
+           2
+           (check-prop/for-all []
+             (->EvidenceResult true {:diagnostic :not-returned-on-success}))
+           :seed 20260911)
+          single-dispatch
+          (check/quick-check
+           1
+           (check-prop/for-all [x (check-gen/choose 0 1)]
+             (single-dispatch-result {:value x}))
+           :seed 20260912)
           unsupported
           (try
             (check/quick-check 20 (constantly true) :max-size 20)
@@ -219,8 +271,33 @@
             (false? (:pass? thrown))
             (= "predicate exploded" (ex-message (:result thrown)))
             (= {:value 0} (ex-data (:result thrown)))
+            (= "predicate exploded"
+               (ex-message
+                (get-in thrown
+                        [:shrunk :result-data
+                         :clojure.test.check.properties/error])))
+            (= {:value 0}
+               (ex-data
+                (get-in thrown
+                        [:shrunk :result-data
+                         :clojure.test.check.properties/error])))
             (vector? (:fail thrown))
             (= [0] (get-in thrown [:shrunk :smallest]))
+            (false? (:pass? structured))
+            (= false (:result structured))
+            (= :not-negative (get-in structured [:result-data :reason]))
+            (= (first (:fail structured))
+               (get-in structured [:result-data :value]))
+            (= false (get-in structured [:shrunk :result]))
+            (= {:value 0 :reason :not-negative}
+               (get-in structured [:shrunk :result-data]))
+            (= [0] (get-in structured [:shrunk :smallest]))
+            (= (select-keys structured [:fail :result-data :shrunk])
+               (select-keys structured-again [:fail :result-data :shrunk]))
+            (:pass? structured-pass)
+            (not (contains? structured-pass :result-data))
+            (false? (:pass? single-dispatch))
+            (= {:value 0} (get-in single-dispatch [:shrunk :result-data]))
             (= ::check/unsupported-option (:type (ex-data unsupported)))
             (= :max-size (:option (ex-data unsupported))))))))
 

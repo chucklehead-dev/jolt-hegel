@@ -2,7 +2,8 @@
   (:require [clojure.edn :as edn]
             [pilot.runner :as runner]
             [writ.prove.rewrite :as rewrite]
-            [writ.prove.rewrite.rules :as rules]))
+            [writ.prove.rewrite.rules :as rules]
+            [writ.prove.term :as term]))
 
 (def correct-rule
   (first (filter #(= 'count-cons (first %)) rules/pattern-rules)))
@@ -12,13 +13,25 @@
 
 (defn qualify! []
   (let [correct (rules/check-rule correct-rule 80 20260930)
-        broken (rules/check-rule broken-rule 80 20260931)
+        ;; One generated case starts away from the minimum for this seed, so
+        ;; the report proves first-failure and confirmed-minimum evidence differ.
+        broken (rules/check-rule broken-rule 1 2)
         ground (rewrite/ground-check 80 20260932)
-        model (rewrite/model-check 80 20260933)]
+        model (rewrite/model-check 80 20260933)
+        original-data (:result-data broken)
+        smallest-data (:smallest-result-data broken)]
     (runner/require! :writ-facade
                      (and (:ok correct)
                           (false? (:ok broken))
+                          (vector? (:original broken))
                           (vector? (:counterexample broken))
+                          (= 'bad-count-cons (:rule original-data)
+                             (:rule smallest-data))
+                          (not (term/same (:left original-data)
+                                          (:right original-data)))
+                          (> (:left original-data) (:left smallest-data))
+                          (= 0 (:right smallest-data))
+                          (pos? (:left smallest-data))
                           (:ok ground)
                           (:ok model))
                      {:correct correct :broken broken

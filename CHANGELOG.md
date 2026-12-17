@@ -6,6 +6,10 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+- Add `hegel.check.results/Result` with first-failure and minimized
+  `:result-data` projections, including exception evidence.
+- Qualify structured results through Writ's real rewrite checker: its planted
+  bad count rule now retains original and minimized left/right term evidence.
 - Add bounded portable `keyword`, `keyword-ns`, `symbol`, and `symbol-ns`
   generators to the test.check-style façade.
 - Qualify EQL's real recursive query generator, query spec, and parameterized

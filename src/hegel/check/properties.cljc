@@ -4,15 +4,18 @@
   (:require [hegel.core :as h]
             [hegel.generator :as g]
             [hegel.host :as host]
-            [hegel.internal.runner-signal :as signal]))
+            [hegel.internal.runner-signal :as signal]
+            [hegel.check.results :as results]))
 
-(defn- fail! [arguments result]
+(defn- fail! [arguments result legacy-result result-data returned-error?]
   (throw (ex-info "test.check-style property returned a failing result"
                   {:type ::property-failed
                    :hegel/origin "hegel.check.properties/false"
                    :input arguments
-                   :result result}
-                  (when (host/throwable? result) result))))
+                   :result result
+                   :legacy-result legacy-result
+                   :result-data result-data}
+                  (when returned-error? result))))
 
 (defn for-all*
   "Build a Hegel property from independent generators and a predicate.
@@ -41,11 +44,23 @@
                     (throw (ex-info "test.check-style property threw"
                                     {:type ::property-threw
                                      :hegel/origin "hegel.check.properties/exception"
-                                     :input arguments}
-                                    error))))]
-      (if (or (not result) (host/throwable? result))
-        (fail! arguments result)
-        result))))
+                                     :input arguments
+                                     :result error
+                                     :legacy-result error
+                                     :result-data
+                                     {:clojure.test.check.properties/error error}}
+                                    error))))
+          returned-error? (host/throwable? result)
+          passed? (and (not returned-error?) (results/pass? result))
+          result-data (if returned-error?
+                        {:clojure.test.check.properties/error result}
+                        (results/result-data result))]
+      (if passed?
+        result
+        (fail! arguments result
+               (if returned-error? result passed?)
+               result-data
+               returned-error?)))))
 
 (defmacro for-all
   "Build a Hegel property with test.check `for-all` binding syntax.

@@ -100,6 +100,13 @@ retain the generated argument vector for shrinking and replay. Thrown
 exceptions remain available as the compatibility result and as the cause of
 the native Hegel failure.
 
+Implement `hegel.check.results/Result` when a property needs to return a
+verdict plus structured diagnostic data. `quick-check` reports the first
+failure's data at `:result-data` and the confirmed minimum's data at
+`[:shrunk :result-data]`. Protocol methods are evaluated once per trial. Keep
+the data bounded and portable if it will enter logs or application artifacts;
+throwables are in-memory evidence and are not automatically redacted.
+
 `hegel.check/quick-check` runs such a property with test.check's argument order
 and the portable result keys used by existing libraries: `:pass?`, `:result`,
 numeric `:seed`, `:num-tests`, original arguments at `:fail`, and confirmed
@@ -143,9 +150,10 @@ from the upstream implementation laws.
 The pinned Writ façade pilot performs the same exact-require adaptation on
 Writ's real structural-rule and normalizer checks. Correct rewrite rules,
 `ground-check`, and `model-check` must pass; a deliberately unsound count rule
-must return a minimized counterexample. A fresh process repeats the checks and
-compares the same-seed report, exercising Writ's actual consumption of
-`:pass?`, numeric seeds, and `[:shrunk :smallest]`.
+must return a minimized counterexample plus distinct first/minimal semantic
+evidence through `Result`. A fresh process repeats the checks and compares the
+same-seed report, exercising Writ's actual consumption of `:pass?`, numeric
+seeds, `:result-data`, and `[:shrunk :smallest]`.
 
 The pinned EQL pilot adapts its real recursive query generator to the façade,
 then checks EQL's query-spec validity and query/AST normalization laws on

@@ -32,25 +32,31 @@
   (or requested (parse-long (:seed native))))
 
 (defn- failure-projection [native seed]
-  (let [failure (or (first (:failures native)) (first (:final native)))
+  (let [observed-data (get-in native [:observed-failures 0 :first :data])
+        failure (or (first (:failures native)) (first (:final native)))
         error (:exception failure)
         data (ex-data error)
         facade-failure? (= :hegel.check.properties/property-failed (:type data))
         facade-exception? (= :hegel.check.properties/property-threw (:type data))
-        result (cond
-                 facade-failure? (:result data)
-                 facade-exception? (or (ex-cause error) error)
-                 :else (or error false))
-        original (get-in native [:observed-failures 0 :first :data :input])
+        facade-result? (or facade-failure? facade-exception?)
+        original-result (if facade-result?
+                          (:legacy-result observed-data)
+                          (or error false))
+        minimal-result (if facade-result?
+                         (:legacy-result data)
+                         (or error false))
+        original (:input observed-data)
         fixture (first (report/failure-fixtures native))]
     (cond-> {:pass? false
-             :result result
+             :result original-result
              :num-tests (:valid-test-cases native)
              :seed seed
              :hegel/result native}
+      facade-result? (assoc :result-data (:result-data observed-data))
       (some? original) (assoc :fail original)
       fixture (assoc :shrunk {:pass? false
-                              :result result
+                              :result minimal-result
+                              :result-data (:result-data data)
                               :smallest (:input fixture)}))))
 
 (defn quick-check
@@ -58,8 +64,9 @@
 
   Supports only `:seed`. The compatibility result contains `:pass?`,
   `:result`, numeric `:seed`, `:num-tests`, original arguments at `:fail`,
-  minimized arguments under `[:shrunk :smallest]`, and the complete native
-  result at `:hegel/result` when that evidence exists. It deliberately omits
+  minimized arguments under `[:shrunk :smallest]`, structured evidence at
+  `:result-data` and `[:shrunk :result-data]`, and the complete native result
+  at `:hegel/result` when that evidence exists. It deliberately omits
   test.check size, RNG, reporter, and rose-tree metadata that Hegel cannot
   reproduce faithfully."
   [num-tests property & option-arguments]

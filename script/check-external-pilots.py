@@ -220,6 +220,18 @@ def prepare_writ_facade(jolt, env, preparation_log):
             if text.count(old) != 1:
                 raise SystemExit(f'expected exactly one Writ require in {relative}: {old}')
             text = text.replace(old, new)
+        if relative == 'writ/prove/rewrite/rules.clj':
+            result_replacements = {
+                '[hegel.check.properties :as prop]':
+                '[hegel.check.properties :as prop]\n            [pilot.writ-facade.result :as facade-result]',
+                '(and r (t/same (second l) (second r)))':
+                '(facade-result/rule-result nm l r)',
+                '{:rule nm :ok false :counterexample (get-in res [:shrunk :smallest])}':
+                '{:rule nm :ok false\n       :original (:fail res)\n       :counterexample (get-in res [:shrunk :smallest])\n       :result-data (:result-data res)\n       :smallest-result-data (get-in res [:shrunk :result-data])}'}
+            for old, new in result_replacements.items():
+                if text.count(old) != 1:
+                    raise SystemExit(f'expected exactly one Writ result seam: {old}')
+                text = text.replace(old, new)
         destination = pack / 'target/patched-source' / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(text)
