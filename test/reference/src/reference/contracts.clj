@@ -101,7 +101,8 @@
                      (and (= :current (first (peek ops)))
                           (some #(= :stale (first %)) (butlast ops)))))))
 
-(defn check! [{:keys [integer set-gen vector-gen map-gen fmap composite draw assume run counts invalid-count]
+(defn check! [{:keys [integer set-gen vector-gen map-gen fmap bind filter tuple just
+                      composite draw assume run counts invalid-count]
                :as adapter}]
   (let [wide (integer 2147483648 2147483655)
         small (integer 0 2)
@@ -163,6 +164,25 @@
                    (fn [[xs i]]
                      (and (vector? xs) (integer? i) (<= 0 i (dec (count xs)))
                           (neg? (nth xs i))))))
+  (let [dependent
+        (bind
+         (fn [upper]
+           (filter
+            (fn [[echo chosen]]
+              (and (= echo upper) (odd? chosen)))
+            (tuple (just upper) (integer 0 upper))))
+         (integer 1 12))]
+    (check-replay! adapter "reference/bind-filter"
+                   (fn [_]
+                     (let [[_ chosen :as input] (draw dependent)]
+                       (when (>= chosen 5)
+                         (throw (ex-info "dependent threshold"
+                                         {:hegel/origin "reference/bind-filter"
+                                          :input input})))))
+                   (fn [[upper chosen :as input]]
+                     (and (= [5 5] input)
+                          (odd? chosen)
+                          (<= 0 chosen upper)))))
   (check-stack! adapter)
   (check-revisions! adapter)
-  (println "PASS revision, stack, integer, collection, assumption, generator exception, accounting, shrinking and dependent replay contracts"))
+  (println "PASS revision, stack, integer, collection, assumption, generator exception, accounting, shrinking, bind/filter and dependent replay contracts"))

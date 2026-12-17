@@ -17,6 +17,13 @@ property draws a nonempty vector and an index bounded by its length. After
 shrinking, the index must still select a negative element. Replaying must
 produce that binding’s exact vector and index in one call.
 
+A dependent generator draws an upper bound, carries it into a tuple with
+`just`, draws a choice bounded by it, and filters for odd choices. A planted
+threshold failure must shrink the related pair to `[5 5]` and replay it in one
+property call. This checks that `bind`, `filter`, `tuple`, and `just` preserve
+the relation while both values shrink; merely shrinking either value alone is
+not enough.
+
 The stack property runs both state-machine drivers with a vector model and a
 list-backed stack. Popping an empty stack rejects that step. An invariant
 compares the value returned by every successful pop to the model. A correct

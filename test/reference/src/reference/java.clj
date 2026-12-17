@@ -31,6 +31,7 @@
 (defn -main [& _]
   (contracts/check!
    {:integer g/long :set-gen g/set :vector-gen g/vector :map-gen g/map :fmap g/fmap
+    :bind g/bind :filter g/filter :tuple g/tuple :just g/just
     :composite g/composite-fn :draw h/draw! :assume h/assume!
     :machine machine :run #(h/test-fn! (assoc contracts/opts :database (Database/disabled)) %)
     :counts :statistics :invalid-count #(get-in % [:statistics :invalid]) :replay replay}))
