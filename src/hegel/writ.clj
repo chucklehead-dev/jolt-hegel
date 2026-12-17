@@ -633,15 +633,18 @@
 
 (defn- validate-refinement-type! [type {:keys [kind base generate]
                                         :as descriptor}]
-  (when-not (and (= #{:kind :base :generate} (set (keys descriptor)))
-                 (= :refinement kind)
-                 (= 'Double base)
-                 (map? generate)
-                 (= #{:kind :min :max} (set (keys generate)))
-                 (= :range (:kind generate))
-                 (finite-number? (:min generate))
-                 (finite-number? (:max generate))
-                 (<= (double (:min generate)) (double (:max generate))))
+  (when-not
+   (and (= #{:kind :base :generate} (set (keys descriptor)))
+        (= :refinement kind)
+        (map? generate)
+        (case (:kind generate)
+          :range (and (= 'Double base)
+                      (= #{:kind :min :max} (set (keys generate)))
+                      (finite-number? (:min generate))
+                      (finite-number? (:max generate))
+                      (<= (double (:min generate)) (double (:max generate))))
+          :base (= #{:kind} (set (keys generate)))
+          false))
     (invalid-law-plan! :invalid-refinement-descriptor
                        {:declared-type type})))
 
@@ -821,18 +824,31 @@
                       :constructors (mapv :domain
                                           (concat leaf-parts branch-parts))}}))))))
 
-(defn- refinement-type-generator [types type arguments]
-  (when (empty? arguments)
+(defn- refinement-type-generator [types type arguments stack]
+  (when (and (empty? arguments) (not (contains? stack type)))
     (let [{:keys [kind base generate]} (get types type)]
       (when (= :refinement kind)
-        {:generator (g/double {:min (:min generate)
-                               :max (:max generate)
-                               :nan? false
-                               :infinity? false})
-         :domain {:kind :writ-refinement
-                  :type type
-                  :base base
-                  :generate generate}}))))
+        (case (:kind generate)
+          :range
+          {:generator (g/double {:min (:min generate)
+                                 :max (:max generate)
+                                 :nan? false
+                                 :infinity? false})
+           :domain {:kind :writ-refinement
+                    :type type
+                    :base base
+                    :generate generate}}
+
+          :base
+          (when-let [part (writ-shape-generator types base (conj stack type))]
+            {:generator (:generator part)
+             :domain {:kind :writ-refinement
+                      :type type
+                      :base base
+                      :generate generate
+                      :base-domain (:domain part)}})
+
+          nil)))))
 
 (defn- derived-type-generator [types type stack]
   (writ-shape-generator types type stack))
@@ -1293,7 +1309,7 @@
         (collection-shape-generator types shape stack))
       (let [[name arguments] (applied-type shape)]
         (when (writ-simple-symbol? name)
-          (or (refinement-type-generator types name arguments)
+          (or (refinement-type-generator types name arguments stack)
               (data-type-generator types name arguments stack))))))
 
 (defn- behaviour-options! [plan opts]

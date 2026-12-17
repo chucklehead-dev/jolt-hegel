@@ -922,6 +922,90 @@
                    [:provenance :input-generators :laws 'offers-law
                     :domains 0 :item :constructors 0 :fields 0 :kind])))))
 
+(def proposal-refinement
+  {:kind :refinement
+   :base {:op 'Keyword :priority 'Prio}
+   :generate {:kind :base}})
+
+(deftest writ-v3-transparent-refinements-reuse-structural-base-domains
+  (let [seen (atom [])
+        types {'Prio prio-refinement 'Proposal proposal-refinement}
+        plan (law-plan-v3
+              'proposal-law
+              [{:name 'proposal :type 'Proposal}
+               {:name 'proposals :type '(List Proposal)}]
+              :unconditional types
+              (fn [values]
+                (swap! seen conj values)
+                {:result :pass :path :unconditional}))
+        compiled (writ/law-properties plan {})
+        result (h/run-test! (assoc law-run-options :test-cases 100
+                                   :phases [:generate])
+                            (get-in compiled [:properties 0 :property]))
+        domains (get-in compiled
+                        [:provenance :input-generators :laws
+                         'proposal-law :domains])
+        valid? (fn [proposal]
+                 (and (= #{:op :priority} (set (keys proposal)))
+                      (keyword? (:op proposal))
+                      (bounded-priority? (:priority proposal))))]
+    (is (:passed? result))
+    (is (seq @seen))
+    (is (every? (fn [[proposal proposals]]
+                  (and (valid? proposal) (every? valid? proposals)))
+                @seen))
+    (is (some (comp seq second) @seen))
+    (is (= {:kind :writ-refinement
+            :type 'Proposal
+            :base {:op 'Keyword :priority 'Prio}
+            :generate {:kind :base}
+            :base-domain
+            {:kind :fixed-map
+             :fields
+             {:op {:kind :keyword :min-size 1 :max-size 20
+                   :alphabet :portable-identifier}
+              :priority {:kind :writ-refinement
+                         :type 'Prio
+                         :base 'Double
+                         :generate {:kind :range
+                                    :min -1000.0 :max 1000.0}}}}}
+           (first domains)))
+    (is (= (first domains) (get-in domains [1 :item])))))
+
+(deftest writ-v3-transparent-refinement-failures-shrink-through-the-base
+  (let [types {'Prio prio-refinement 'Proposal proposal-refinement}
+        plan (law-plan-v3
+              'planted-proposals
+              [{:name 'proposals :type '(List Proposal)}]
+              :unconditional types
+              (fn [[proposals]]
+                (if (seq proposals)
+                  {:result :fail :path :unconditional}
+                  {:result :pass :path :unconditional})))
+        compiled (writ/law-properties plan {})
+        result (h/run-test! (assoc law-run-options :test-cases 100)
+                            (get-in compiled [:properties 0 :property]))
+        minimized (get-in (-> result :final first :exception ex-data)
+                          [:input 'proposals])]
+    (is (= :failed (:status result)))
+    (is (seq minimized))
+    (is (every? #(and (keyword? (:op %))
+                      (bounded-priority? (:priority %)))
+                minimized))))
+
+(deftest writ-v3-transparent-refinement-cycles-fail-closed
+  (let [types {'First {:kind :refinement :base 'Second
+                       :generate {:kind :base}}
+               'Second {:kind :refinement :base 'First
+                        :generate {:kind :base}}}
+        plan (law-plan-v3
+              'cyclic-alias [{:name 'value :type 'First}]
+              :unconditional types
+              (constantly {:result :pass :path :unconditional}))
+        error (error-of #(writ/law-properties plan {}))]
+    (is (= :unsupported-automatic-generator (:reason (ex-data error))))
+    (is (= 'cyclic-alias (:law (ex-data error))))))
+
 (deftest writ-v3-refinement-overrides-retain-precedence
   (let [seen-sparse (atom [])
         seen-whole (atom [])
@@ -1011,6 +1095,8 @@
           :generate (assoc valid :max ##Inf)}
          {:kind :refinement :base 'Double
           :generate {:kind :range :min 2.0 :max 1.0}}
+         {:kind :refinement :base {:priority 'Prio}
+          :generate {:kind :base :extra true}}
          (assoc prio-refinement :extra true)]]
     (doseq [descriptor descriptors]
       (let [plan (law-plan-v3
