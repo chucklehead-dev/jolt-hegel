@@ -4,12 +4,11 @@
  :deps {io.github.chucklehead-dev/jolt-hegel {:local/root "../../.."}
         io.github.casselc/writ
         {:git/url "https://github.com/casselc/writ"
-         :git/sha "591ca3877e9297df42bc6dda2e8ad7f6b4e57556"}
-        metosin/malli {:mvn/version "0.20.4"}
+         :git/sha "24999e26a088e548f4ad07a597d0dd14ce0d65e2"}
         io.github.yogthos/relatum
         {:git/url "https://github.com/yogthos/relatum"
          :git/sha "123c13584a0e65eb5fcc8bb7e9d18eb0713f3c81"}}
  :aliases
- {:jvm-malli-check
+ {:jvm-generated-check
   {:extra-deps {org.clojure/clojure {:mvn/version "1.12.7"}}
-   :main-opts ["-m" "pilot.relatum.malli-test-check"]}}}
+   :main-opts ["-m" "pilot.relatum.generated-test-check"]}}}
