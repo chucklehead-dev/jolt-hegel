@@ -26,8 +26,11 @@
    :clr-codegen {:extra-paths ["script"]
                  :main-opts ["-m" "hegel.generate-clr-bindings"]}
    :test {:extra-paths ["test" "script"]
-         ;; Test-only: Malli for the optional adapter.
-         :extra-deps {metosin/malli {:mvn/version "0.20.4"}}
+         ;; Test-only: Malli for the optional adapter. test.check is pinned
+         ;; because Malli 0.20.4 asks for test.check 1.1.3, which the minimum
+         ;; supported Jolt (0.8.1) cannot resolve.
+         :extra-deps {metosin/malli {:mvn/version "0.20.4"}
+                      org.clojure/test.check {:mvn/version "1.1.1"}}
          :main-opts ["-m" "hegel.test-runner"]}
    :harness-test {:extra-paths ["test"]
                   :main-opts ["-m" "hegel.harness-test-runner"]}
