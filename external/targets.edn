@@ -16,7 +16,7 @@
   :newsroom {:url "https://github.com/yogthos/newsroom"
              :sha "df9e40da56edfa36fd88b96b350ace3e7e198aab"}
   :writ {:url "https://github.com/casselc/writ"
-         :sha "591ca3877e9297df42bc6dda2e8ad7f6b4e57556"}
+         :sha "398b23b8d2dba4d9a3443ee5ced8c4f9d5ba51da"}
   :writ-facade {:url "https://github.com/casselc/writ"
                 :sha "591ca3877e9297df42bc6dda2e8ad7f6b4e57556"}
   :cognitive-hydraulics

@@ -4,6 +4,7 @@
   The JVM/test.check half is in `pilot.writ.malli-test-check`, because Malli's
   stock generator requires clojure.spec.gen.alpha, which Jolt does not supply."
   (:require [ensemble.life-spec]
+            [ensemble.match-spec]
             [pilot.writ.malli-domain :as domain]
             [pilot.writ.malli-user-spec]
             [writ.generated :as generated]))
@@ -11,11 +12,14 @@
 (def law 'a-user-roundtrips)
 (def guarded-law 'an-active-user-roundtrips)
 (def ensemble-law 'waking-is-only-from-hibernation)
+(def matcher-law 'a-repeated-name-rejects-different-elements)
 (def spec-ns 'pilot.writ.malli-user-spec)
 (def good-target 'pilot.writ.malli-user)
 (def drift-target 'pilot.writ.malli-user-drift)
 (def ensemble-target 'ensemble.life)
 (def ensemble-drift-target 'pilot.writ.ensemble-life-drift)
+(def matcher-target 'ensemble.match)
+(def matcher-drift-target 'pilot.writ.ensemble-match-drift)
 (def guarded-requirements
   {guarded-law {:min-hypothesis-true 10
                 :min-hypothesis-false 5
@@ -26,6 +30,11 @@
   {ensemble-law {:min-hypothesis-true 1
                  :min-hypothesis-false 1
                  :min-conclusion-checks 1}})
+
+(def matcher-requirements
+  {matcher-law {:min-hypothesis-true 10
+                :min-hypothesis-false 1
+                :min-conclusion-checks 10}})
 
 (defn- require! [label predicate evidence]
   (when-not predicate
@@ -49,6 +58,9 @@
     (cond-> {:backend :hegel
              :status (:status report)
              :law selected-law
+             :target-mode (get-in report [:provenance :target-mode])
+             :target-source-checked?
+             (get-in report [:provenance :target-source-checked?])
              :domain-kind
              (get-in report [:provenance :domains selected-law 0 :kind])}
       (:law-coverage run)
@@ -72,6 +84,20 @@
     :run-options {:test-cases 60 :seed 20261225}
     :backend-options {:database "" :verbosity :quiet
                       :suppress-health-checks [:filter-too-much]}}))
+
+(defn- matcher-run [target]
+  (generated/check-laws
+   'ensemble.match-spec
+   {:backend :hegel
+    :target-mode :runtime
+    :target target
+    :laws [matcher-law]
+    :domains {matcher-law
+              {'a {:malli domain/match-value-schema}
+               'b {:malli domain/match-value-schema}}}
+    :law-coverage matcher-requirements
+    :run-options {:test-cases 60 :seed 20261226}
+    :backend-options {:database "" :verbosity :quiet}}))
 
 (defn qualify []
   (let [hegel-good (hegel-evidence
@@ -97,14 +123,22 @@
         (hegel-evidence ensemble-law (ensemble-run ensemble-target))
         ensemble-control
         (hegel-evidence ensemble-law (ensemble-run ensemble-drift-target))
+        matcher-good
+        (hegel-evidence matcher-law (matcher-run matcher-target))
+        matcher-control
+        (hegel-evidence matcher-law (matcher-run matcher-drift-target))
         evidence {:schema domain/user-schema
+                  :matcher-source-sha256
+                  (System/getenv "PILOT_ENSEMBLE_MATCH_SPEC_SHA256")
                   :hegel {:good hegel-good
                           :control hegel-bad
                           :guarded-good guarded-good
                           :guarded-control guarded-control
                           :one-sided one-sided
                           :ensemble-good ensemble-good
-                          :ensemble-control ensemble-control}}]
+                          :ensemble-control ensemble-control
+                          :matcher-good matcher-good
+                          :matcher-control matcher-control}}]
     (require! :law-passes-with-malli-domain
               (and (= :passed (:status hegel-good))
                    (= law (:law hegel-good)))
@@ -155,5 +189,25 @@
               (and (= :failed (:status ensemble-control))
                    (true? (:schema-valid? ensemble-control))
                    (true? (:reproduced? ensemble-control)))
+              evidence)
+    (require! :real-ensemble-matcher-law-exercises-both-paths
+              (and (= :passed (:status matcher-good))
+                   (= :runtime (:target-mode matcher-good))
+                   (false? (:target-source-checked? matcher-good))
+                   (true? (get-in matcher-good [:law-coverage :passed?]))
+                   (pos? (get-in matcher-good
+                                 [:law-coverage :counts :hypothesis-true]))
+                   (pos? (get-in matcher-good
+                                 [:law-coverage :counts :hypothesis-false])))
+              evidence)
+    (require! :real-ensemble-matcher-law-is-pinned-source
+              (boolean
+               (re-matches #"[0-9a-f]{64}"
+                           (or (:matcher-source-sha256 evidence) "")))
+              evidence)
+    (require! :real-ensemble-matcher-mutation-fails
+              (and (= :failed (:status matcher-control))
+                   (true? (:schema-valid? matcher-control))
+                   (true? (:reproduced? matcher-control)))
               evidence)
     evidence))
