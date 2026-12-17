@@ -165,6 +165,19 @@
            :seed 20260904)
           generated-seed
           (check/quick-check 1 (check-prop/for-all [] true))
+          returned-error
+          (ex-info "returned failure" {:source :returned})
+          returned-throwable
+          (check/quick-check
+           20
+           (check-prop/for-all [x (check-gen/choose 0 10)] returned-error)
+           :seed 20260906)
+          thrown
+          (check/quick-check
+           20
+           (check-prop/for-all [x (check-gen/choose 0 10)]
+             (throw (ex-info "predicate exploded" {:value x})))
+           :seed 20260907)
           unsupported
           (try
             (check/quick-check 20 (constantly true) :max-size 20)
@@ -185,6 +198,15 @@
             (= :failed (get-in failing [:hegel/result :status]))
             (integer? (:seed generated-seed))
             (not (neg? (:seed generated-seed)))
+            (false? (:pass? returned-throwable))
+            (identical? returned-error (:result returned-throwable))
+            (vector? (:fail returned-throwable))
+            (= [0] (get-in returned-throwable [:shrunk :smallest]))
+            (false? (:pass? thrown))
+            (= "predicate exploded" (ex-message (:result thrown)))
+            (= {:value 0} (ex-data (:result thrown)))
+            (vector? (:fail thrown))
+            (= [0] (get-in thrown [:shrunk :smallest]))
             (= ::check/unsupported-option (:type (ex-data unsupported)))
             (= :max-size (:option (ex-data unsupported))))))))
 

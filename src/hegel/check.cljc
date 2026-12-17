@@ -36,7 +36,11 @@
         error (:exception failure)
         data (ex-data error)
         facade-failure? (= :hegel.check.properties/property-failed (:type data))
-        result (if facade-failure? (:result data) (or error false))
+        facade-exception? (= :hegel.check.properties/property-threw (:type data))
+        result (cond
+                 facade-failure? (:result data)
+                 facade-exception? (or (ex-cause error) error)
+                 :else (or error false))
         original (get-in native [:observed-failures 0 :first :data :input])
         fixture (first (report/failure-fixtures native))]
     (cond-> {:pass? false

@@ -6,6 +6,9 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+- Preserve generated arguments and original causes when test.check-style
+  properties throw, and treat returned throwable values as failures rather
+  than truthy passes.
 - Add `hegel.check.generators`, a documented source-compatible subset of the
   test.check generator vocabulary backed by native Hegel generation and
   shrinking. Common dependent, collection, weighted, filtered, and recursive

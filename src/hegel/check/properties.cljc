@@ -2,15 +2,25 @@
   "A small source-compatible property-authoring subset of
   `clojure.test.check.properties`, backed by Hegel draws and verdicts."
   (:require [hegel.core :as h]
-            [hegel.generator :as g]))
+            [hegel.generator :as g]
+            [hegel.host :as host]
+            [hegel.internal.runner-signal :as signal]))
+
+(defn- fail! [arguments result]
+  (throw (ex-info "test.check-style property returned a failing result"
+                  {:type ::property-failed
+                   :hegel/origin "hegel.check.properties/false"
+                   :input arguments
+                   :result result}
+                  (when (host/throwable? result) result))))
 
 (defn for-all*
   "Build a Hegel property from independent generators and a predicate.
 
-  Truthy results pass. False and nil become ordinary, shrinkable Hegel
-  failures whose `:input` is the vector of generated arguments. Exceptions
-  from the predicate propagate unchanged so Hegel control flow and caller
-  evidence are preserved."
+  Truthy results pass. False, nil, and returned throwable values become
+  ordinary, shrinkable Hegel failures whose `:input` is the vector of
+  generated arguments. Predicate exceptions retain their cause and generated
+  arguments. Hegel control and infrastructure signals still propagate."
   [generators property-fn]
   (when-not (and (sequential? generators)
                  (every? g/generator? generators))
@@ -23,14 +33,19 @@
                      :hegel/usage-error? true})))
   (fn [_test-case]
     (let [arguments (mapv h/draw! generators)
-          result (apply property-fn arguments)]
-      (when-not result
-        (throw (ex-info "test.check-style property returned false"
-                        {:type ::property-failed
-                         :hegel/origin "hegel.check.properties/false"
-                         :input arguments
-                         :result result})))
-      result)))
+          result (host/try-catch-all
+                  (apply property-fn arguments)
+                  error
+                  (if (signal/propagate? error)
+                    (throw error)
+                    (throw (ex-info "test.check-style property threw"
+                                    {:type ::property-threw
+                                     :hegel/origin "hegel.check.properties/exception"
+                                     :input arguments}
+                                    error))))]
+      (if (or (not result) (host/throwable? result))
+        (fail! arguments result)
+        result))))
 
 (defmacro for-all
   "Build a Hegel property with test.check `for-all` binding syntax.

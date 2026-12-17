@@ -16,6 +16,19 @@
   (check-prop/for-all [x (check-gen/choose 0 10)]
     (<= 0 x 10)))
 
+(check-ct/defspec callable-failing-check-spec 12
+  (check-prop/for-all [x (check-gen/choose 0 10)]
+    (< x 0)))
+
+(check-ct/defspec callable-throwing-check-spec 12
+  (check-prop/for-all [x (check-gen/choose 0 10)]
+    (throw (ex-info "callable predicate failed" {:value x}))))
+
+;; These two are deliberate controls invoked below. Do not let a broad
+;; clojure.test namespace scan treat them as ordinary suite failures.
+(alter-meta! #'callable-failing-check-spec dissoc :test)
+(alter-meta! #'callable-throwing-check-spec dissoc :test)
+
 (t/deftest embedded-hegel-property
   (ht/with {:test-cases 20
             :seed 20260727
@@ -38,6 +51,26 @@
              (into []
                    (comp (map :type) (filter #{:pass :fail :error}))
                    @events)))))
+  (let [false-result (callable-failing-check-spec 12 :seed 20260908)
+        thrown-result (callable-throwing-check-spec 12 :seed 20260909)
+        false-events (atom [])
+        thrown-events (atom [])]
+    (with-redefs [t/report #(swap! false-events conj %)]
+      (check-ct/assert-check false-result))
+    (with-redefs [t/report #(swap! thrown-events conj %)]
+      (check-ct/assert-check thrown-result))
+    (support/check!
+     context "failing callable defspecs report one minimized assertion with cause evidence"
+     (and (= [0] (get-in false-result [:shrunk :smallest]))
+          (= [:fail]
+             (into [] (comp (map :type) (filter #{:pass :fail :error}))
+                   @false-events))
+          (= [0] (get-in thrown-result [:shrunk :smallest]))
+          (= "callable predicate failed" (ex-message (:result thrown-result)))
+          (= {:value 0} (ex-data (:result thrown-result)))
+          (= [:fail]
+             (into [] (comp (map :type) (filter #{:pass :fail :error}))
+                   @thrown-events)))))
   (let [events (atom [])]
     (with-redefs [t/report #(swap! events conj %)]
       (t/test-var #'embedded-hegel-property))

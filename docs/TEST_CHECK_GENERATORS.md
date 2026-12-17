@@ -95,6 +95,10 @@ The generated bindings are independent, as they are in test.check. A false or
 nil result becomes a shrinkable Hegel failure whose `:input` is the argument
 vector; a thrown exception retains the caller's original identity and evidence.
 The returned value is a Hegel property function, not a test.check rose tree.
+False, nil, returned throwable values, and thrown predicate exceptions all
+retain the generated argument vector for shrinking and replay. Thrown
+exceptions remain available as the compatibility result and as the cause of
+the native Hegel failure.
 
 `hegel.check/quick-check` runs such a property with test.check's argument order
 and the portable result keys used by existing libraries: `:pass?`, `:result`,
