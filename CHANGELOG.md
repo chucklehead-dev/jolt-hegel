@@ -10,7 +10,7 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
   [vibe.check](https://github.com/chucklehead-dev/vibe.check), whose Hegel
   engine module depends on jolt-hegel and runs the suite there. jolt-hegel
   does not depend on vibe.check; it keeps the `hegel.core` characterization
-  suite, and test.check is no longer a test dependency.
+  suite.
 
 - Compile Writ law-plan v3 finite inclusive `Double` refinement ranges into
   native Hegel generators, including refinements nested in supported data and
