@@ -820,10 +820,26 @@ of its complete binding vector:
    (g/fmap (fn [x] [x x]) (g/integer -100 100))}})
 ```
 
+When only one binder needs an application-specific or refined domain, override
+it by name and retain native derivation for the rest:
+
+```clojure
+(wh/check-laws
+ 'shop.query-spec
+ {:laws ['bounded-order-is-valid]
+  :binding-generators
+  {'bounded-order-is-valid
+   {'order bounded-order-generator}}})
+```
+
+Sparse overrides are assembled in the law's declared binding order. Unknown
+laws and bindings are rejected, as is combining sparse and whole-input
+overrides for the same law.
+
 Derived generator domains and caller overrides are distinguished in
 provenance. Direct same-instantiation data recursion lowers to Hegel's native
 recursive generator. Refinements plus nested, parameter-changing, or mutual
-recursion still need an explicit whole-binding generator. Failure exceptions
+recursion still need an explicit binding or whole-binding generator. Failure exceptions
 carry `:input` as the minimized binder map, so
 apply counterexample redaction before persisting sensitive data. Plans and
 generator objects are never returned. The runner supports leading universal

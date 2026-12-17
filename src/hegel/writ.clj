@@ -792,12 +792,38 @@
 (defn- derived-type-generator [types type stack]
   (writ-shape-generator types type stack))
 
-(defn- derived-law-input [types law]
-  (let [parts (mapv #(derived-type-generator types (:type %) #{})
+(declare declared-data-type? unsupported-data-limitation)
+
+(defn- derived-law-input [types law binding-generators]
+  (let [mixed? (seq binding-generators)
+        parts (mapv (fn [{:keys [name type]}]
+                      (if-let [generator (get binding-generators name)]
+                        {:generator generator :overridden? true}
+                        (or (derived-type-generator types type #{})
+                            (when mixed?
+                              (invalid-law-plan!
+                               :missing-binding-generator
+                               {:law (:id law) :binding name
+                                :declared-type type
+                                :limitation
+                                (when (declared-data-type? types type)
+                                  (unsupported-data-limitation types [type]))
+                                :remedy :supply-binding-generator})))))
                     (:bindings law))]
     (when (every? some? parts)
       {:generator (g/tuple* (mapv :generator parts))
-       :domains (mapv :domain parts)})))
+       :domains (mapv (fn [{:keys [domain overridden?]}]
+                        (if mixed?
+                          (if overridden?
+                            {:source :caller}
+                            (assoc domain :source :derived))
+                          domain))
+                      parts)
+       :source (cond
+                 (empty? binding-generators) :derived
+                 (= (count binding-generators) (count (:bindings law)))
+                 :caller-bindings
+                 :else :mixed)})))
 
 (defn- declared-data-type? [types type]
   (contains? types (first (applied-type type))))
@@ -811,41 +837,80 @@
     :uninhabited-data
     :recursive-record-or-unsupported-type-form))
 
+(defn- checked-law-generator-map! [laws supplied reason unknown-reason]
+  (when-not (map? supplied)
+    (invalid-law-plan! reason {}))
+  (let [required (set (map :id laws))
+        unknown (vec (sort-by str (set/difference (set (keys supplied))
+                                                    required)))]
+    (when (seq unknown)
+      (invalid-law-plan! unknown-reason {:laws unknown})))
+  supplied)
+
+(defn- checked-binding-generators! [laws supplied]
+  (checked-law-generator-map! laws supplied
+                              :invalid-binding-generators
+                              :unknown-binding-generator-laws)
+  (let [laws-by-id (into {} (map (juxt :id identity)) laws)]
+    (doseq [[law generators] supplied]
+      (when-not (map? generators)
+        (invalid-law-plan! :invalid-law-binding-generators {:law law}))
+      (when (empty? generators)
+        (invalid-law-plan! :empty-law-binding-generators {:law law}))
+      (let [known (set (map :name (:bindings (get laws-by-id law))))
+            unknown (vec (sort-by str (set/difference (set (keys generators))
+                                                        known)))]
+        (when (seq unknown)
+          (invalid-law-plan! :unknown-binding-generators
+                             {:law law :bindings unknown})))
+      (doseq [[binding generator] generators]
+        (when-not (g/generator? generator)
+          (invalid-law-plan! :invalid-binding-generator
+                             {:law law :binding binding})))))
+  supplied)
+
+(defn- compiled-law-input [types law whole-generator binding-generators]
+  (let [id (:id law)]
+    (if whole-generator
+      {:generator whole-generator :source :caller}
+      (if-let [derived (derived-law-input types law binding-generators)]
+        derived
+        (let [binding-types (mapv :type (:bindings law))]
+          (if (some #(declared-data-type? types %) binding-types)
+            (invalid-law-plan!
+             :unsupported-automatic-generator
+             {:law id :types binding-types
+              :limitation (unsupported-data-limitation types binding-types)
+              :remedy :supply-input-generator})
+            (invalid-law-plan!
+             :missing-input-generator
+             {:law id :types binding-types})))))))
+
 (defn- law-input-generators! [types laws opts]
   (when-not (map? opts)
     (invalid-law-plan! :invalid-options {:options opts}))
   (validation/reject-unknown-keys!
-   ::invalid-law-plan "Writ law adapter" #{:input-generators} opts)
-  (let [supplied (get opts :input-generators {})]
-    (when-not (map? supplied)
-      (invalid-law-plan! :invalid-input-generators {}))
-    (let [required (set (map :id laws))
-          actual (set (keys supplied))
-          unknown (vec (sort-by str (set/difference actual required)))]
-      (when (seq unknown)
-        (invalid-law-plan! :unknown-input-generators {:laws unknown}))
-      (doseq [[law generator] supplied]
-        (when-not (g/generator? generator)
-          (invalid-law-plan! :invalid-input-generator {:law law})))
-      (into {}
-            (map (fn [law]
-                   (let [id (:id law)]
-                     (if-let [generator (get supplied id)]
-                       [id {:generator generator :source :caller}]
-                       (if-let [derived (derived-law-input types law)]
-                         [id (assoc derived :source :derived)]
-                         (let [binding-types (mapv :type (:bindings law))]
-                           (if (some #(declared-data-type? types %) binding-types)
-                             (invalid-law-plan!
-                              :unsupported-automatic-generator
-                              {:law id :types binding-types
-                               :limitation (unsupported-data-limitation
-                                            types binding-types)
-                               :remedy :supply-input-generator})
-                             (invalid-law-plan!
-                              :missing-input-generator
-                              {:law id :types binding-types})))))))
-            laws)))))
+   ::invalid-law-plan "Writ law adapter"
+   #{:input-generators :binding-generators} opts)
+  (let [whole (checked-law-generator-map!
+               laws (get opts :input-generators {})
+               :invalid-input-generators :unknown-input-generators)
+        bindings (checked-binding-generators!
+                  laws (get opts :binding-generators {}))
+        conflicts (vec (sort-by str (set/intersection (set (keys whole))
+                                                       (set (keys bindings)))))]
+    (when (seq conflicts)
+      (invalid-law-plan! :conflicting-input-generators {:laws conflicts}))
+    (doseq [[law generator] whole]
+      (when-not (g/generator? generator)
+        (invalid-law-plan! :invalid-input-generator {:law law})))
+    (into {}
+          (map (fn [law]
+                 [(:id law)
+                  (compiled-law-input types law
+                                      (get whole (:id law))
+                                      (get bindings (:id law) {}))]))
+          laws)))
 
 (defn- law-path-labels [spec target law]
   ;; Each law run is independent. A compact deterministic namespace keeps raw
@@ -1049,11 +1114,13 @@
   and fixed-map binders are mapped to native Hegel generators. V2 Writ data
   descriptors are also derived, including constructor fields, instantiated
   type parameters, and direct same-instantiation recursion. Optional
-  `:input-generators` entries
-  override individual laws with one generator producing the complete vector of
-  binder values. A whole-input override permits correlated values and shrinks
-  the binding environment as one unit. Writ's callback remains authoritative
-  for type conformance, implication/discard semantics and the verdict.
+  `:input-generators` entries override individual laws with one generator
+  producing the complete vector of binder values. A whole-input override
+  permits correlated values and shrinks the binding environment as one unit.
+  `:binding-generators` entries sparsely replace named binders while remaining
+  binders are derived and assembled in declaration order. The two override
+  forms cannot name the same law. Writ's callback remains authoritative for
+  type conformance, implication/discard semantics and the verdict.
 
   Returns ephemeral `:properties`, one per law, plus callback-free provenance.
   A generated pass is evidence, never a Writ proof."

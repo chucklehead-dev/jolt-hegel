@@ -6,6 +6,11 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+- Let Writ law adapters override individual named binders while native Hegel
+  derivation supplies the remaining bindings in declaration order. Sparse and
+  whole-input overrides have distinct provenance and cannot target the same
+  law.
+
 ## [0.11.0] - 2026-12-17
 
 - Adopt Jolt 0.8.35 as the primary runtime. Its collector fix removes an

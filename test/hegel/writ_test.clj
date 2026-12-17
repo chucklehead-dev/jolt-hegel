@@ -701,6 +701,95 @@
            (get-in compiled
                    [:provenance :input-generators :laws 'same-pair])))))
 
+(deftest sparse-binding-overrides-compose-with-derived-bindings-in-law-order
+  (let [seen (atom [])
+        plan (law-plan
+              'mixed-input
+              [{:name 'n :type 'Int} {:name 'order :type 'Order}]
+              (fn [values]
+                (swap! seen conj values)
+                {:result :pass}))
+        compiled (writ/law-properties
+                  plan {:binding-generators
+                        {'mixed-input {'order (g/just :safe)}}})
+        result (h/run-test! (assoc law-run-options :test-cases 20
+                                   :phases [:generate])
+                            (get-in compiled [:properties 0 :property]))
+        provenance (get-in compiled
+                           [:provenance :input-generators :laws 'mixed-input])]
+    (is (:passed? result))
+    (is (every? (fn [[n order]]
+                  (and (integer? n) (= :safe order)))
+                @seen))
+    (is (= :mixed (:source provenance)))
+    (is (= :derived (get-in provenance [:domains 0 :source])))
+    (is (= :caller (get-in provenance [:domains 1 :source])))
+    (is (= :signed-integer (get-in provenance [:domains 0 :kind])))))
+
+(deftest all-binding-overrides-retain-declared-order-and-provenance
+  (let [seen (atom nil)
+        plan (law-plan
+              'caller-bindings
+              [{:name 'first :type 'First} {:name 'second :type 'Second}]
+              (fn [values]
+                (reset! seen values)
+                {:result :pass}))
+        compiled (writ/law-properties
+                  plan {:binding-generators
+                        {'caller-bindings
+                         {'second (g/just :b) 'first (g/just :a)}}})
+        result (h/run-test! (assoc law-run-options :test-cases 1)
+                            (get-in compiled [:properties 0 :property]))
+        provenance (get-in compiled
+                           [:provenance :input-generators :laws
+                            'caller-bindings])]
+    (is (:passed? result))
+    (is (= [:a :b] @seen))
+    (is (= :caller-bindings (:source provenance)))
+    (is (= [{:source :caller} {:source :caller}]
+           (:domains provenance)))))
+
+(deftest sparse-overrides-still-require-every-underived-binding
+  (let [plan (law-plan
+              'partly-supplied
+              [{:name 'supplied :type 'Opaque}
+               {:name 'missing :type 'Refined}]
+              (constantly {:result :pass}))
+        error (error-of
+               #(writ/law-properties
+                 plan {:binding-generators
+                       {'partly-supplied {'supplied (g/just :value)}}}))]
+    (is (= :missing-binding-generator (:reason (ex-data error))))
+    (is (= 'partly-supplied (:law (ex-data error))))
+    (is (= 'missing (:binding (ex-data error))))
+    (is (= 'Refined (:declared-type (ex-data error))))
+    (is (= :supply-binding-generator (:remedy (ex-data error))))))
+
+(deftest sparse-binding-overrides-validate-identities-and-conflicts
+  (let [plan (law-plan
+              'mixed-input
+              [{:name 'n :type 'Int} {:name 'order :type 'Order}]
+              (constantly {:result :pass}))]
+    (doseq [[opts reason]
+            [[{:binding-generators
+               {'unknown {'n (g/just 1)}}}
+              :unknown-binding-generator-laws]
+             [{:binding-generators
+               {'mixed-input {'unknown (g/just 1)}}}
+              :unknown-binding-generators]
+             [{:binding-generators
+               {'mixed-input {'n :not-a-generator}}}
+              :invalid-binding-generator]
+             [{:binding-generators {'mixed-input {}}}
+              :empty-law-binding-generators]
+             [{:input-generators
+               {'mixed-input (g/tuple (g/just 1) (g/just :safe))}
+               :binding-generators
+               {'mixed-input {'order (g/just :safe)}}}
+              :conflicting-input-generators]]]
+      (is (= reason (:reason (ex-data (error-of #(writ/law-properties
+                                                  plan opts)))))))))
+
 (deftest writ-law-failures-carry-the-minimized-binding-environment
   (let [plan (law-plan
               'not-seven
