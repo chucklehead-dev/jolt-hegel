@@ -20,6 +20,10 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
   `sample`/`generate` helpers. A pinned Regal pilot runs the upstream generator
   source through the façade and qualifies matching, boundary coverage,
   shrinking, and replay against Regal's independent regex compiler.
+- Add `hegel.check.properties/for-all*` and `for-all` so application-owned
+  test.check-style property definitions can produce native Hegel properties
+  with minimized argument evidence, without claiming runner or rose-tree
+  compatibility.
 - Keep event and stateful ratio coverage usable on jank without depending on
   its currently unimplemented `clojure.core/rationalize` stub.
 - Qualify the Writ law seam against pinned Cognitive Hydraulics and writ-vs-tdd

@@ -40,7 +40,7 @@
     :coverage ["alternation" "anchored-fields" "bounded-class"
                "zero-or-more" "one-or-more" "optional-capture"
                "any-and-negation" "line-break-pair" "cat" "dog"
-               "star-empty" "star-nonempty" "plus-one" "plus-many"
+               "star-nonempty" "plus-many"
                "optional-absent" "optional-present"]
     :check
     (fn [{:keys [case-id form value]} mutant?]
@@ -52,7 +52,21 @@
                          {:case-id case-id
                           :form form
                           :value value
-                          :pattern (str pattern)})))}])
+                          :pattern (str pattern)})))}
+   {:id :repetition-minimum
+    :generator (g/fmap (fn [value] {:value value})
+                       (regal-gen/gen [:+ "y"]))
+    :labels (constantly ["one-or-more"])
+    :coverage ["one-or-more"]
+    :check
+    (fn [{:keys [value]} mutant?]
+      (let [form (if mutant?
+                   [:cat :start [:repeat "y" 2] :end]
+                   [:+ "y"])
+            pattern (regal/regex form)]
+        (runner/require! :repetition-minimum
+                         (some? (re-find pattern value))
+                         {:form form :value value :pattern (str pattern)})))}])
 
 (defn -main [& args]
   (runner/main! :regal properties args))

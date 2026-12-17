@@ -33,7 +33,7 @@ be passed to `test.check/quick-check`.
 | `boolean`, strings, `small-integer`, `nat`, `large-integer` | Familiar value generators | No test.check size ramp; see below |
 | `pos-int`, `neg-int`, `s-pos-int`, `s-neg-int` | Deprecated test.check aliases | Fixed domains derived from this façade's `nat` |
 | `char` | Source and Latin-1 domain | Hegel generates a native character through its string engine |
-| `sample`, one-argument `generate` | Source and value domain | Native Hegel generation; random streams do not match test.check |
+| `sample`, one-argument `generate` | Source, count, and value domain | Eager native Hegel values; no size ramp and random streams do not match test.check |
 
 The façade currently excludes engine-specific operations such as `make-gen`,
 `call-gen`, `no-shrink`, `sized`, `resize`, and `scale`. It also rejects custom
@@ -73,6 +73,30 @@ that generated strings match Regal's independently compiled regular
 expressions. Coverage includes alternation arms, optional/repeated boundaries,
 anchors, classes, captures, negation, and line breaks. A narrowed alternation
 matcher is the planted defect and must fail, shrink, and replay.
+
+## Shared property definitions
+
+`hegel.check.properties` provides `for-all*` and the `for-all` macro for
+application-owned properties that should keep familiar test.check binding
+syntax:
+
+```clojure
+(require '[hegel.check.properties :as prop])
+
+(def addition-law
+  (prop/for-all [x (gen/choose -100 100)
+                 y (gen/choose -100 100)]
+    (= (+ x y) (+ y x))))
+
+(hegel.core/run-test! {:test-cases 200} addition-law)
+```
+
+The generated bindings are independent, as they are in test.check. A false or
+nil result becomes a shrinkable Hegel failure whose `:input` is the argument
+vector; a thrown exception retains the caller's original identity and evidence.
+The returned value is a Hegel property function, not a test.check rose tree.
+Runner/result compatibility such as `quick-check` and `defspec` is a separate
+surface and is not implied by these constructors.
 
 This is based on the upstream
 [JVM property](https://github.com/clojure/clojure/blob/master/test/clojure/test_clojure/transducers.clj)

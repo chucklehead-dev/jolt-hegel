@@ -114,7 +114,8 @@ for generators, options, custom runners, Malli integration, and run settings.
 Existing application-owned generator libraries can instead use the
 [`hegel.check.generators`](docs/TEST_CHECK_GENERATORS.md) compatibility subset.
 Common test.check composition syntax then produces native Hegel generators;
-the guide states the size, retry, distribution, and shrinking differences.
+the same guide covers shared `for-all` property definitions and states the
+size, retry, distribution, runner, and shrinking differences.
 
 ## Keep useful failure evidence
 

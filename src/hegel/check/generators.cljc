@@ -185,7 +185,10 @@
   ([generator num-samples]
    (if (zero? num-samples)
      []
-     (h/sample num-samples generator))))
+     (clojure.core/let [values (h/sample num-samples generator)]
+       ;; Hegel may stop after exhausting a tiny domain (for example `just`),
+       ;; while test.check's helper always returns the requested count.
+       (vec (take num-samples (cycle values)))))))
 
 (defn generate
   "Generate one value using Hegel's native engine.

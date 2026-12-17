@@ -5,6 +5,7 @@
             [hegel.big-integer-test]
             [hegel.big-integer-ffi-test]
             [hegel.check.generators :as check-gen]
+            [hegel.check.properties :as check-prop]
             [hegel.float32-test]
             [hegel.signed-bytes-test]
             [hegel.core :as h]
@@ -98,7 +99,8 @@
                     (<= -101 negative -1)))
              (= :reachable zero-weight)
              (= list-round-trip (apply list (vec list-round-trip)))
-             (and (char? character) (<= 0 (int character) 255))
+             (char? character)
+             (<= 0 (int character) 255)
              (contains? #{:num :neg :add} (first expression))))
       @values))
     (support/check!
@@ -131,7 +133,25 @@
             (= ::check-gen/unsupported (:type (ex-data size-error)))
             (= :generate (:operation (ex-data size-error)))
             (= ::check-gen/unsupported (:type (ex-data seed-error)))
-            (= :generate (:operation (ex-data seed-error))))))))
+            (= :generate (:operation (ex-data seed-error))))))
+    (let [passing
+          (h/run-test!
+           {:test-cases 20 :seed 20260901 :database "" :verbosity :quiet}
+           (check-prop/for-all [x (check-gen/choose 0 10)
+                                y (check-gen/choose 0 10)]
+             (<= 0 (+ x y) 20)))
+          failing
+          (h/run-test!
+           {:test-cases 40 :seed 20260902 :database "" :verbosity :quiet}
+           (check-prop/for-all* [(check-gen/choose 0 10)] #(< % 0)))
+          fixture (first (report/failure-fixtures failing))]
+      (support/check!
+       context "test.check-style property constructors run native Hegel properties"
+       (and (:passed? passing)
+            (= :failed (:status failing))
+            (= "hegel.check.properties/false" (:origin fixture))
+            (vector? (:input fixture))
+            (= 1 (count (:input fixture))))))))
 
 (defn test-check-portable-programs [context]
   (let [report (transducer-smoke/qualify!)]

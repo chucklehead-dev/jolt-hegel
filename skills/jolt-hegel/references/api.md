@@ -153,6 +153,12 @@ domain and interactive `sample` and one-argument `generate` helpers are also
 available; explicit test.check size/seed generation is rejected because it
 cannot preserve Hegel's exploration and replay semantics.
 
+`hegel.check.properties/for-all*` and `for-all` build native Hegel properties
+from independent façade generators. False and nil results retain their
+generated argument vector as failure evidence; thrown exceptions propagate
+with their caller-owned identity. These constructors do not imply test.check
+runner, RNG, size, result-map, or rose-tree compatibility.
+
 ## Generators
 
 All generators return `(fn [test-case] value)` and are consumed with

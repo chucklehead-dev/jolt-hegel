@@ -1,6 +1,7 @@
 {:cljc {:features #{:clj}}
  :lint-as
  {hegel.check.generators/let clojure.core/let
+  hegel.check.properties/for-all clojure.core/let
   hegel.generator/let clojure.core/let
   jolt.ffi/with-alloc clojure.core/let}
  :linters
