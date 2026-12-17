@@ -2,12 +2,19 @@
   "clojure.test integration contract scenario, loaded only when selected."
   (:require [clojure.string :as str]
             [clojure.test :as t]
+            [hegel.check.clojure-test :as check-ct]
+            [hegel.check.generators :as check-gen]
+            [hegel.check.properties :as check-prop]
             [hegel.clojure-test :as ht]
             [hegel.core :as h]
             [hegel.ffi :as hffi]
             [hegel.generator :as g]
             [hegel.host :as host]
             [hegel.test-support :as support]))
+
+(check-ct/defspec callable-check-spec 12
+  (check-prop/for-all [x (check-gen/choose 0 10)]
+    (<= 0 x 10)))
 
 (t/deftest embedded-hegel-property
   (ht/with {:test-cases 20
@@ -18,6 +25,19 @@
     (t/is (= xs (vec xs)))))
 
 (defn clojure-test-integration [context]
+  (let [direct (callable-check-spec 7 :seed 20260905)
+        events (atom [])]
+    (with-redefs [t/report #(swap! events conj %)]
+      (t/test-var #'callable-check-spec))
+    (support/check!
+     context "test.check-style defspec remains callable and reports one assertion"
+     (and (:pass? direct)
+          (= 7 (:num-tests direct))
+          (= 20260905 (:seed direct))
+          (= [:pass]
+             (into []
+                   (comp (map :type) (filter #{:pass :fail :error}))
+                   @events)))))
   (let [events (atom [])]
     (with-redefs [t/report #(swap! events conj %)]
       (t/test-var #'embedded-hegel-property))

@@ -161,6 +161,10 @@ RNG, size, or rose-tree compatibility. `hegel.check/quick-check` provides the
 portable runner projection: verdict, numeric seed, completed cases, original
 and minimized arguments when captured, and the full result at `:hegel/result`.
 It accepts only `:seed`; test.check size and reporter options are rejected.
+`hegel.check.clojure-test/defspec` creates a normal clojure.test test var and a
+callable function supporting `()`, or `(num-tests & quick-check-options)`, so
+large upstream specs can be qualified with bounded counts without rewriting
+their property bodies.
 
 ## Generators
 

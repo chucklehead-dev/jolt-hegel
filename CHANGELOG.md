@@ -28,6 +28,9 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
   completed-case counts, original and minimized argument evidence, and the full
   native result. Size, reporter, RNG, and rose-tree semantics remain explicit
   unsupported boundaries.
+- Add callable `hegel.check.clojure-test/defspec` integration. Declared specs
+  are ordinary clojure.test vars and can be invoked with a bounded case count
+  and seed for source-derived ecosystem qualification.
 - Keep event and stateful ratio coverage usable on jank without depending on
   its currently unimplemented `clojure.core/rationalize` stub.
 - Qualify the Writ law seam against pinned Cognitive Hydraulics and writ-vs-tdd

@@ -102,8 +102,23 @@ numeric `:seed`, `:num-tests`, original arguments at `:fail`, and confirmed
 minimal arguments at `[:shrunk :smallest]`. The complete Hegel result remains
 available at `:hegel/result`. Only `:seed` is supported. `:max-size`,
 `:reporter-fn`, unknown options, test.check RNG state, and rose-tree statistics
-are rejected or omitted rather than approximated. `defspec` remains a separate
-surface.
+are rejected or omitted rather than approximated. `defspec` is provided as a
+separate clojure.test integration surface.
+
+`hegel.check.clojure-test/defspec` defines a clojure.test test var and retains
+test.check's useful callable-spec workflow:
+
+```clojure
+(defspec addition-spec 200 addition-law)
+
+(addition-spec)                 ; declared 200 cases
+(addition-spec 25 :seed 42)     ; bounded local or corpus qualification
+```
+
+The declaration accepts the usual omitted, numeric, or map options, but runner
+options still obey `hegel.check/quick-check` boundaries. In particular, a
+declared `:max-size` or `:reporter-fn` fails clearly rather than silently
+changing semantics.
 
 This is based on the upstream
 [JVM property](https://github.com/clojure/clojure/blob/master/test/clojure/test_clojure/transducers.clj)
