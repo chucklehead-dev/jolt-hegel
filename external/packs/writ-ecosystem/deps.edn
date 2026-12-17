@@ -5,7 +5,7 @@
         metosin/malli {:mvn/version "0.20.4"}
         io.github.casselc/writ
         {:git/url "https://github.com/casselc/writ"
-         :git/sha "908cdb1a31dfb206a1772fece1984973fbd675b0"}
+         :git/sha "71e9bdb8602238cd56cb0fb202be7755b745d8a6"}
         io.github.yogthos/cognitive-hydraulics
         {:git/url "https://github.com/yogthos/cognitive-hydraulics"
          :git/sha "2671974102844812125b843c711431b34fd8fa1d"}

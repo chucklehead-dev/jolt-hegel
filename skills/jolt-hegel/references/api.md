@@ -824,6 +824,21 @@ validates every generated value before invoking the target. Non-finite,
 reversed, malformed, or non-`Double` range descriptors are rejected before
 generation.
 
+A refinement whose predicate is literally `true` can reuse its portable base
+shape rather than duplicate that shape in a generator descriptor:
+
+```clojure
+{:kind :refinement
+ :base {:op 'Keyword :priority 'Prio}
+ :generate {:kind :base}}
+```
+
+Hegel recursively compiles the base and records its callback-free domain under
+`:base-domain`. Lists and other supported containers inherit the base
+generator's structural shrinking. Writ only emits this form for a transparent
+literal-`true` refinement; Hegel rejects malformed descriptors and fails closed
+on direct or mutual alias cycles.
+
 For an application type or correlated inputs, override one law with a generator
 of its complete binding vector:
 

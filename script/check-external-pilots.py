@@ -145,14 +145,20 @@ def prepare_writ_ecosystem_specs(jolt, env, preparation_log):
             # qualification local to the copied pin and fail closed if the
             # reviewed upstream declaration changes.
             text = destination.read_text()
-            old = '(refine Prio [x Double] (<= (abs x) 1000.0))'
-            new = ('(refine Prio [x Double]\n'
-                   '  (<= (abs x) 1000.0)\n'
-                   '  {:generate {:kind :range :min -1000.0 :max 1000.0}})')
-            if text.count(old) != 1:
-                raise SystemExit('pinned Cognitive Hydraulics Prio declaration no longer '
-                                 'matches ' + str(source))
-            destination.write_text(text.replace(old, new))
+            replacements = [
+                ('(refine Prio [x Double] (<= (abs x) 1000.0))',
+                 '(refine Prio [x Double]\n'
+                 '  (<= (abs x) 1000.0)\n'
+                 '  {:generate {:kind :range :min -1000.0 :max 1000.0}})'),
+                ('(refine Proposal [p {:op Keyword, :priority Prio}] true)',
+                 '(refine Proposal [p {:op Keyword, :priority Prio}] true\n'
+                 '  {:generate {:kind :base}})')]
+            for old, new in replacements:
+                if text.count(old) != 1:
+                    raise SystemExit('pinned Cognitive Hydraulics refinement declaration '
+                                     'no longer matches ' + str(source))
+                text = text.replace(old, new)
+            destination.write_text(text)
         if digest_variable == 'PILOT_COGNITIVE_MEMORY_SPEC_SHA256':
             # Current Writ reserves Unit as a built-in type. Apply the reviewed
             # domain rename only at the six known type positions in this pin;

@@ -204,12 +204,15 @@ data descriptors. Constructor fields and instantiated type parameters are
 lowered to native Hegel generators and recorded in callback-free provenance.
 Direct recursion at the same type instantiation uses Hegel's native recursive
 generator; nested, parameter-changing, and mutual recursion remain explicit
-boundaries. Version 3 additionally carries finite inclusive `Double`
-refinement-range descriptors, which compile directly or through supported
-nested data and collection shapes. Writ's predicate remains the conformance
-oracle. Refinements without such a descriptor still require an explicit
-generator and fail with an actionable setup error rather than silently
-approximating their predicates. A
+boundaries. Version 3 additionally carries portable refinement sampling
+descriptors. Finite inclusive `Double` ranges compile directly or through
+supported nested data and collection shapes. A literal-`true` refinement may
+instead declare `{:kind :base}` and reuse its structural base generator and
+shrinker; this is a transparent alias, not predicate filtering. Writ rejects
+`:base` sampling for nontrivial predicates and remains the conformance oracle
+for every generated value. Refinements without a supported descriptor still
+require an explicit generator and fail with an actionable setup error rather
+than silently approximating their predicates. A
 caller may sparsely provide `:binding-generators` for those bindings while
 Hegel derives their portable siblings in declaration order. A caller may also
 override a law with one whole-binding-vector generator for correlated values;
@@ -337,7 +340,8 @@ pressure absent from the present corpora: bounded `Double` refinements, deeply
 nested maps, structured preference lists, and correlated premises such as
 distinct operators with ordered priorities.
 
-The maintained first slice is `hyd.impasse-spec/max-priority-wins`. Its pinned
+The maintained decision slices are `max-priority-wins` and `numeric-stage`.
+The pinned
 upstream `Prio` predicate already defines the finite interval but predates
 Writ's generator descriptors. Preparation makes one guarded transformation to
 the copied spec, adding `{:generate {:kind :range :min -1000.0 :max 1000.0}}`
@@ -356,6 +360,18 @@ semantics and Writ-owned source evidence, not on random streams, case counts,
 minimized values, or shrink paths. This preserves the original Writ law and
 refinement predicate as the oracles.
 
+The same guarded preparation marks the literal-`true` `Proposal` refinement as
+transparent with `{:generate {:kind :base}}`. Writ can then derive
+`(List Proposal)` through its existing list, fixed-map, keyword, and nested
+`Prio` generators. The unchanged `numeric-stage` law reaches empty and
+nonempty lists plus real selections under both engines; native Hegel's biased
+double generation additionally reaches ties. Equality of two independently
+sampled continuous priorities is not required from JVM test.check. A planted
+state-no-change implementation fails, shrinks to a nonempty valid proposal
+list, and replays. Native provenance retains the complete
+`Proposal → fixed map → Prio range` derivation without embedding predicates or
+backend generators.
+
 `hyd.memory-spec` is the follow-up for nested schema authoring and shrink
 quality. Its maintained `other-state-other-chunk` slice generates two bounded
 nested states, an operator map, goal and utility from one binding schema.
@@ -367,11 +383,6 @@ The pinned spec predates Writ reserving `Unit`; preparation applies the reviewed
 domain-specific `SimilarityUnit` rename. Writ's migrator reports the collision
 and candidate review locations without attempting an unsafe global rename.
 
-The next useful anti-overfitting slice is `numeric-stage`, whose input is a
-`(List Proposal)`. It is intentionally deferred: `Proposal` is a
-predicate-backed map refinement, while the current portable refinement
-descriptor is narrowly a finite `Double` range. Supporting that law should
-start with a Writ-owned descriptor for the structured refinement rather than a
-pilot-only Malli restatement. Jolt-Hegel's synthetic suite already qualifies a
-range refinement nested in a data constructor and collection, so this gap is
-about the authoring algebra rather than native composition.
+Transparent base sampling deliberately requires the literal predicate `true`.
+Nontrivial structured predicates still need a sound portable sampler or an
+explicit caller-owned generator; neither runner filters arbitrary predicates.
