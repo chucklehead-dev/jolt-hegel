@@ -184,7 +184,7 @@
           returned-throwable
           (check/quick-check
            20
-           (check-prop/for-all [x (check-gen/choose 0 10)] returned-error)
+           (check-prop/for-all [_x (check-gen/choose 0 10)] returned-error)
            :seed 20260906)
           thrown
           (check/quick-check

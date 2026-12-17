@@ -9,14 +9,15 @@
   (eql-gen/make-gen {} ::eql-gen/gen-query))
 
 (def parameterized-query
-  (eql-gen/make-gen
-   {::eql-gen/gen-params
-    (fn [_]
-      (gen/map gen/keyword gen/string-alphanumeric {:max-elements 3}))
-    ::eql-gen/gen-query
-    (fn [{::eql-gen/keys [gen-param-expr] :as env}]
-      (gen/vector (gen-param-expr env) 1 4))}
-   ::eql-gen/gen-query))
+  (let [env (assoc eql-gen/generators
+                   ::eql-gen/gen-params
+                   (fn [_]
+                     (gen/map gen/keyword gen/string-alphanumeric
+                              {:max-elements 3})))
+        parameterized-expression ((::eql-gen/gen-param-expr env) env)]
+    ;; Specialize only the root. Recursive joins retain EQL's own gen-query,
+    ;; which decrements ::gen-max-depth before constructing their children.
+    (gen/vector parameterized-expression 1 4)))
 
 (defn normalized-ast [query]
   (-> query eql/query->ast eql/ast->query eql/query->ast))
