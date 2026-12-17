@@ -333,12 +333,15 @@ pressure absent from the present corpora: bounded `Double` refinements, deeply
 nested maps, structured preference lists, and correlated premises such as
 distinct operators with ordered priorities.
 
-The maintained first slice is `hyd.impasse-spec/max-priority-wins`. One closed
-Malli binding map now drives both Writ generated-law backends: Hegel on Jolt and
-test.check on the JVM. Coverage requires both the `a != b && pa > pb` path and
-its complement; a planted first-proposal implementation still fails with a
-schema-valid, symbol-keyed minimized input. The engines must agree on those
-semantics, not on random streams, case counts, minimized values, or shrink
+The maintained first slice is `hyd.impasse-spec/max-priority-wins`. Writ derives
+the two ordinary `Keyword` operator domains independently for each backend,
+while sparse Malli overrides supply only the bounded `Prio` refinements that
+cannot be derived structurally. Hegel on Jolt and test.check on the JVM must
+both preserve declaration order and report which binders came from Writ versus
+Malli. Coverage requires both the `a != b && pa > pb` path and its complement;
+a planted first-proposal implementation still fails with a domain-valid,
+symbol-keyed minimized input. The engines agree on those semantics and source
+evidence, not on random streams, case counts, minimized values, or shrink
 paths. This preserves the original Writ law as the oracle.
 
 `hyd.memory-spec` is the follow-up for nested schema authoring and shrink
@@ -352,6 +355,7 @@ The pinned spec predates Writ reserving `Unit`; preparation applies the reviewed
 domain-specific `SimilarityUnit` rename. Writ's migrator reports the collision
 and candidate review locations without attempting an unsafe global rename.
 
-The remaining DX cost is duplicate authoring: Writ refinements do not yet
-provide Malli schemas, so the consumer must restate those value domains before
-either generated backend can use them.
+The remaining DX cost is limited duplicate authoring: Writ refinements do not
+yet provide executable generator descriptors, so the consumer must restate the
+bounded `Prio` domain for both refined bindings. Portable sibling domains no
+longer need to be restated.
