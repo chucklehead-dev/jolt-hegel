@@ -124,6 +124,9 @@ def prepare_writ_ecosystem_specs(jolt, env, preparation_log):
         (cognitive_src.parent / 'test/hyd/impasse_spec.clj',
          pack / 'target/migrated-spec/hyd/impasse_spec.clj',
          'PILOT_COGNITIVE_SPEC_SHA256'),
+        (cognitive_src.parent / 'test/hyd/memory_spec.clj',
+         pack / 'target/migrated-spec/hyd/memory_spec.clj',
+         'PILOT_COGNITIVE_MEMORY_SPEC_SHA256'),
         (benchmark_src.parent / 'test/expr/core_spec.clj',
          pack / 'target/migrated-spec/expr/core_spec.clj',
          'PILOT_WRIT_VS_TDD_EXPR_SPEC_SHA256'),
@@ -133,6 +136,12 @@ def prepare_writ_ecosystem_specs(jolt, env, preparation_log):
     for source, destination, digest_variable in specs:
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, destination)
+        if digest_variable == 'PILOT_COGNITIVE_MEMORY_SPEC_SHA256':
+            # Current Writ reserves Unit as a built-in type. The pinned spec's
+            # refinement predates that name; renaming the local type is purely
+            # mechanical and leaves its predicate and every use unchanged.
+            destination.write_text(
+                destination.read_text().replace('Unit', 'SimilarityUnit'))
         migration = subprocess.run([jolt, str(migrator), str(destination)], cwd=pack,
                                    env=env, text=True, capture_output=True,
                                    check=False)

@@ -338,6 +338,13 @@ This replaces the pilot's engine-specific Hegel generator while preserving the
 original Writ law as the oracle.
 
 `hyd.memory-spec` is the follow-up for nested schema authoring and shrink
-quality. The remaining DX cost is duplicate authoring: Writ refinements do not
-yet provide Malli schemas, so the consumer must restate those value domains
-before either generated backend can use them.
+quality. Its maintained `other-state-other-chunk` slice generates two bounded
+nested states, an operator map, goal and utility from one binding schema.
+Coverage confirms equal and unequal state pairs. A planted deduplicator that
+ignores state fails with distinct minimized states and a reproduced,
+schema-valid input. The pinned spec predates Writ reserving `Unit`; preparation
+mechanically renames that local refinement without changing its predicate.
+
+The remaining DX cost is duplicate authoring: Writ refinements do not yet
+provide Malli schemas, so the consumer must restate those value domains before
+either generated backend can use them.

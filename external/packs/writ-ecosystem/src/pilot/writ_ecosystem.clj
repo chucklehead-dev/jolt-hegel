@@ -5,6 +5,8 @@
             [expr.core-spec]
             [hyd.impasse :as impasse]
             [hyd.impasse-spec]
+            [hyd.memory :as memory]
+            [hyd.memory-spec]
             [stack.core :as stack]
             [stack.core-spec]
             [writ.generated :as generated]
@@ -23,6 +25,31 @@
      ['pa [:double {:min -20.0 :max 20.0}]]
      ['pb [:double {:min -20.0 :max 20.0}]]]}})
 
+(def state-schema
+  [:map-of {:max 1}
+   [:enum :agent :room]
+   [:map-of {:max 1}
+    [:enum :slot :status]
+    [:enum :empty :full]]])
+
+(def op-schema
+  [:map {:closed true}
+   [:op [:enum :move :wait]]
+   [:args
+    [:map-of {:max 1}
+     [:enum :from :to]
+     [:enum :agent :room]]]])
+
+(def memory-domains
+  {'other-state-other-chunk
+   {:malli
+    [:map {:closed true}
+     ['s state-schema]
+     ['t state-schema]
+     ['o op-schema]
+     ['g [:enum :learn :recover]]
+     ['u [:double {:min -2.0 :max 2.0}]]]}})
+
 (defn- require! [label predicate evidence]
   (when-not predicate
     (throw (ex-info (str "Writ ecosystem pilot failed: " (name label))
@@ -30,6 +57,8 @@
 
 (defn- source-digests []
   {:cognitive-hydraulics (System/getenv "PILOT_COGNITIVE_SPEC_SHA256")
+   :cognitive-hydraulics-memory
+   (System/getenv "PILOT_COGNITIVE_MEMORY_SPEC_SHA256")
    :writ-vs-tdd-expr (System/getenv "PILOT_WRIT_VS_TDD_EXPR_SPEC_SHA256")
    :writ-vs-tdd-stack (System/getenv "PILOT_WRIT_VS_TDD_STACK_SPEC_SHA256")})
 
@@ -50,6 +79,20 @@
                                :min-hypothesis-false 5
                                :min-conclusion-checks 20}}
           :run-options run-options
+          :backend-options backend-options})
+        memory-run
+        (generated/check-laws
+         'hyd.memory-spec
+         {:backend :hegel
+          :target-mode :runtime
+          :laws ['other-state-other-chunk]
+          :domains memory-domains
+          :law-coverage
+          {'other-state-other-chunk {:min-hypothesis-true 50
+                                     :min-hypothesis-false 5
+                                     :min-conclusion-checks 50
+                                     :max-discard-ratio 0.5}}
+          :run-options (assoc run-options :test-cases 200)
           :backend-options backend-options})
         simplify
         (writ-hegel/check-laws
@@ -84,6 +127,23 @@
              :domains priority-domains
              :run-options run-options
              :backend-options backend-options})))
+        memory-control
+        (with-redefs
+         [memory/remember
+          (fn [store chunk]
+            (if (some #(and (= (:op %) (:op chunk))
+                            (= (:goal %) (:goal chunk)))
+                      (:chunks store))
+              store
+              (update store :chunks (fnil conj []) chunk)))]
+         (generated/check-laws
+          'hyd.memory-spec
+          {:backend :hegel
+           :target-mode :runtime
+           :laws ['other-state-other-chunk]
+           :domains memory-domains
+           :run-options (assoc run-options :test-cases 200)
+           :backend-options backend-options}))
         compiler-control
         (let [original stack/compile-expr]
           (with-redefs
@@ -94,8 +154,10 @@
             'stack.core-spec
             {:laws ['running-a-compiled-expression-gives-its-value]
              :run-options run-options})))
-        reports {:priority priority :simplify simplify :compiler compiler}
-        controls {:priority priority-control :compiler compiler-control}]
+        reports {:priority priority :memory memory-run
+                 :simplify simplify :compiler compiler}
+        controls {:priority priority-control :memory memory-control
+                  :compiler compiler-control}]
     (require! :priority-whole-binding-domain
               (= {:shape :binding-map
                   :kind :malli
@@ -109,6 +171,22 @@
                      (= :binding-map (get-in failure [:schema :shape]))
                      (= #{'a 'b 'pa 'pb} (set (keys (:input failure))))))
               priority-control)
+    (require! :memory-whole-binding-domain
+              (= {:shape :binding-map
+                  :kind :malli
+                  :bindings ['s 't 'o 'g 'u]}
+                 (get-in memory-run
+                         [:provenance :domains 'other-state-other-chunk]))
+              (:provenance memory-run))
+    (require! :memory-control-binding-map
+              (let [failure (get-in memory-control [:runs 0 :failure])
+                    input (:input failure)]
+                (and (true? (get-in failure [:schema :valid?]))
+                     (= :binding-map (get-in failure [:schema :shape]))
+                     (= #{'s 't 'o 'g 'u} (set (keys input)))
+                     (not= (get input 's) (get input 't))
+                     (true? (:reproduced? failure))))
+              memory-control)
     (require! :recursive-expression-derived
               (and (= :derived
                       (get-in simplify
