@@ -68,9 +68,9 @@ jobs:
         if: runner.os == 'Linux'
         env:
           # The PPA publishes continuous builds at this stable URL. This digest
-          # was verified against its 2026-12-15 signed noble package index
+          # was verified against its 2026-12-17 signed noble package index
           # (signing fingerprint 3914A6761EC1FF9C8F735BBABB90C586E7196C2B).
-          JANK_DEB_SHA256: 8c7c6dbb804f30cd3dd401ceb47403db1fc010b830107ac5f84917e6e2a4cf66
+          JANK_DEB_SHA256: e969e87a8d24fb7d7b8fe2b36f41e4e4995458586d573a2da1061a5c08584a07
         run: |
           curl -fsSLo "$RUNNER_TEMP/jank.deb" \
             https://ppa.jank-lang.org/pool/main/j/jank/jank_0.1-noble_amd64.deb

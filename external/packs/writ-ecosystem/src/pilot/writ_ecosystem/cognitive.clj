@@ -9,12 +9,19 @@
 
 (def run-options {:test-cases 160 :seed 20260831})
 
-(def priority-domains
-  {:from :writ
-   :overrides
-   {'max-priority-wins
-    {'pa {:malli [:double {:min -20.0 :max 20.0}]}
-     'pb {:malli [:double {:min -20.0 :max 20.0}]}}}})
+(def priority-domains {:from :writ})
+
+(def priority-refinement-domain
+  {:kind :writ-refinement
+   :type 'Prio
+   :base 'Double
+   :generate {:kind :range :min -1000.0 :max 1000.0}})
+
+(def keyword-domain
+  {:kind :keyword
+   :min-size 1
+   :max-size 20
+   :alphabet :portable-identifier})
 
 (def state-schema
   [:map-of {:max 1}
@@ -80,14 +87,14 @@
                         :conclusion-checks]))}))
 
 (defn- priority-domain-summary [report]
-  {:mixed-provenance?
+  {:writ-provenance?
    (= {:shape :bindings
-       :source :mixed
+       :source :writ
        :profile :portable-structural-v1
-       :bindings [{:binding 'a :source :writ :declared-type 'Keyword}
-                  {:binding 'b :source :writ :declared-type 'Keyword}
-                  {:binding 'pa :source :malli}
-                  {:binding 'pb :source :malli}]}
+       :bindings [{:binding 'a :declared-type 'Keyword}
+                  {:binding 'b :declared-type 'Keyword}
+                  {:binding 'pa :declared-type 'Prio}
+                  {:binding 'pb :declared-type 'Prio}]}
       (get-in report [:provenance :domains 'max-priority-wins]))})
 
 (defn- memory-domain-summary [report]
@@ -107,16 +114,28 @@
      :binding-keys-exact? (= (set bindings) (set (keys input)))
      :premise-retained? (boolean (and input (premise? input)))}))
 
-(defn- mixed-control-summary [report]
-  (let [bindings (get-in report [:runs 0 :failure :domain :bindings])]
+(defn- writ-control-summary [report]
+  (let [domain (get-in report [:runs 0 :failure :domain])
+        bindings (:bindings domain)]
     {:derived-evidence?
-     (every? #(= {:source :writ :basis :writ-evaluator}
-                 (select-keys (get bindings %) [:source :basis]))
-             ['a 'b])
-     :override-evidence?
-     (every? #(= {:source :malli :valid? true}
-                 (select-keys (get bindings %) [:source :valid?]))
-             ['pa 'pb])}))
+     (= {:source :writ :basis :writ-evaluator :valid? true}
+        (select-keys domain [:source :basis :valid?]))
+     :binding-evidence?
+     (= {'a {:valid? true :declared-type 'Keyword}
+         'b {:valid? true :declared-type 'Keyword}
+         'pa {:valid? true :declared-type 'Prio}
+         'pb {:valid? true :declared-type 'Prio}}
+        bindings)}))
+
+(defn- require-native-priority-domains! [report]
+  (let [domains (get-in report
+                        [:backend-report :provenance :input-generators
+                         :laws 'max-priority-wins :domains])
+        expected [keyword-domain keyword-domain
+                  priority-refinement-domain priority-refinement-domain]]
+    (require! :priority-native-refinement-domains
+              (= expected domains)
+              {:expected expected :actual domains})))
 
 (defn- semantic-summary [priority memory-run priority-control memory-control]
   {:priority
@@ -129,7 +148,7 @@
                       (fn [input]
                         (and (not= (get input 'a) (get input 'b))
                              (> (get input 'pa) (get input 'pb)))))
-     (mixed-control-summary priority-control))}
+     (writ-control-summary priority-control))}
    :memory
    {:law (merge {:passed? (true? (:ok memory-run))}
                 (coverage-summary memory-run)
@@ -139,7 +158,7 @@
                      #(not= (get % 's) (get % 't)))}})
 
 (defn qualify!
-  "Qualify mixed derived/refined and whole-binding domains under either backend.
+  "Qualify Writ-derived refinement and whole-binding domains under either backend.
   Returns raw reports for diagnostics and an engine-neutral summary for parity."
   [backend]
   (let [priority
@@ -190,6 +209,7 @@
                passed?])]
       (require! label passed? summary))
     (when (= :hegel backend)
+      (require-native-priority-domains! priority)
       (require! :priority-control-replayed
                 (true? (get-in priority-control
                                [:runs 0 :failure :reproduced?]))

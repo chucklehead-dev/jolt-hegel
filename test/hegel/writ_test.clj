@@ -656,6 +656,14 @@
    :laws [{:id id :bindings bindings :logic {:kind logic}
            :evaluate! evaluate!}]})
 
+(defn- law-plan-v3 [id bindings logic types evaluate!]
+  {:writ/law-execution-plan 3
+   :spec 'shop.query-spec
+   :target 'shop.query
+   :types types
+   :laws [{:id id :bindings bindings :logic {:kind logic}
+           :evaluate! evaluate!}]})
+
 (def law-run-options
   {:test-cases 40 :seed 20261216 :database "" :verbosity :quiet})
 
@@ -844,6 +852,182 @@
            (get-in compiled [:provenance :input-generators :laws 'life-law
                              :domains 0 :kind])))
     (is (= 2 (get-in compiled [:provenance :plan-version])))))
+
+(def prio-refinement
+  {:kind :refinement
+   :base 'Double
+   :generate {:kind :range :min -1000.0 :max 1000.0}})
+
+(defn- bounded-priority? [value]
+  (and (double? value)
+       (= value value)
+       (< ##-Inf value ##Inf)
+       (<= -1000.0 value 1000.0)))
+
+(deftest writ-v3-refinement-ranges-derive-finite-native-doubles
+  (let [seen (atom [])
+        plan (law-plan-v3
+              'priority-law
+              [{:name 'pa :type 'Prio} {:name 'pb :type 'Prio}]
+              :unconditional {'Prio prio-refinement}
+              (fn [values]
+                (swap! seen conj values)
+                {:result :pass :path :unconditional}))
+        compiled (writ/law-properties plan {})
+        result (h/run-test! (assoc law-run-options :test-cases 80
+                                   :phases [:generate])
+                            (get-in compiled [:properties 0 :property]))
+        domains (get-in compiled
+                        [:provenance :input-generators :laws
+                         'priority-law :domains])]
+    (is (:passed? result))
+    (is (seq @seen))
+    (is (every? #(every? bounded-priority? %) @seen))
+    (is (= [{:kind :writ-refinement
+             :type 'Prio
+             :base 'Double
+             :generate {:kind :range :min -1000.0 :max 1000.0}}
+            {:kind :writ-refinement
+             :type 'Prio
+             :base 'Double
+             :generate {:kind :range :min -1000.0 :max 1000.0}}]
+           domains))
+    (is (= 3 (get-in compiled [:provenance :plan-version])))
+    (is (not-any? fn? (tree-seq coll? seq (:provenance compiled))))))
+
+(deftest writ-v3-refinements-compose-through-data-and-collections
+  (let [seen (atom [])
+        types {'Prio prio-refinement
+               'Offer {:kind :data :parameters []
+                       :constructors [{:tag :Offer :fields ['Prio]}]}}
+        plan (law-plan-v3
+              'offers-law [{:name 'offers :type '(List Offer)}]
+              :unconditional types
+              (fn [[offers]]
+                (swap! seen conj offers)
+                {:result :pass :path :unconditional}))
+        compiled (writ/law-properties plan {})
+        result (h/run-test! (assoc law-run-options :test-cases 100
+                                   :phases [:generate])
+                            (get-in compiled [:properties 0 :property]))]
+    (is (:passed? result))
+    (is (some seq @seen))
+    (is (every? (fn [offers]
+                  (every? #(and (= :Offer (first %))
+                                (bounded-priority? (second %)))
+                          offers))
+                @seen))
+    (is (= :writ-refinement
+           (get-in compiled
+                   [:provenance :input-generators :laws 'offers-law
+                    :domains 0 :item :constructors 0 :fields 0 :kind])))))
+
+(deftest writ-v3-refinement-overrides-retain-precedence
+  (let [seen-sparse (atom [])
+        seen-whole (atom [])
+        sparse-plan (law-plan-v3
+                     'sparse-priority
+                     [{:name 'n :type 'Int} {:name 'p :type 'Prio}]
+                     :unconditional {'Prio prio-refinement}
+                     (fn [values]
+                       (swap! seen-sparse conj values)
+                       {:result :pass :path :unconditional}))
+        sparse (writ/law-properties
+                sparse-plan
+                {:binding-generators
+                 {'sparse-priority {'p (g/just 7.25)}}})
+        sparse-result (h/run-test! (assoc law-run-options :test-cases 10
+                                          :phases [:generate])
+                                   (get-in sparse [:properties 0 :property]))
+        whole-plan (law-plan-v3
+                    'whole-priority [{:name 'p :type 'Prio}]
+                    :unconditional {'Prio prio-refinement}
+                    (fn [values]
+                      (reset! seen-whole values)
+                      {:result :pass :path :unconditional}))
+        whole (writ/law-properties
+               whole-plan
+               {:input-generators
+                {'whole-priority (g/tuple (g/just 9.5))}})
+        whole-result (h/run-test! (assoc law-run-options :test-cases 1)
+                                  (get-in whole [:properties 0 :property]))]
+    (is (:passed? sparse-result))
+    (is (every? (fn [[n p]] (and (integer? n) (= 7.25 p))) @seen-sparse))
+    (is (= :mixed (get-in sparse [:provenance :input-generators :laws
+                                  'sparse-priority :source])))
+    (is (= :caller (get-in sparse [:provenance :input-generators :laws
+                                   'sparse-priority :domains 1 :source])))
+    (is (:passed? whole-result))
+    (is (= [9.5] @seen-whole))
+    (is (= {:source :caller}
+           (get-in whole [:provenance :input-generators :laws
+                          'whole-priority])))))
+
+(deftest writ-v3-sparse-overrides-identify-an-underived-sibling
+  (let [plan (law-plan-v3
+              'partly-described
+              [{:name 'priority :type 'Prio}
+               {:name 'opaque :type 'Opaque}]
+              :unconditional {'Prio prio-refinement}
+              (constantly {:result :pass :path :unconditional}))
+        error (error-of
+               #(writ/law-properties
+                 plan {:binding-generators
+                       {'partly-described {'priority (g/just 1.0)}}}))]
+    (is (= :missing-binding-generator (:reason (ex-data error))))
+    (is (= 'partly-described (:law (ex-data error))))
+    (is (= 'opaque (:binding (ex-data error))))
+    (is (= 'Opaque (:declared-type (ex-data error))))
+    (is (= :supply-binding-generator (:remedy (ex-data error))))))
+
+(deftest writ-v3-refinement-failures-shrink-inside-the-declared-range
+  (let [plan (law-plan-v3
+              'planted-priority [{:name 'p :type 'Prio}]
+              :unconditional {'Prio prio-refinement}
+              (fn [[p]]
+                (when-not (bounded-priority? p)
+                  (throw (ex-info "invalid refined priority" {})))
+                {:result :fail :path :unconditional}))
+        compiled (writ/law-properties plan {})
+        result (h/run-test! (assoc law-run-options :test-cases 10)
+                            (get-in compiled [:properties 0 :property]))
+        minimized (get-in (-> result :final first :exception ex-data)
+                          [:input 'p])]
+    (is (= :failed (:status result)))
+    (is (bounded-priority? minimized))))
+
+(deftest writ-v3-validates-refinement-descriptors-before-execution
+  (let [valid (:generate prio-refinement)
+        descriptors
+        [{:kind :refinement :base 'Double :generate (dissoc valid :max)}
+         {:kind :refinement :base 'Double
+          :generate (assoc valid :extra true)}
+         {:kind :refinement :base 'Double
+          :generate (assoc valid :kind :elements)}
+         {:kind :refinement :base 'Int :generate valid}
+         {:kind :refinement :base 'Double
+          :generate (assoc valid :min ##NaN)}
+         {:kind :refinement :base 'Double
+          :generate (assoc valid :max ##Inf)}
+         {:kind :refinement :base 'Double
+          :generate {:kind :range :min 2.0 :max 1.0}}
+         (assoc prio-refinement :extra true)]]
+    (doseq [descriptor descriptors]
+      (let [plan (law-plan-v3
+                  'invalid-priority [{:name 'p :type 'Prio}]
+                  :unconditional {'Prio descriptor}
+                  (constantly {:result :pass :path :unconditional}))
+            error (error-of #(writ/law-properties plan {}))]
+        (is (= :invalid-refinement-descriptor
+               (:reason (ex-data error))))
+        (is (= 'Prio (:declared-type (ex-data error))))))
+    (let [plan (law-plan-v2
+                'old-plan [{:name 'p :type 'Prio}]
+                :unconditional {'Prio prio-refinement}
+                (constantly {:result :pass :path :unconditional}))]
+      (is (= :invalid-type-descriptor
+             (-> (error-of #(writ/law-properties plan {}))
+                 ex-data :reason))))))
 
 (deftest writ-v2-data-descriptors-derive-constructor-fields-and-type-arguments
   (let [values (atom [])

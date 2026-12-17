@@ -6,6 +6,9 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+- Compile Writ law-plan v3 finite inclusive `Double` refinement ranges into
+  native Hegel generators, including refinements nested in supported data and
+  collection shapes. Writ remains authoritative for predicate conformance.
 - Let Writ law adapters override individual named binders while native Hegel
   derivation supplies the remaining bindings in declaration order. Sparse and
   whole-input overrides have distinct provenance and cannot target the same
