@@ -1,0 +1,15 @@
+{:paths ["target/migrated-spec" "src"]
+ :mvn/repos {"central" {:url "https://repo.maven.apache.org/maven2/"}}
+ :jolt/min-version "0.8.35"
+ :deps {io.github.chucklehead-dev/jolt-hegel {:local/root "../../.."}
+        io.github.casselc/writ
+        {:git/url "https://github.com/casselc/writ"
+         :git/sha "591ca3877e9297df42bc6dda2e8ad7f6b4e57556"}
+        io.github.yogthos/cognitive-hydraulics
+        {:git/url "https://github.com/yogthos/cognitive-hydraulics"
+         :git/sha "2671974102844812125b843c711431b34fd8fa1d"}
+        io.github.yogthos/writ-vs-tdd
+        {:git/url "https://github.com/yogthos/writ-vs-tdd"
+         :git/sha "9b1de8042829452f030ec7b23c3158ade5b314ab"
+         :deps/root "runs/t7-writ"
+         :exclusions [io.github.jlt-commons/writ]}}}

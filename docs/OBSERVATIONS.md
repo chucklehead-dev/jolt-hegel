@@ -39,9 +39,9 @@ A returned `false` from the property body still means a passing case.
   if `:observations?` is false. Ordinary runs without either option retain
   their existing result shape.
 
-libhegel 0.53.6 also exposes structured engine diagnostics. This is a separate,
-opt-in facility for understanding generation and shrinking rather than proving
-application coverage:
+libhegel 0.53.6 and later also expose structured engine diagnostics. This is a
+separate, opt-in facility for understanding generation and shrinking rather
+than proving application coverage:
 
 ```clojure
 (h/run-test!
@@ -108,7 +108,7 @@ These are case-level observations: a generator retry or discarded draw within
 an eventually valid case does not roll them back. Put final-value coverage
 events after the generator has returned when that is the intended obligation.
 
-libhegel's printed statistics cover **generation-phase** cases. Its C 0.53.6
+libhegel's printed statistics cover **generation-phase** cases. Its C 0.53.6+
 ABI does not expose the native subphase of each returned test case. Therefore:
 
 - An explicitly configured `:phases [:generate]` run has frontend scope

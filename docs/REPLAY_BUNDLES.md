@@ -80,7 +80,7 @@ artifact itself.
 Supply provenance from an independently recorded deployment/property manifest:
 
 - `:hegel-sha`: exact lowercase 40-character source commit SHA;
-- `:libhegel-version`: native version, currently `"0.53.6"`;
+- `:libhegel-version`: native version, currently `"0.53.7"`;
 - `:runtime`: a map requiring `:host` (`:jolt`, `:bb`, `:jvm`, `:jank`, or
   `:clr`), and nonblank `:version`, `:os`, and `:arch` strings;
 - `:property-id` and `:generator-revision`: stable nonblank identifiers;
@@ -195,7 +195,7 @@ To share generated values for engine-free tests, export a
 [materialized corpus](MATERIALIZED_CORPORA.md). Its consumer verifies the
 reviewed digest, provenance and completeness before applying the values.
 
-A bundle whose manifest names 0.51.6 fails the version check on 0.53.6.
+A bundle whose manifest names 0.51.6 fails the version check on 0.53.7.
 Replay it with the recorded deployment or rerun its original property on the
 new engine and export a new bundle. A plain EDN input fixture can be tried
 directly on either deployment. See the [upstream adoption report](UPSTREAM_ADOPTION.md).

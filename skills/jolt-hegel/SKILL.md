@@ -9,8 +9,8 @@ Use jolt-hegel to write property-based and model-based tests on Jolt,
 Babashka, or JVM Clojure. The public API and behavioral contract are shared;
 runtime choice affects installation and native diagnostics, not property code.
 
-The source release is v0.10.0 with libhegel 0.53.6. It supports Jolt 0.8.1+
-(0.8.32 is primary), FFI-capable Babashka 1.13.220+
+Current source uses libhegel 0.53.7. It supports Jolt 0.8.1+
+(0.8.35 is primary), FFI-capable Babashka 1.13.220+
 (1.13.230 is primary), and JVM Clojure on JDK 25+ with babashka.ffi 0.1.3.
 Check the consumer’s Git pin before using APIs documented for development source.
 
@@ -26,7 +26,8 @@ Jolt, an FFI-capable Babashka 1.13.220 or later build, and JVM Clojure.
 
 Use the contents of [references/api.md](references/api.md) to read the relevant
 API sections before writing tests. Check exact signatures, options and result
-paths; do not borrow names or arities from another Hegel binding or test.check.
+paths. Only use test.check names and arities through the explicitly documented
+`hegel.check.generators` compatibility subset.
 For external consumer packs and DX probes, also read
 [references/external-pilots.md](references/external-pilots.md).
 
@@ -58,7 +59,7 @@ dependency when running the installer. The examples use a dedicated consumer
 `:main-opts` so the caller can select the installer or the property runner.
 
 ```bash
-# Jolt 0.8.1+ (0.8.32 is the primary CI release)
+# Jolt 0.8.1+ (0.8.35 is the primary CI release)
 jolt -A:hegel -m hegel.install
 
 # Babashka 1.13.220+ with libffi (on Linux, do not use the -static asset)
@@ -231,6 +232,28 @@ rules. Pools are scoped to one generated case. Draw with
 For a confirmed failure, use `journal/run!` and extract `journal/fixture`.
 For a passing command sequence, use `journal/history!` inside materialization.
 Pass expensive projections as a zero-argument function to `journal/entry!`.
+Use `hegel.writ/history->trace` or `failure->trace` when the consumer needs a
+Writ v1 path for display or corpus exchange. These generic projections are not
+Writ `recorded` graph runs; do not claim graph replay semantics without a
+graph-aware adapter.
+Use `hegel.writ/value-state-machine` with a complete Writ v1 descriptor when a
+value-state graph should drive generated histories. Keep Writ's exhaustive
+pair, final-reachability, and path checks enabled; the returned provenance names
+those deliberate limits.
+For a supported graph, prefer Writ's optional `writ.hegel/explore` facade. It
+owns descriptor selection, executable plan construction, backend loading, and
+the generated-evidence envelope. For a mixed type-state graph, use
+`:operations` to select complete operation groups; inspect provenance for
+omitted operations and never present a partial run as whole-graph coverage.
+The lower-level `state-graph-explorer-plan` plus
+`hegel.writ/type-state-machine` seam remains available to integration authors.
+Never persist its callbacks or rebuild Writ's refinement predicates from
+descriptor source forms. Keep Writ's proof and graph checks authoritative.
+Use Writ's `writ.hegel/check-behavior` when Hegel should generate whole-run
+inputs for a real external implementation. Return a complete Writ trace from
+`:execute`, bracket each candidate with `:setup`/`:teardown`, and treat Writ's
+effectful `:unchecked` replay notes as disclosed limitations rather than graph
+failures.
 Keep a separate
 independent corpus pin when promoting the result. On v0.7.0, use string rule
 IDs in scenario patterns and the declaration’s original key in coverage

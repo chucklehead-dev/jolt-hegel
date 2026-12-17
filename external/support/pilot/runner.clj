@@ -87,9 +87,10 @@
     (println "PASS fresh-process replay, mismatch rejection and value fixture" pack id)
     {:property id :replay :reproduced :mismatch :incompatible :value-fixture :passed}))
 
-(defn main! [pack properties args]
-  (let [[mode output] args
-        manifest (edn/read-string (slurp "../../targets.edn"))
+(defn check-pins!
+  "Check one external pack against the shared runtime and target manifest."
+  [pack]
+  (let [manifest (edn/read-string (slurp "../../targets.edn"))
         target (get-in manifest [:targets pack])
         deps (:deps (edn/read-string (slurp "deps.edn")))
         dependency (some #(when (= (:url target) (:git/url %)) %) (vals deps))]
@@ -99,6 +100,11 @@
                          (= (:libhegel manifest) version/libhegel-version)
                          (= (get-in manifest [:runtime :version]) (System/getProperty "jolt.version")))
               {:kind :pin-mismatch :target target :dependency dependency})
+    target))
+
+(defn main! [pack properties args]
+  (let [[mode output] args
+        target (check-pins! pack)]
     (when-not (and output (#{"run" "replay"} mode))
       (throw (ex-info "Expected: run|replay OUTPUT-DIRECTORY" {:args args})))
     (let [results (mapv #(if (= mode "run") (run-case! pack % output) (replay-case! pack % output)) properties)]

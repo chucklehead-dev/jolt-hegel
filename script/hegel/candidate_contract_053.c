@@ -1,4 +1,4 @@
-/* Candidate-engine contract, compiled against the released 0.53.6 header. */
+/* Candidate-engine contract, compiled against the released 0.53.7 header. */
 #include "hegel.h"
 #include <stdio.h>
 #include <string.h>

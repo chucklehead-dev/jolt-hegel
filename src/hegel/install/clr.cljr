@@ -30,7 +30,11 @@
   (not (System.IO.File/Exists path)))
 
 (defn rename-file! [source target]
-  (System.IO.File/Move source target)
+  ;; The cache action may restore a verified artifact from the preceding
+  ;; libhegel release. Publish the already checksum-verified staging file over
+  ;; that target without deleting the target first, so a failed move leaves
+  ;; the prior artifact intact.
+  (System.IO.File/Move source target true)
   (and (System.IO.File/Exists target)
        (not (System.IO.File/Exists source))))
 

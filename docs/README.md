@@ -9,6 +9,7 @@ first property. The references below are grouped by the task they support.
 | --- | --- |
 | Set up Jolt, Babashka, or JVM Clojure | [Installation and native packaging](INSTALLATION.md) |
 | Find a generator, option, or integration entry point | [API reference](../skills/jolt-hegel/references/api.md) |
+| Port application-owned test.check-style generators | [test.check-style generators](TEST_CHECK_GENERATORS.md) |
 | Express a parser grammar as Clojure data | [Grammars](GRAMMARS.md) |
 | Require generated behavior to occur | [Observations and coverage](OBSERVATIONS.md) |
 | Test a command model and retain useful evidence | [Stateful evidence](STATEFUL_EVIDENCE.md) |
@@ -51,6 +52,7 @@ guides: [libhegel 0.36](LIBHEGEL-036-MIGRATION.md) and
 | Bounded dev-only type-checking experiment | [Typed Clojure](TYPED_CLOJURE.md) |
 | Release procedure and version pins | [Releasing](RELEASING.md) |
 | External consumer and DX studies | [External pilots](../external/README.md) |
+| Writ evidence and graph-exploration boundary | [Writ integration](WRIT_INTEGRATION.md) |
 
 The [changelog](../CHANGELOG.md) is the release-by-release record. The
 [Agent Skill](../skills/jolt-hegel/SKILL.md) provides a compact workflow for

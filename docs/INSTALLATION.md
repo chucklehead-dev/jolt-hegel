@@ -1,6 +1,6 @@
 # Installation and native packaging
 
-jolt-hegel current source uses libhegel 0.53.6. The installer selects the upstream asset for
+jolt-hegel current source uses libhegel 0.53.7. The installer selects the upstream asset for
 the current platform, verifies its pinned SHA-256 digest, and caches it. The
 supported CI matrix covers Linux x86_64, Windows x86_64, and macOS arm64.
 Upstream also publishes Linux arm64 and Windows arm64 libraries, but those are
@@ -8,7 +8,9 @@ outside the supported matrix.
 
 ## Add the dependency
 
-Use a full Git commit rather than a moving branch. This example pins v0.10.0:
+Use a full Git commit rather than a moving branch. This example pins the
+published v0.10.0 release, which installs its own libhegel 0.53.6 dependency;
+current development source installs 0.53.7:
 
 ```clojure
 {:aliases
@@ -43,7 +45,9 @@ therefore add `org.babashka/ffi` and the native-access option themselves.
 
 ### Jolt
 
-Jolt 0.8.1 or later is supported; 0.8.32 is the primary CI target.
+Jolt 0.8.1 or later is supported; 0.8.35 is the primary CI target. Jolt 0.8.35
+also fixes a garbage-collector card-marking defect that could surface as an
+intermittent invalid memory reference in long, allocation-heavy property suites.
 
 ```bash
 jolt -A:hegel -m hegel.install

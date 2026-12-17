@@ -31,6 +31,16 @@
                binding
                catch-forms)))
 
+(defn throwable?
+  "True when `value` is a throwable value on the active host.
+
+  jank currently exposes exceptions through `ex-data` rather than a distinct
+  public throwable class, so that host recognizes returned `ex-info` values."
+  [value]
+  #?(:cljr (instance? System.Exception value)
+     :jank (some? (ex-data value))
+     :default (instance? Throwable value)))
+
 (defn getenv [name]
   #?(:cljr (System.Environment/GetEnvironmentVariable name)
      :jank (jank-host/getenv name)

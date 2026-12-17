@@ -27,6 +27,8 @@
    {:id :temporal-precision :suite :generators :description "temporal precision compatibility" :entrypoint 'hegel.suites.generators/temporal-precision-contract}
    {:id :grammar-dsl :suite :generators :description "Clojure grammar DSL" :entrypoint 'hegel.suites.generators/grammar-contract}
    {:id :generator-cleanup :suite :generators :description "generator cleanup exception precedence" :entrypoint 'hegel.suites.generators/generator-cleanup-contract}
+   {:id :test-check-generator-facade :suite :generators :description "test.check generator source-compatibility facade" :entrypoint 'hegel.suites.generators/test-check-generator-facade}
+   {:id :test-check-portable-programs :suite :generators :description "test.check-style portable generated programs" :entrypoint 'hegel.suites.generators/test-check-portable-programs}
    {:id :sequence-generators :suite :generators :description "permutations subsequences and samples" :entrypoint 'hegel.suites.generators/sequence-generators-contract}
    {:id :big-integer :suite :generators :description "arbitrary-width integer domains and ownership" :entrypoint 'hegel.suites.generators/big-integer-contract}
    {:id :float32 :suite :generators :description "native float32 domains and exact bounds" :entrypoint 'hegel.suites.generators/float32-contract}
@@ -57,6 +59,7 @@
    {:id :trace-rules :suite :trace-history :description "bounded semantic trace rules" :entrypoint 'hegel.suites.trace-history/semantic-trace-rules}
    {:id :linearizability :suite :trace-history :description "bounded linearizability" :entrypoint 'hegel.suites.trace-history/bounded-linearizability}
    {:id :history-budget :suite :trace-history :description "bounded linearizability search budget" :entrypoint 'hegel.suites.trace-history/history-budget-contract}
+   {:id :writ-trace-projection :suite :trace-history :description "Writ integration contracts" :entrypoint 'hegel.suites.trace-history/writ-trace-projection}
    {:id :event-contract :suite :trace-history :description "trace/history event domain characterization" :entrypoint 'hegel.suites.trace-history/event-contract-characterization}
    {:id :canonical-events :suite :trace-history :description "canonical operation-event profile" :entrypoint 'hegel.suites.trace-history/canonical-event-contract}
    {:id :joinpoint-manifest :suite :trace-history :description "pure compiler join-point manifest contract" :entrypoint 'hegel.suites.trace-history/joinpoint-manifest-contract}

@@ -1,9 +1,27 @@
 {:format :hegel/external-pilot
  :version 1
- :runtime {:host :jolt :version "v0.8.32" :platforms [:linux-amd64 :darwin-arm64]}
- :libhegel "0.53.6"
+ :runtime {:host :jolt :version "v0.8.35" :platforms [:linux-amd64 :darwin-arm64]}
+ :libhegel "0.53.7"
  :targets
- {:instaparse {:url "https://github.com/jlt-commons/instaparse"
+ {:eql {:url "https://github.com/edn-query-language/eql"
+        :sha "bf9dd1d4891de3a1df506c32fff0c3db5f2ee606"}
+  :regal {:url "https://github.com/lambdaisland/regal"
+          :sha "32db4c66a04f6e4636afb8658232f57b0d63778d"}
+  :instaparse {:url "https://github.com/jlt-commons/instaparse"
               :sha "6105ad194ab5f52c255fe475fb20c59f0dde64e9"}
   :yyjson {:url "https://github.com/jlt-commons/yyjson-jolt"
-           :sha "e9562890a5f74b1cfd8added087860e7533df605"}}}
+           :sha "e9562890a5f74b1cfd8added087860e7533df605"}
+  :relatum {:url "https://github.com/yogthos/relatum"
+            :sha "123c13584a0e65eb5fcc8bb7e9d18eb0713f3c81"}
+  :newsroom {:url "https://github.com/yogthos/newsroom"
+             :sha "df9e40da56edfa36fd88b96b350ace3e7e198aab"}
+  :writ {:url "https://github.com/casselc/writ"
+         :sha "591ca3877e9297df42bc6dda2e8ad7f6b4e57556"}
+  :writ-facade {:url "https://github.com/casselc/writ"
+                :sha "591ca3877e9297df42bc6dda2e8ad7f6b4e57556"}
+  :cognitive-hydraulics
+  {:url "https://github.com/yogthos/cognitive-hydraulics"
+   :sha "2671974102844812125b843c711431b34fd8fa1d"}
+  :writ-vs-tdd
+  {:url "https://github.com/yogthos/writ-vs-tdd"
+   :sha "9b1de8042829452f030ec7b23c3158ade5b314ab"}}}

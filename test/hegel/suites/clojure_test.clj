@@ -2,12 +2,32 @@
   "clojure.test integration contract scenario, loaded only when selected."
   (:require [clojure.string :as str]
             [clojure.test :as t]
+            [hegel.check.clojure-test :as check-ct]
+            [hegel.check.generators :as check-gen]
+            [hegel.check.properties :as check-prop]
             [hegel.clojure-test :as ht]
             [hegel.core :as h]
             [hegel.ffi :as hffi]
             [hegel.generator :as g]
             [hegel.host :as host]
             [hegel.test-support :as support]))
+
+(check-ct/defspec callable-check-spec 12
+  (check-prop/for-all [x (check-gen/choose 0 10)]
+    (<= 0 x 10)))
+
+(check-ct/defspec callable-failing-check-spec 12
+  (check-prop/for-all [x (check-gen/choose 0 10)]
+    (< x 0)))
+
+(check-ct/defspec callable-throwing-check-spec 12
+  (check-prop/for-all [x (check-gen/choose 0 10)]
+    (throw (ex-info "callable predicate failed" {:value x}))))
+
+;; These two are deliberate controls invoked below. Do not let a broad
+;; clojure.test namespace scan treat them as ordinary suite failures.
+(alter-meta! #'callable-failing-check-spec dissoc :test)
+(alter-meta! #'callable-throwing-check-spec dissoc :test)
 
 (t/deftest embedded-hegel-property
   (ht/with {:test-cases 20
@@ -18,6 +38,39 @@
     (t/is (= xs (vec xs)))))
 
 (defn clojure-test-integration [context]
+  (let [direct (callable-check-spec 7 :seed 20260905)
+        events (atom [])]
+    (with-redefs [t/report #(swap! events conj %)]
+      (t/test-var #'callable-check-spec))
+    (support/check!
+     context "test.check-style defspec remains callable and reports one assertion"
+     (and (:pass? direct)
+          (= 7 (:num-tests direct))
+          (= 20260905 (:seed direct))
+          (= [:pass]
+             (into []
+                   (comp (map :type) (filter #{:pass :fail :error}))
+                   @events)))))
+  (let [false-result (callable-failing-check-spec 12 :seed 20260908)
+        thrown-result (callable-throwing-check-spec 12 :seed 20260909)
+        false-events (atom [])
+        thrown-events (atom [])]
+    (with-redefs [t/report #(swap! false-events conj %)]
+      (check-ct/assert-check false-result))
+    (with-redefs [t/report #(swap! thrown-events conj %)]
+      (check-ct/assert-check thrown-result))
+    (support/check!
+     context "failing callable defspecs report one minimized assertion with cause evidence"
+     (and (= [0] (get-in false-result [:shrunk :smallest]))
+          (= [:fail]
+             (into [] (comp (map :type) (filter #{:pass :fail :error}))
+                   @false-events))
+          (= [0] (get-in thrown-result [:shrunk :smallest]))
+          (= "callable predicate failed" (ex-message (:result thrown-result)))
+          (= {:value 0} (ex-data (:result thrown-result)))
+          (= [:fail]
+             (into [] (comp (map :type) (filter #{:pass :fail :error}))
+                   @thrown-events)))))
   (let [events (atom [])]
     (with-redefs [t/report #(swap! events conj %)]
       (t/test-var #'embedded-hegel-property))

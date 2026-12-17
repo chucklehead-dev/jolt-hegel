@@ -32,7 +32,12 @@
                   (= "0.0.0-stale" (:loaded-version (ex-data error)))
                   (= version/jolt-hegel-version
                      (:source-version (ex-data error)))
-                  (str/includes? (ex-message error) "JOLT_CACHE_DIR"))))
+                  (str/includes? (ex-message error) "JOLT_CACHE_DIR")))
+      (let [shutdowns (atom 0)]
+        (with-redefs [clojure.core/shutdown-agents #(swap! shutdowns inc)]
+          (with-out-str (install/-main "version")))
+        (support/check! context "installer CLI shuts down Jolt agent threads"
+                        (= 1 @shutdowns))))
     (support/check! context "installer skips Jolt-only source identity checks on this host"
            (= "0.0.0-stale"
               (with-redefs [version/jolt-hegel-version "0.0.0-stale"]

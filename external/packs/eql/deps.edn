@@ -1,0 +1,9 @@
+{:paths ["target/patched-source" "src" "../../support"]
+ :mvn/repos {"central" {:url "https://repo.maven.apache.org/maven2/"}}
+ :jolt/min-version "0.8.35"
+ :deps {io.github.chucklehead-dev/jolt-hegel {:local/root "../../.."}
+        edn-query-language/eql
+        {:git/url "https://github.com/edn-query-language/eql"
+         :git/sha "bf9dd1d4891de3a1df506c32fff0c3db5f2ee606"}
+        org.clojure/spec.alpha {:mvn/version "0.5.238"}
+        org.clojure/core.specs.alpha {:mvn/version "0.4.74"}}}

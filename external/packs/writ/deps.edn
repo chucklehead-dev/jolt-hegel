@@ -1,0 +1,15 @@
+{:paths ["target/migrated-spec" "src" "../../support"]
+ :mvn/repos {"central" {:url "https://repo.maven.apache.org/maven2/"}}
+ :jolt/min-version "0.8.35"
+ :deps {io.github.chucklehead-dev/jolt-hegel {:local/root "../../.."}
+        metosin/malli {:mvn/version "0.20.4"}
+        io.github.casselc/writ
+        {:git/url "https://github.com/casselc/writ"
+         :git/sha "591ca3877e9297df42bc6dda2e8ad7f6b4e57556"}
+        io.github.jlt-commons/ensemble
+        {:git/url "https://github.com/jlt-commons/ensemble"
+         :git/sha "21b9a72f70d7675ca2e6aab1623d3db10bd45a74"}}
+ :aliases
+ {:jvm-malli-check
+  {:extra-deps {org.clojure/clojure {:mvn/version "1.12.7"}}
+   :main-opts ["-m" "pilot.writ.malli-test-check"]}}}

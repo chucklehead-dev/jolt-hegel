@@ -6,7 +6,8 @@
             [hegel.generator :as g]
             [hegel.native :as native]
             [hegel.report :as report]
-            [hegel.stateful :as hs]))
+            [hegel.stateful :as hs]
+            [hegel.transducer-program-smoke :as transducer-smoke]))
 
 ;; Bounded evidence for the deliberately failing control below: only the
 ;; final shrunk value is kept, never the full Hegel result or exception.
@@ -117,6 +118,12 @@
                     (native/join-path "/tmp/jolt-hegel" "")))
     (throw (ex-info "jank portable path contract failed" {})))
   (println "PASS shared portable path contract")
+  (let [report (transducer-smoke/qualify!)]
+    (when-not (and (transducer-smoke/passed? report)
+                   (transducer-smoke/control-detected? report))
+      (throw (ex-info "jank portable transducer program smoke failed"
+                      report)))
+    (println "PASS portable generated transducer programs and planted control"))
   (let [seen (atom [])
         result (h/run-test!
                 {:test-cases 10

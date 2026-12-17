@@ -1,6 +1,7 @@
 .hegel-lib/
 .jolt/
 .cpcache/
+.writ-cache/
 .clj-kondo/.cache/
 dist/
 target/

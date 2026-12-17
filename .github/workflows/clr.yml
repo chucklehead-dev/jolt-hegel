@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/clr.yml'
+      - '.github/actions/cache-libhegel/**'
       - 'bb.edn'
       - 'clr/**'
       - 'resources/hegel/abi.edn'

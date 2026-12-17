@@ -7,9 +7,17 @@ on:
       - 'src/**'
       - 'resources/**'
       - 'deps.edn'
+      - '.github/actions/cache-libhegel/**'
       - '.github/actions/setup-jolt/**'
       - '.github/workflows/external-pilots.yml'
   workflow_dispatch:
+    inputs:
+      pack:
+        description: External pack to run
+        required: false
+        default: all
+        type: choice
+        options: [all, eql, regal, instaparse, yyjson, relatum, writ, writ-facade, writ-ecosystem, newsroom]
 permissions:
   contents: read
 concurrency:
@@ -27,11 +35,11 @@ jobs:
       matrix:
         include:
           - os: ubuntu-24.04
-            asset: jolt-v0.8.32-x86_64-linux.tar.gz
-            sha256: 947c850f1b8ba3a6b15da8f9584f411729107f30c190738193897289d22bca21
+            asset: jolt-v0.8.35-x86_64-linux.tar.gz
+            sha256: 774b9df94720c9949cd8c3a4587c620b8d18098df4c29ff9a61dbb41f49e620f
           - os: macos-26
-            asset: jolt-v0.8.32-aarch64-macos.tar.gz
-            sha256: 97cc4227b6fe2b61a6f6fb0bb3e39d75baf0d2473f411ead00d87d9244cd09e5
+            asset: jolt-v0.8.35-aarch64-macos.tar.gz
+            sha256: d451ed3738211fd3c03f8cf1cdbf20eaa6d5b6779ec39b6adfc023dc04807b41
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -39,16 +47,20 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/cache-maven
         with:
-          lane: external-pilots
+          lane: external-pilots-${{ inputs.pack || 'all' }}
+      - uses: ./.github/actions/cache-git-deps
+        with:
+          lane: external-pilots-${{ inputs.pack || 'all' }}
       - uses: ./.github/actions/cache-libhegel
       - uses: ./.github/actions/setup-jolt
         with:
-          version: '0.8.32'
+          version: '0.8.35'
           asset: ${{ matrix.asset }}
           sha256: ${{ matrix.sha256 }}
       - uses: DeLaGuardo/setup-clojure@13.7.0
         with:
           clj-kondo: latest
+          cli: latest
       - name: Lint maintained pack sources
         run: clj-kondo --fail-level warning --lint external/packs external/support external/test
       - name: Acquire verified Hegel library
@@ -60,11 +72,50 @@ jobs:
           PILOT_REVISION: runner-controls
         run: jolt ../../test/pilot/runner_test.clj "$(mktemp -d)"
       - name: Run properties, broken controls and fresh-process replay
-        run: python3 script/check-external-pilots.py
+        run: python3 script/check-external-pilots.py --pack "${{ inputs.pack || 'all' }}"
+      - name: Stress Writ's former GC-fault path with heap verification
+        if: matrix.os == 'ubuntu-24.04' && (inputs.pack == '' || inputs.pack == 'all' || inputs.pack == 'writ-facade')
+        env:
+          JOLT_CHECK_HEAP: '1'
+        run: >-
+          python3 script/check-external-pilots.py --pack writ-facade
+          --output target/external-pilot-heap
+      - name: Compare Writ rewrite semantics with JVM test.check
+        if: matrix.os == 'ubuntu-24.04' && (inputs.pack == '' || inputs.pack == 'all' || inputs.pack == 'writ-facade')
+        working-directory: external/packs/writ-facade
+        env:
+          WRIT_PROPERTY_BACKEND: test-check
+        run: >-
+          clojure -M -m pilot.writ-facade-jvm
+          ../../../target/external-pilot/writ-facade/writ-facade.edn
+          ../../../target/external-pilot/writ-facade/dual-engine.edn
+      - name: Qualify the Malli Writ law with test.check on the JVM
+        if: matrix.os == 'ubuntu-24.04' && (inputs.pack == '' || inputs.pack == 'all' || inputs.pack == 'writ')
+        working-directory: external/packs/writ
+        run: clojure -M:jvm-malli-check
+      - name: Qualify the Relatum Writ law with test.check on the JVM
+        if: matrix.os == 'ubuntu-24.04' && (inputs.pack == '' || inputs.pack == 'all' || inputs.pack == 'relatum')
+        working-directory: external/packs/relatum
+        run: clojure -M:jvm-malli-check
+      - name: Surface bounded pilot diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r log; do
+            message=$(tail -c 3000 "$log" | tr '\n' ' ' | sed 's/%/%25/g; s/\r/%0D/g; s/\n/%0A/g')
+            echo "::error title=$log::$message"
+          done < <(
+            for directory in target/external-pilot target/external-pilot-heap; do
+              test ! -d "$directory" || find "$directory" -type f -name '*.log' -print
+            done | sort
+          )
       - name: Preserve execution and replay evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: external-pilot-${{ matrix.os }}
-          path: target/external-pilot/
+          path: |
+            target/external-pilot/
+            target/external-pilot-heap/
           if-no-files-found: warn

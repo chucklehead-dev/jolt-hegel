@@ -23,15 +23,17 @@ to enumerate.
 
 | Host | Status |
 | --- | --- |
-| Jolt 0.8.1+ | Supported. Jolt 0.8.32 is the primary CI target on Linux x86_64, Windows x86_64, and macOS arm64. |
+| Jolt 0.8.1+ | Supported. Jolt 0.8.35 is the primary CI target on Linux x86_64, Windows x86_64, and macOS arm64. |
 | FFI-capable Babashka 1.13.220+ | Supported on the same platform matrix. Linux `-static` builds do not include the required FFI support. |
 | JVM Clojure on JDK 25+ | Supported on the same platform matrix. |
 | jank | Experimental on Linux x86_64 and macOS arm64. |
 | ClojureCLR 1.12.6 on .NET 8 | Experimental on Linux, Windows, and macOS. |
 
-The supported hosts call the same libhegel 0.53.6 C ABI through `jolt.ffi` or
-`babashka.ffi`. The experimental ports reuse the shared implementation, but
-their focused CI suites are not yet the supported release contract.
+Current source calls the libhegel 0.53.7 C ABI through `jolt.ffi` or
+`babashka.ffi`. The published v0.10.0 pin below targets libhegel 0.53.6; use
+the matching installer from whichever source revision you select. The
+experimental ports reuse the shared implementation, but their focused CI
+suites are not yet the supported release contract.
 
 ## Install
 
@@ -111,6 +113,12 @@ Here the chunks always concatenate to the payload, and both the bytes and the
 delivery boundaries can shrink. See the [API reference](skills/jolt-hegel/references/api.md)
 for generators, options, custom runners, Malli integration, and run settings.
 
+Existing application-owned generator libraries can instead use the
+[`hegel.check.generators`](docs/TEST_CHECK_GENERATORS.md) compatibility subset.
+Common test.check composition syntax then produces native Hegel generators;
+the same guide covers shared `for-all` property definitions and states the
+size, retry, distribution, runner, and shrinking differences.
+
 ## Keep useful failure evidence
 
 Every result includes its seed. Rerunning with the same seed, engine, property,
@@ -170,6 +178,9 @@ and is not silently enabled by this API.
 - [Malli integration](skills/jolt-hegel/references/api.md#optional-malli-adapter)
   derives Hegel generators for a bounded schema subset when the consumer
   already depends on Malli.
+- [Writ integration](skills/jolt-hegel/references/api.md#writ-integration)
+  turns stateful evidence into portable Writ paths and explores value-state or
+  type-state graphs through versioned, Writ-owned semantics.
 - [Structured counterexamples](docs/COUNTEREXAMPLES.md) control retained labels,
   rendering, redaction, and evidence bounds.
 

@@ -6,6 +6,87 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+- Adopt Jolt 0.8.35 as the primary runtime. Its collector fix removes an
+  intermittent invalid-memory-reference failure observed in allocation-heavy
+  Writ qualification, and a focused pilot now runs with `JOLT_CHECK_HEAP=1`.
+- Upgrade to libhegel 0.53.7, retaining the unchanged 0.53.6 C ABI while
+  qualifying improved disjoint-range integer shrinking, fewer redundant shrink
+  executions, and more efficient, UTC-date-stable observation-file output.
+- Let ClojureCLR safely replace an older checksum-verified native cache entry,
+  and scope CI fallback caches to one libhegel ABI/version so upgrades do not
+  restore an unusable previous engine before downloading the current asset.
+- Add `hegel.check.results/Result` with first-failure and minimized
+  `:result-data` projections, including exception evidence.
+- Qualify Writ's new property-backend seam without rewriting its source. Its
+  real rule, ground-term, and model checks run under both JVM test.check and
+  Jolt/Hegel, and both engines detect and semantically minimize a planted bad
+  count rule to `1` versus `0`.
+- Add bounded portable `keyword`, `keyword-ns`, `symbol`, and `symbol-ns`
+  generators to the test.check-style façade.
+- Qualify EQL's real recursive query generator, query spec, and parameterized
+  query/AST normalization law through the façade with explicit portable EDN
+  bounds and a parameter-loss control.
+- Preserve generated arguments and original causes when test.check-style
+  properties throw, and treat returned throwable values as failures rather
+  than truthy passes.
+- Add `hegel.check.generators`, a documented source-compatible subset of the
+  test.check generator vocabulary backed by native Hegel generation and
+  shrinking. Common dependent, collection, weighted, filtered, and recursive
+  composition is supported without adding test.check as a runtime dependency;
+  size-sensitive and engine-internal operations remain explicit boundaries.
+- Carry test.check's deprecated positive/negative integer aliases with explicit
+  fixed domains, and qualify them with portable generated transducer programs
+  compared across sequence, `sequence`, `eduction`, `transduce`, and `into`
+  execution (direct sequence semantics, `transduce`, and `into` on jank, whose
+  `sequence` remains a stub and which currently lacks `eduction`).
+- Extend the façade with test.check's Latin-1 `char` domain and interactive
+  `sample`/`generate` helpers. A pinned Regal pilot runs the upstream generator
+  source through the façade and qualifies matching, boundary coverage,
+  shrinking, and replay against Regal's independent regex compiler.
+- Add `hegel.check.properties/for-all*` and `for-all` so application-owned
+  test.check-style property definitions can produce native Hegel properties
+  with minimized argument evidence, without claiming runner or rose-tree
+  compatibility.
+- Add a conservative `hegel.check/quick-check` adapter with numeric seeds,
+  completed-case counts, original and minimized argument evidence, and the full
+  native result. Size, reporter, RNG, and rose-tree semantics remain explicit
+  unsupported boundaries.
+- Add callable `hegel.check.clojure-test/defspec` integration. Declared specs
+  are ordinary clojure.test vars and can be invoked with a bounded case count
+  and seed for source-derived ecosystem qualification.
+- Add a pinned JVM persistent-sorted-set pilot that mechanically adapts the
+  upstream invariant namespace through the three façade requires, prepares its
+  Java implementation, runs selected deterministic specs, and qualifies
+  original/minimized evidence with a replayed remove-as-add control.
+- Qualify `quick-check` against Writ's pinned, unchanged rewrite rule,
+  ground-term, and model checks through Writ's own backend selector. A fresh
+  Hegel process must reproduce the same-seed semantic report.
+- Keep event and stateful ratio coverage usable on jank without depending on
+  its currently unimplemented `clojure.core/rationalize` stub.
+- Qualify the Writ law seam against pinned Cognitive Hydraulics and writ-vs-tdd
+  source specs. The pilots exercise implication non-vacuity, recursive tagged
+  expressions, and compiler/evaluator composition, with planted defects and
+  fresh-process requalification.
+- Derive direct, same-instantiation recursive Writ data constructors as native
+  Hegel recursive generators. Parameter-changing, nested, and mutual recursion
+  still require an explicit whole-input generator.
+- Project successful stateful histories and confirmed failure journals into
+  dependency-free Writ v1 path data with `hegel.writ`. The generic projection
+  retains caller-projected command evidence but deliberately does not claim
+  Writ `recorded` graph replay semantics.
+- Compile Writ v1 value-state descriptors into ordinary Hegel state machines
+  with `hegel.writ/value-state-machine`. The dependency-free adapter validates
+  the envelope before resolving its operation, checks explicit transitions and
+  default keeps, records bounded outcome-only journals, and reports exactly
+  which exhaustive and structural Writ semantics remain unchecked.
+- Explore supported Writ type-state graphs with
+  `hegel.writ/type-state-machine` and Writ's ephemeral
+  `state-graph-explorer-plan`. Writ retains refinement classification, target
+  resolution, edge-local landing checks, and structured target failures;
+  jolt-hegel supplies generated sequences, shrinking, replay, coverage, and
+  outcome-only journals. The pinned Writ/Jolt 0.8.35 pilot qualifies both graph
+  adapters against planted transition defects.
+
 ## [0.10.0] - 2026-12-15
 
 - Upgrade the native engine to libhegel 0.53.6 and audit all 243 exported

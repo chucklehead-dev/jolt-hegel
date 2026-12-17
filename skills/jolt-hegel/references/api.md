@@ -6,6 +6,7 @@
 - [Choose an integration](#choose-an-integration)
 - [`clojure.test` property template](#clojuretest-property-template)
 - [Custom-runner property template](#custom-runner-property-template)
+- [test.check-style compatibility](#testcheck-style-compatibility)
 - [Generators](#generators)
   - [Grammar strings](#grammar-strings)
   - [Optional Malli adapter](#optional-malli-adapter)
@@ -13,6 +14,7 @@
 - [Core controls](#core-controls)
 - [Observations and coverage](#observations-and-coverage)
 - [Stateful testing](#stateful-testing)
+  - [Writ integration](#writ-integration)
 - [Semantic trace rules](#semantic-trace-rules)
 - [Canonical event profile](#canonical-event-profile)
 - [Bounded linearizability](#bounded-linearizability)
@@ -52,7 +54,7 @@ unavailable; a source-only test can conceal missing packaging.
 
 | Host | Status and current evidence |
 | --- | --- |
-| Jolt 0.8.1+ on current `main` | Jolt 0.8.32 is primary on Linux x86_64, Windows x86_64, and macOS arm64; Jolt 0.8.1 retains a full Linux minimum lane |
+| Jolt 0.8.1+ on current `main` | Jolt 0.8.35 is primary on Linux x86_64, Windows x86_64, and macOS arm64; Jolt 0.8.1 retains a full Linux minimum lane |
 | FFI-capable Babashka 1.13.220+ | Supported on the same three-OS native-image matrix; Linux `-static` assets are excluded |
 | JVM Clojure on JDK 25+ | Supported on the same matrix with JDK 25 primary and a Linux JDK 25 minimum gate |
 | jank | Experimental focused Linux and macOS suites; see `docs/JANK.md` |
@@ -133,6 +135,36 @@ engine errors still throw. `hegel.report/run!` counts both failed results and
 thrown run errors, then continues the suite. `counting-runner` accepts a
 `:reporter` function for structured `:pass`, `:fail`, and `:error` events; its
 default reporter prints to stdout. It never calls `System/exit`.
+
+## test.check-style compatibility
+
+`hegel.check.generators` implements a documented source-compatible subset of
+`clojure.test.check.generators`. Use it when an application owns its generator
+namespace and wants familiar `gen/let`, `choose`, collection, weighted, or
+recursive composition to produce native Hegel generators. It does not convert
+test.check `Generator` records and does not promise identical size,
+distribution, retry, or rose-tree shrinking behavior. Read
+[`docs/TEST_CHECK_GENERATORS.md`](../../../docs/TEST_CHECK_GENERATORS.md) before
+porting code that uses `sized`, `resize`, `scale`, custom retry counts, or
+test.check internals. The deprecated `pos-int`, `neg-int`, `s-pos-int`, and
+`s-neg-int` names are available with documented fixed domains because Clojure
+core and established generator libraries still use them. The Latin-1 `char`
+domain and interactive `sample` and one-argument `generate` helpers are also
+available; explicit test.check size/seed generation is rejected because it
+cannot preserve Hegel's exploration and replay semantics.
+
+`hegel.check.properties/for-all*` and `for-all` build native Hegel properties
+from independent façade generators. False and nil results retain their
+generated argument vector as failure evidence; thrown exceptions propagate
+with their caller-owned identity. These constructors do not imply test.check
+RNG, size, or rose-tree compatibility. `hegel.check/quick-check` provides the
+portable runner projection: verdict, numeric seed, completed cases, original
+and minimized arguments when captured, and the full result at `:hegel/result`.
+It accepts only `:seed`; test.check size and reporter options are rejected.
+`hegel.check.clojure-test/defspec` creates a normal clojure.test test var and a
+callable function supporting `()`, or `(num-tests & quick-check-options)`, so
+large upstream specs can be qualified with bounded counts without rewriting
+their property bodies.
 
 ## Generators
 
@@ -632,6 +664,197 @@ first.
 `:hegel.stateful/trace`, and the stable origin names the failing rule or
 invariant. Invalid state-machine declarations are setup errors: they abort the
 run immediately instead of becoming counterexamples to shrink.
+
+### Writ integration
+
+`hegel.writ` projects a validated successful stateful history, or a confirmed
+failure journal, into Writ's version-1 trace data without making Writ a runtime
+dependency:
+
+```clojure
+(require '[hegel.writ :as hw])
+
+(hw/history->trace history {:meta {:target 'shop}})
+(hw/failure->trace failure)
+```
+
+The result has `:kind :path` or `:kind :counterexample`. Each Writ step retains
+the complete bounded, caller-projected journal event as its value. It is
+redacted only when the journal was given an explicit redactor. Ordinary qualified
+rule IDs become step symbols; use `:rule->step` when an ID is not readable EDN.
+Mappings must return distinct symbols. `:meta` adds application provenance but
+cannot replace the adapter's `:source`, `:kind`, history, or failure origin.
+
+This is deliberately not a Writ `recorded` fixture. A generic journal does not
+know the input, passed value, or terminal outcome semantics of a particular
+Writ behavior graph. Use the projection for display, corpus exchange, and
+regression evidence; graph-aware replay belongs in a later graph compiler.
+Consumers that already supply Writ can call `writ.trace/valid!` on the result.
+
+`value-state-machine` consumes the complete version-1 descriptor envelope and
+adds no Writ dependency:
+
+```clojure
+(let [{:keys [machine provenance]}
+      (hw/value-state-machine
+       (writ.spec/graph-descriptors 'screens.core-spec)
+       {:graph 'screens
+        :resolve-operation
+        (fn [{:keys [target name]}]
+          (requiring-resolve (symbol (str target) (str name))))})]
+  (hs/run! machine))
+```
+
+The resolver runs exactly once after descriptor validation. The machine has one
+stable rule per event and checks the explicit transition, or the current state
+when Writ's `:default-transition` is `:keep`. Mismatches and target throws have
+distinct stable origins. When wrapped in `journal/run!` or `history!`, rules
+record only `:matched`, `:mismatch`, or `:threw`; raw states and events are not
+automatically serialized. `:provenance :rule-events` maps rule IDs back to
+events.
+
+This is generated-history evidence. `:provenance :not-checked` explicitly names
+exhaustive state/event pairs, final reachability, and path constraints; Writ's
+own check remains authoritative for those semantics.
+
+For the supported type-state subset, Writ supplies the executable semantics:
+
+```clojure
+(let [plan (writ.spec/state-graph-explorer-plan
+            'counter.core-spec {:target 'counter.core})
+      {:keys [machine run-options provenance]}
+      (hw/type-state-machine plan)]
+  (h/run-test! (merge property-options run-options)
+               (fn [_] (hs/run! machine))))
+```
+
+The plan is ephemeral: do not serialize its callbacks. Writ evaluates and
+validates the initial value, resolves each target Var once, classifies landings
+with its actual refinement environment, and checks targets against the current
+edge. jolt-hegel verifies that the plan and descriptor agree, keeps all source
+states of one operation in one Hegel rule, and distinguishes invalid landings,
+target exceptions, setup errors, and Hegel control signals. Journals retain only
+`:applied`, `:mismatch`, or `:threw` unless the caller adds an explicit safe
+projection.
+
+Explorer-plan versions 1 and 2 retain unary target operations with the state in
+position zero and a concrete start. Version 3 accepts generated non-state
+arguments and arbitrary valid state positions. Writ still rejects guards,
+cases, frames, actors, models, projections, fixed arguments, and invariants
+before execution. Generated paths do not establish all-path,
+final-reachability, or Writ proof obligations; keep Writ's own checks enabled.
+
+Ordinary consumers should prefer Writ's facade, which keeps Hegel optional and
+returns a Writ-owned envelope:
+
+```clojure
+(require '[writ.hegel :as wh])
+
+(wh/explore
+ 'shop.core-spec
+ {:graph 'checkout
+  :kind :type-state
+  :operations ['reserve 'charge]
+  :run-options {:seed 42 :test-cases 50}})
+```
+
+With `:operations`, Writ emits explorer-plan version 2. Selection is by
+canonical operation symbol and always retains every declaration and edge for
+that operation. Unknown, duplicate, unsupported, or unreachable selections are
+setup errors before target resolution or start evaluation. The plan and result
+provenance contain `:selection` with selected and omitted operation names;
+partial runs add `:omitted-operations` to `:not-checked`. Coverage applies only
+to selected rules. Value-state graphs reject `:operations` because their rules
+represent events rather than independently selectable target operations.
+
+For version-3 plans, pass explicit generators through the Writ facade:
+
+```clojure
+(require '[hegel.generator :as g])
+
+(wh/explore
+ 'shop.counter-spec
+ {:graph 'counter
+  :kind :type-state
+  :argument-generators
+  {'add-left  [(g/integer -10 10)]
+   'add-right [(g/integer -10 10)]}})
+```
+
+Vectors align with the operation descriptor's non-state arguments. Hegel owns
+drawing, shrinking, and replay; Writ owns state placement, target invocation,
+and landing classification. Missing, extra, wrongly sized, or non-generator
+entries are setup errors before callbacks run. Provenance records only
+`:source :caller` and per-operation generator counts, never generator objects.
+Journals remain outcome-only unless the caller explicitly adds safe evidence.
+If a generator emits a value outside its Writ-declared argument type, Writ
+aborts with a configuration error before invoking the target and omits the bad
+value from error data.
+
+Selected Writ laws can use the same optional façade without translating their
+propositions into Hegel code:
+
+```clojure
+(wh/check-laws
+ 'shop.query-spec
+ {:laws ['union-commutes 'filter-is-idempotent]
+  :run-options {:test-cases 500 :seed 42 :database ""}})
+```
+
+Writ's ephemeral `law-execution-plan` qualifies and evaluates the original
+registered law against the target implementation. Hegel derives whole-binding
+generators for portable scalar, literal, optional, union, tuple, list, vector,
+set, map, and fixed-map shapes, then shrinks and replays failures. Writ
+validates every generated value and owns
+`:pass`/`:fail`/`:discard` semantics. Each law is an independent Hegel run.
+
+For an application type or correlated inputs, override one law with a generator
+of its complete binding vector:
+
+```clojure
+(wh/check-laws
+ 'shop.query-spec
+ {:laws ['union-commutes]
+  :input-generators
+  {'union-commutes
+   (g/fmap (fn [x] [x x]) (g/integer -100 100))}})
+```
+
+Derived generator domains and caller overrides are distinguished in
+provenance. Direct same-instantiation data recursion lowers to Hegel's native
+recursive generator. Refinements plus nested, parameter-changing, or mutual
+recursion still need an explicit whole-binding generator. Failure exceptions
+carry `:input` as the minimized binder map, so
+apply counterexample redaction before persisting sensitive data. Plans and
+generator objects are never returned. The runner supports leading universal
+binders only and refuses lifecycle features it cannot preserve, including
+termination obligations and behaviour variables. Real implementations of
+assumed functions execute normally, but their contracts require the ordinary
+Writ check; generated law evidence is not proof, fitted-generator equivalence,
+assumption qualification, or adequacy evidence.
+
+To generate inputs for a real Writ behaviour and validate its complete observed
+run, use the Writ-owned façade:
+
+```clojure
+(wh/check-behavior
+ 'shop.checkout-spec
+ {:setup open-fixture!
+  :execute (fn [fixture input] (run-and-return-writ-trace fixture input))
+  :teardown close-fixture!
+  :run-options {:test-cases 100 :seed 42 :database ""}})
+```
+
+`hegel.writ/behavior-property` compiles Writ's ephemeral version-1 behaviour
+plan. Hegel derives common scalar, fixed-map, tuple, union, and bounded
+collection shapes; `:input-generator` overrides derivation. Setup and teardown
+bracket every generated and shrink-replayed candidate. The trace must name the
+exact generated input. Writ remains authoritative for graph, temporal, and
+retained value-law conformance. Its `:unchecked` list records source replay
+that is unsafe because a step has external effects; it does not reject an
+otherwise conforming independently observed run. If execution and teardown
+both throw, the execution failure remains primary and the teardown throwable is
+attached through `Throwable.getSuppressed`; teardown-only failures propagate.
 
 ### Value pools
 

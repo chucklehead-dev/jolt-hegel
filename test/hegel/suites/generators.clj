@@ -4,6 +4,10 @@
             [clojure.test :as t]
             [hegel.big-integer-test]
             [hegel.big-integer-ffi-test]
+            [hegel.check :as check]
+            [hegel.check.generators :as check-gen]
+            [hegel.check.properties :as check-prop]
+            [hegel.check.results :as check-results]
             [hegel.float32-test]
             [hegel.signed-bytes-test]
             [hegel.core :as h]
@@ -15,7 +19,298 @@
             [hegel.report :as report]
             [hegel.sequence-generators-test]
             [hegel.temporal-test]
-            [hegel.test-support :as support]))
+            [hegel.test-support :as support]
+            [hegel.transducer-program-smoke :as transducer-smoke]))
+
+(defrecord EvidenceResult [passed? data]
+  check-results/Result
+  (pass? [_] passed?)
+  (result-data [_] data))
+
+(defn single-dispatch-result [data]
+  (let [verdict-calls (atom 0)
+        data-calls (atom 0)]
+    (reify check-results/Result
+      (pass? [_]
+        (when-not (= 1 (swap! verdict-calls inc))
+          (throw (ex-info "pass? called more than once" {})))
+        false)
+      (result-data [_]
+        (when-not (= 1 (swap! data-calls inc))
+          (throw (ex-info "result-data called more than once" {})))
+        data))))
+
+(defn test-check-generator-facade [context]
+  (support/check!
+   context "test.check-style Result defaults preserve Clojure truth semantics"
+   (and (false? (check-results/pass? false))
+        (false? (check-results/pass? nil))
+        (check-results/pass? true)
+        (check-results/pass? 0)
+        (check-results/pass? [])
+        (check-results/pass? "")
+        (nil? (check-results/result-data :ordinary-value))))
+  (let [user-generator
+        (check-gen/let
+         [id (check-gen/choose 1 100000)
+          name check-gen/string-alphanumeric
+          roles (check-gen/vector
+                 (check-gen/elements [:admin :member]) 1 3)]
+         {:id id :name name :roles roles})
+        expression-generator
+        (check-gen/recursive-gen
+         (fn [child]
+           (check-gen/one-of
+            [(check-gen/fmap (fn [value] [:neg value]) child)
+             (check-gen/let [left child right child]
+               [:add left right])]))
+         (check-gen/fmap (fn [value] [:num value])
+                         (check-gen/choose -10 10)))
+        values (atom [])
+        result
+        (h/run-test!
+         {:test-cases 80
+          :seed 20260830
+          :database ""
+          :verbosity :quiet}
+         (fn [_]
+           (swap! values conj
+                  {:user (h/draw! user-generator)
+                   :weighted (h/draw!
+                              (check-gen/frequency
+                               [[3 (check-gen/return :common)]
+                                [1 (check-gen/return :rare)]]))
+                   :distinct (h/draw!
+                              (check-gen/vector-distinct
+                               (check-gen/choose 0 20)
+                               {:min-elements 2 :max-elements 5}))
+                   :fixed (h/draw!
+                           (check-gen/hash-map
+                            :enabled check-gen/boolean
+                            :limit (check-gen/choose 1 9)))
+                   :integer-aliases
+                   [(h/draw! check-gen/pos-int)
+                    (h/draw! check-gen/neg-int)
+                    (h/draw! check-gen/s-pos-int)
+                    (h/draw! check-gen/s-neg-int)]
+                   :zero-weight
+                   (h/draw! (check-gen/frequency
+                             [[0 (check-gen/return :unreachable)]
+                              [1 (check-gen/return :reachable)]]))
+                   :list-round-trip
+                   (h/draw! (check-gen/list check-gen/small-integer))
+                   :character (h/draw! check-gen/char)
+                   :lexical [(h/draw! check-gen/keyword)
+                             (h/draw! check-gen/keyword-ns)
+                             (h/draw! check-gen/symbol)
+                             (h/draw! check-gen/symbol-ns)]
+                   :expression (h/draw! expression-generator)})))]
+    (support/check! context
+                    "test.check-style generators are native Hegel generators"
+                    (and (check-gen/generator? user-generator)
+                         (check-gen/generator? expression-generator)
+                         (:passed? result)))
+    (support/check!
+     context "test.check-style composition preserves requested domains"
+     (every?
+      (fn [{:keys [user weighted distinct fixed integer-aliases zero-weight
+                   list-round-trip character lexical expression]}]
+        (and (<= 1 (:id user) 100000)
+             (string? (:name user))
+             (some? (re-matches #"[A-Za-z0-9]*" (:name user)))
+             (<= 1 (count (:roles user)) 3)
+             (every? #{:admin :member} (:roles user))
+             (contains? #{:common :rare} weighted)
+             (<= 2 (count distinct) 5)
+             (= (count distinct) (count (clojure.core/set distinct)))
+             (boolean? (:enabled fixed))
+             (<= 1 (:limit fixed) 9)
+             (let [[nonnegative nonpositive positive negative] integer-aliases]
+               (and (<= 0 nonnegative 100)
+                    (<= -100 nonpositive 0)
+                    (<= 1 positive 101)
+                    (<= -101 negative -1)))
+             (= :reachable zero-weight)
+             (= list-round-trip (apply list (vec list-round-trip)))
+             (char? character)
+             (<= 0 (int character) 255)
+             (let [[plain-keyword namespaced-keyword plain-symbol
+                    namespaced-symbol] lexical]
+               (and (keyword? plain-keyword)
+                    (nil? (namespace plain-keyword))
+                    (keyword? namespaced-keyword)
+                    (some? (namespace namespaced-keyword))
+                    (symbol? plain-symbol)
+                    (or (= '/ plain-symbol) (nil? (namespace plain-symbol)))
+                    (symbol? namespaced-symbol)
+                    (some? (namespace namespaced-symbol))))
+             (contains? #{:num :neg :add} (first expression))))
+      @values))
+    (support/check!
+     context "test.check-style interactive helpers return domain values"
+     (let [default-samples (check-gen/sample (check-gen/return :default))
+           samples (check-gen/sample (check-gen/elements [:a :b]) 5)
+           generated (check-gen/generate (check-gen/return :only))]
+       (and (= 10 (count default-samples))
+            (every? #{:default} default-samples)
+            (= 5 (count samples))
+            (every? #{:a :b} samples)
+            (= [] (check-gen/sample (check-gen/return :unused) 0))
+            (= :only generated))))
+    (support/check!
+     context "engine-specific retry options fail with an actionable boundary"
+     (let [retry-error (try
+                         (check-gen/such-that even? (check-gen/choose 0 10) 100)
+                         nil
+                         (catch Throwable error error))
+           size-error (try
+                        (check-gen/generate (check-gen/return :unused) 10)
+                        nil
+                        (catch Throwable error error))
+           seed-error (try
+                        (check-gen/generate (check-gen/return :unused) 10 42)
+                        nil
+                        (catch Throwable error error))]
+       (and (= ::check-gen/unsupported (:type (ex-data retry-error)))
+            (= :such-that (:operation (ex-data retry-error)))
+            (= ::check-gen/unsupported (:type (ex-data size-error)))
+            (= :generate (:operation (ex-data size-error)))
+            (= ::check-gen/unsupported (:type (ex-data seed-error)))
+            (= :generate (:operation (ex-data seed-error))))))
+    (let [passing
+          (h/run-test!
+           {:test-cases 20 :seed 20260901 :database "" :verbosity :quiet}
+           (check-prop/for-all [x (check-gen/choose 0 10)
+                                y (check-gen/choose 0 10)]
+             (<= 0 (+ x y) 20)))
+          failing
+          (h/run-test!
+           {:test-cases 40 :seed 20260902 :database "" :verbosity :quiet}
+           (check-prop/for-all* [(check-gen/choose 0 10)] #(< % 0)))
+          fixture (first (report/failure-fixtures failing))]
+      (support/check!
+       context "test.check-style property constructors run native Hegel properties"
+       (and (:passed? passing)
+            (= :failed (:status failing))
+            (= "hegel.check.properties/false" (:origin fixture))
+            (vector? (:input fixture))
+            (= 1 (count (:input fixture))))))
+    (let [passing
+          (check/quick-check
+           20
+           (check-prop/for-all [x (check-gen/choose 0 10)] (<= 0 x 10))
+           :seed 20260903)
+          failing
+          (check/quick-check
+           20
+           (check-prop/for-all [x (check-gen/choose 0 10)] (< x 0))
+           :seed 20260904)
+          generated-seed
+          (check/quick-check 1 (check-prop/for-all [] true))
+          returned-error
+          (ex-info "returned failure" {:source :returned})
+          returned-throwable
+          (check/quick-check
+           20
+           (check-prop/for-all [_x (check-gen/choose 0 10)] returned-error)
+           :seed 20260906)
+          thrown
+          (check/quick-check
+           20
+           (check-prop/for-all [x (check-gen/choose 0 10)]
+             (throw (ex-info "predicate exploded" {:value x})))
+           :seed 20260907)
+          structured
+          (check/quick-check
+           20
+           (check-prop/for-all [x (check-gen/choose 0 10)]
+             (->EvidenceResult false {:value x :reason :not-negative}))
+           :seed 20260910)
+          structured-again
+          (check/quick-check
+           20
+           (check-prop/for-all [x (check-gen/choose 0 10)]
+             (->EvidenceResult false {:value x :reason :not-negative}))
+           :seed 20260910)
+          structured-pass
+          (check/quick-check
+           2
+           (check-prop/for-all []
+             (->EvidenceResult true {:diagnostic :not-returned-on-success}))
+           :seed 20260911)
+          single-dispatch
+          (check/quick-check
+           1
+           (check-prop/for-all [x (check-gen/choose 0 1)]
+             (single-dispatch-result {:value x}))
+           :seed 20260912)
+          unsupported
+          (try
+            (check/quick-check 20 (constantly true) :max-size 20)
+            nil
+            (catch Throwable error error))]
+      (support/check!
+       context "quick-check projects only truthful portable runner evidence"
+       (and (:pass? passing)
+            (= true (:result passing))
+            (= 20 (:num-tests passing))
+            (= 20260903 (:seed passing))
+            (= :passed (get-in passing [:hegel/result :status]))
+            (false? (:pass? failing))
+            (= false (:result failing))
+            (= 20260904 (:seed failing))
+            (vector? (:fail failing))
+            (= [0] (get-in failing [:shrunk :smallest]))
+            (= :failed (get-in failing [:hegel/result :status]))
+            (integer? (:seed generated-seed))
+            (not (neg? (:seed generated-seed)))
+            (false? (:pass? returned-throwable))
+            (identical? returned-error (:result returned-throwable))
+            (vector? (:fail returned-throwable))
+            (= [0] (get-in returned-throwable [:shrunk :smallest]))
+            (false? (:pass? thrown))
+            (= "predicate exploded" (ex-message (:result thrown)))
+            (= {:value 0} (ex-data (:result thrown)))
+            (= "predicate exploded"
+               (ex-message
+                (get-in thrown
+                        [:shrunk :result-data
+                         :clojure.test.check.properties/error])))
+            (= {:value 0}
+               (ex-data
+                (get-in thrown
+                        [:shrunk :result-data
+                         :clojure.test.check.properties/error])))
+            (vector? (:fail thrown))
+            (= [0] (get-in thrown [:shrunk :smallest]))
+            (false? (:pass? structured))
+            (= false (:result structured))
+            (= :not-negative (get-in structured [:result-data :reason]))
+            (= (first (:fail structured))
+               (get-in structured [:result-data :value]))
+            (= false (get-in structured [:shrunk :result]))
+            (= {:value 0 :reason :not-negative}
+               (get-in structured [:shrunk :result-data]))
+            (= [0] (get-in structured [:shrunk :smallest]))
+            (= (select-keys structured [:fail :result-data :shrunk])
+               (select-keys structured-again [:fail :result-data :shrunk]))
+            (:pass? structured-pass)
+            (not (contains? structured-pass :result-data))
+            (false? (:pass? single-dispatch))
+            (= {:value 0} (get-in single-dispatch [:shrunk :result-data]))
+            (= ::check/unsupported-option (:type (ex-data unsupported)))
+            (= :max-size (:option (ex-data unsupported))))))))
+
+(defn test-check-portable-programs [context]
+  (let [report (transducer-smoke/qualify!)]
+    (support/check!
+     context
+     "portable generated transducer programs agree across five execution paths"
+     (transducer-smoke/passed? report))
+    (support/check!
+     context
+     "the generated-program swarm finds and reproduces an indexed-transform defect"
+     (transducer-smoke/control-detected? report))))
 
 (defn- valid-ipv4? [value]
   (let [parts (str/split value #"\.")]
