@@ -6,6 +6,8 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+## [0.11.0] - 2026-12-17
+
 - Adopt Jolt 0.8.35 as the primary runtime. Its collector fix removes an
   intermittent invalid-memory-reference failure observed in allocation-heavy
   Writ qualification, and a focused pilot now runs with `JOLT_CHECK_HEAP=1`.
@@ -362,6 +364,7 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 - Require FFI-capable Babashka 1.13.220 or later and JDK 22 or later for the
   supported JVM host.
 
+[0.11.0]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/chucklehead-dev/jolt-hegel/compare/v0.9.0...v0.9.1
