@@ -206,8 +206,10 @@ Direct recursion at the same type instantiation uses Hegel's native recursive
 generator; nested, parameter-changing, and mutual recursion remain explicit
 boundaries. Refinements still require an explicit generator and fail with an
 actionable setup error rather than silently approximating their predicates. A
-caller may always override a law with one whole-binding-vector generator for
-correlated values. Writ
+caller may sparsely provide `:binding-generators` for those bindings while
+Hegel derives their portable siblings in declaration order. A caller may also
+override a law with one whole-binding-vector generator for correlated values;
+the two forms cannot target the same law. Writ
 validates the vector and declared types before target invocation. Each law runs
 separately and a failure carries the minimized binding map; callbacks,
 generators, and proposition ASTs do not enter portable provenance.
