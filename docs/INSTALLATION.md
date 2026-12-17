@@ -9,8 +9,7 @@ outside the supported matrix.
 ## Add the dependency
 
 Use a full Git commit rather than a moving branch. This example pins the
-published v0.10.0 release, which installs its own libhegel 0.53.6 dependency;
-current development source installs 0.53.7:
+published v0.11.0 release, which installs its libhegel 0.53.7 dependency:
 
 ```clojure
 {:aliases
@@ -20,7 +19,7 @@ current development source installs 0.53.7:
    :extra-deps
    {io.github.chucklehead-dev/jolt-hegel
     {:git/url "https://github.com/chucklehead-dev/jolt-hegel.git"
-     :git/sha "4b1407d4de9139429d0294987ff343013109d3dd"}
+     :git/sha "651926cd9d62cfd098064b4a31c8f17593fd4ee1"}
 
     ;; JVM Clojure only.
     org.babashka/ffi {:mvn/version "0.1.3"}
@@ -66,7 +65,7 @@ Babashka's classpath:
 {:deps
  {io.github.chucklehead-dev/jolt-hegel
   {:git/url "https://github.com/chucklehead-dev/jolt-hegel.git"
-   :git/sha "4b1407d4de9139429d0294987ff343013109d3dd"}}}
+   :git/sha "651926cd9d62cfd098064b4a31c8f17593fd4ee1"}}}
 ```
 
 Then install the native library:

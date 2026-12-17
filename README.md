@@ -29,15 +29,15 @@ to enumerate.
 | jank | Experimental on Linux x86_64 and macOS arm64. |
 | ClojureCLR 1.12.6 on .NET 8 | Experimental on Linux, Windows, and macOS. |
 
-Current source calls the libhegel 0.53.7 C ABI through `jolt.ffi` or
-`babashka.ffi`. The published v0.10.0 pin below targets libhegel 0.53.6; use
-the matching installer from whichever source revision you select. The
-experimental ports reuse the shared implementation, but their focused CI
-suites are not yet the supported release contract.
+Current source and the published v0.11.0 pin below call the libhegel 0.53.7 C
+ABI through `jolt.ffi` or `babashka.ffi`. Use the matching installer from
+whichever source revision you select. The experimental ports reuse the shared
+implementation, but their focused CI suites are not yet the supported release
+contract.
 
 ## Install
 
-Use the published v0.10.0 commit in a dedicated alias. Keeping `:main-opts` out
+Use the published v0.11.0 commit in a dedicated alias. Keeping `:main-opts` out
 of this alias lets it run both the installer and your own test runner.
 
 ```clojure
@@ -48,7 +48,7 @@ of this alias lets it run both the installer and your own test runner.
    :extra-deps
    {io.github.chucklehead-dev/jolt-hegel
     {:git/url "https://github.com/chucklehead-dev/jolt-hegel.git"
-     :git/sha "4b1407d4de9139429d0294987ff343013109d3dd"}
+     :git/sha "651926cd9d62cfd098064b4a31c8f17593fd4ee1"}
 
     ;; JVM Clojure only. Omit this dependency for Jolt and Babashka.
     org.babashka/ffi {:mvn/version "0.1.3"}}}}}
