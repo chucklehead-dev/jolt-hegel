@@ -48,6 +48,16 @@
      :cljs (instance? js/Error value)
      :default (instance? Throwable value)))
 
+(defn unwrap-error
+  "The error user code threw. nbb wraps an error that leaves interpreted code
+  through a JavaScript caller, such as a promise callback, in a :sci/error
+  carrying the original as its cause."
+  [e]
+  (let [cause (ex-cause e)]
+    (if (and cause (= :sci/error (:type (ex-data e))))
+      (recur cause)
+      e)))
+
 (defn getenv [name]
   #?(:cljr (System.Environment/GetEnvironmentVariable name)
      :jank (jank-host/getenv name)

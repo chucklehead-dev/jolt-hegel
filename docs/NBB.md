@@ -51,6 +51,28 @@ the other hosts. `cljs.test` (or `clojure.test`) works as usual, and so does
 the test.check-compatible facade (`hegel.check`, `hegel.check.generators`,
 `hegel.check.properties` and `hegel.check.clojure-test/defspec`).
 
+## Asynchronous properties
+
+`hegel.core/run-test-async!` takes the same options as `run-test!`, and its case
+function may return a promise. Each case is awaited before libhegel pulls the
+next, so a rejection fails the case and shrinks as a throw does, and `draw!`,
+`assume!` and the other test-case operations work before and after an await.
+It returns a promise of the same result map.
+
+```clojure
+(-> (h/run-test-async! {:test-cases 100}
+                       (fn [_]
+                         (let [id (h/draw! (g/integer 1 99))]
+                           (.then (fetch-user id)
+                                  (fn [user] (assert (= id (:id user))))))))
+    (.then (fn [result] (println (:status result)))))
+```
+
+Draws after an await find their test case through one shared slot, so runs
+take turns: a run started while another is in flight waits for it. An
+`:engine-observability` `:record-fn` is refused, and stateful runs see the
+default `:stateful-step-count` after an await.
+
 ## Limits
 
 - **Numbers.** JavaScript numbers are exact only up to 2^53. 64-bit and
@@ -63,7 +85,9 @@ the test.check-compatible facade (`hegel.check`, `hegel.check.generators`,
 - **nbb only.** Compiled ClojureScript (shadow-cljs, cherry) is not supported
   yet: resources are read from nbb's classpath at run time, and macros rely on
   nbb's interpreter.
-- **Synchronous properties.** A property that returns a promise is not awaited.
+- **Asynchronous properties** need `run-test-async!`; `run-test!` and the
+  test.check-compatible facade do not await a returned promise. Replay bundles
+  are replayed synchronously.
 - **Not yet covered by CI:** stateful machines, engine observability callbacks
   and the `hegel.malli` and Writ integrations. They use the same native boundary
   but have not been run on nbb.

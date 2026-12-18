@@ -15,6 +15,14 @@
   "The test case currently being executed by run-test!."
   nil)
 
+#?(:cljs
+   (defonce ^:private async-test-case
+     ;; The test case of the asynchronous run in flight (run-test-async!). A
+     ;; binding of *test-case* ends at the case function's first await, so
+     ;; draws after it find their test case here. One asynchronous run may be
+     ;; in flight at a time.
+     (atom nil)))
+
 #?(:jank
    ;; jank does not implement records yet. Test cases are intentionally used
    ;; through associative lookup, so a plain map preserves the public behavior
@@ -168,6 +176,7 @@
   "Return the active TestCase, or throw when called outside run-test!."
   []
   (or *test-case*
+      #?(:cljs @async-test-case)
       (throw
        (ex-info "no Hegel test case is currently bound"
                 {:type ::no-test-case}))))
@@ -453,29 +462,79 @@
       (assoc result :engine-observability summary))
     (call nil)))
 
+(defn- error-outcome
+  "The case outcome for an error the case function raised, or a rethrow of a
+  usage, inconclusive or native error."
+  [error]
+  (cond
+    (hffi/stop-test? error)
+    {:status :overrun}
+
+    (or (hffi/assumption-rejected? error)
+        (= ::assumption-rejected (:type (ex-data error))))
+    {:status :invalid}
+
+    (or (usage-error? error)
+        (:hegel/inconclusive? (ex-data error))
+        (hffi/error? error))
+    (throw error)
+
+    :else
+    {:status :interesting
+     :origin (exception-origin error)
+     :exception error}))
+
 (defn- run-body [test-case case-fn]
   (host/try-catch-all
    {:status :valid
     :value (binding [*test-case* test-case]
              (case-fn test-case))}
    error
-   (cond
-     (hffi/stop-test? error)
-     {:status :overrun}
+   (error-outcome error)))
 
-     (or (hffi/assumption-rejected? error)
-         (= ::assumption-rejected (:type (ex-data error))))
-     {:status :invalid}
+#?(:cljs
+   (defn- guard
+     "`f` as a promise callback that rejects with what f throws. nbb wraps an
+     error thrown out of a callback in a :sci/error; a rejection keeps it."
+     [f]
+     (fn [value]
+       (try (f value) (catch :default e (js/Promise.reject e))))))
 
-     (or (usage-error? error)
-         (:hegel/inconclusive? (ex-data error))
-         (hffi/error? error))
-     (throw error)
+#?(:cljs
+   (defn- then!
+     "(.then p f g) with both callbacks guarded."
+     ([p f] (.then p (guard f)))
+     ([p f g] (.then p (guard f) (guard g)))))
 
-     :else
-     {:status :interesting
-      :origin (exception-origin error)
-      :exception error})))
+#?(:cljs
+   (defn- promise-finally
+     "Run (cleanup) once `p` settles, keeping p's value or error unless the
+     cleanup throws, as try/finally does."
+     [p cleanup]
+     (then! p
+            (fn [value] (cleanup) value)
+            (fn [error] (cleanup) (js/Promise.reject error)))))
+
+#?(:cljs
+   (defn- run-body-async
+     "Like run-body, but awaits a case function that returns a promise.
+     Returns a promise of the outcome; it rejects where run-body throws."
+     [test-case case-fn]
+     (reset! async-test-case test-case)
+     (-> (js/Promise.
+          (fn [resolve reject]
+            (try
+              (let [value (binding [*test-case* test-case] (case-fn test-case))]
+                (if (and (some? value) (fn? (.-then value)))
+                  (.then value resolve reject)
+                  (resolve value)))
+              (catch :default error (reject error)))))
+         (then! (fn [value]
+                  (reset! async-test-case nil)
+                  {:status :valid :value value})
+                (fn [error]
+                  (reset! async-test-case nil)
+                  (error-outcome (host/unwrap-error error)))))))
 
 (defn- native-status [status]
   (case status
@@ -622,62 +681,120 @@
                  (:suppress-health-checks opts))))
   nil)
 
+(defn- start-case
+  "Read a pulled case's flags and build its TestCase."
+  [ctx handle verbosity run-observations render-opts]
+  (let [wants-observation? (hffi/test-case-wants-observation? ctx handle)
+        wants-output? (hffi/test-case-wants-output? ctx handle)
+        verbose? (= :verbose verbosity)
+        ;; Verbose streams every case but only stamped cases want detail.
+        ;; At debug, the NULL sink preserves the same capture distinction.
+        capture? (if (and verbose? wants-output?)
+                   (hffi/test-case-wants-detail? ctx handle)
+                   wants-output?)]
+    {:wants-observation? wants-observation?
+     :wants-output? wants-output?
+     :verbose? verbose?
+     :capture? capture?
+     :test-case (observed-test-case ctx handle capture? verbosity run-observations render-opts wants-output?)}))
+
+(defn- describe-case!
+  [ctx handle {:keys [wants-observation?]}]
+  ;; The Clojure API has no fixed argument list: draws happen dynamically
+  ;; inside case-fn. Supply an explicit empty argument object rather than
+  ;; serializing arbitrary user values or exception data without a
+  ;; redaction contract. Native notes, events, targets and shrink metadata
+  ;; remain available in the engine record.
+  (when wants-observation?
+    (hffi/test-case-set-observation-data! ctx handle "{}")
+    (hffi/test-case-set-observation-metadata!
+     ctx handle engine-observation-metadata)))
+
+(defn- complete-case!
+  "Report a case's outcome to libhegel and record it. Returns
+  [capture? outcome snapshot]."
+  [ctx handle verbosity run-observations {:keys [wants-output? verbose? capture? test-case]} outcome]
+  (let [interesting? (= :interesting (:status outcome))
+        wants-detail? (and interesting? wants-output?
+                           (if verbose? capture?
+                             (hffi/test-case-wants-detail? ctx handle)))
+        emit-debug? (and (= :debug verbosity) (not capture?))]
+    (mark-outcome! test-case outcome wants-output? wants-detail?)
+    (let [snapshot (when (or interesting? emit-debug?)
+                     (render/finish! (:render test-case) (not capture?)))]
+      (when emit-debug? (render/emit! snapshot))
+      (record-observations! run-observations test-case outcome)
+      [capture? outcome snapshot])))
+
 (defn- execute-case! [ctx handle verbosity case-fn run-observations render-opts]
   ;; Own the handle from the moment next-test-case! returns it. Flag reads and
   ;; frontend setup can throw before any cleanup has been registered.
   (try
-    (let [wants-observation? (hffi/test-case-wants-observation? ctx handle)
-          wants-output? (hffi/test-case-wants-output? ctx handle)
-          verbose? (= :verbose verbosity)
-          ;; Verbose streams every case but only stamped cases want detail.
-          ;; At debug, the NULL sink preserves the same capture distinction.
-          capture? (if (and verbose? wants-output?)
-                     (hffi/test-case-wants-detail? ctx handle)
-                     wants-output?)
-          test-case (observed-test-case ctx handle capture? verbosity run-observations render-opts wants-output?)]
+    (let [started (start-case ctx handle verbosity run-observations render-opts)
+          test-case (:test-case started)]
       (try
-        ;; The Clojure API has no fixed argument list: draws happen dynamically
-        ;; inside case-fn. Supply an explicit empty argument object rather than
-        ;; serializing arbitrary user values or exception data without a
-        ;; redaction contract. Native notes, events, targets and shrink metadata
-        ;; remain available in the engine record.
-        (when wants-observation?
-          (hffi/test-case-set-observation-data! ctx handle "{}")
-          (hffi/test-case-set-observation-metadata!
-           ctx handle engine-observation-metadata))
-        (let [outcome (run-body test-case case-fn)
-              interesting? (= :interesting (:status outcome))
-              wants-detail? (and interesting? wants-output?
-                                 (if verbose? capture?
-                                   (hffi/test-case-wants-detail? ctx handle)))
-              emit-debug? (and (= :debug verbosity) (not capture?))]
-          (mark-outcome! test-case outcome wants-output? wants-detail?)
-          (let [snapshot (when (or interesting? emit-debug?)
-                           (render/finish! (:render test-case) (not capture?)))]
-            (when emit-debug? (render/emit! snapshot))
-            (record-observations! run-observations test-case outcome)
-            [capture? outcome snapshot]))
+        (describe-case! ctx handle started)
+        (complete-case! ctx handle verbosity run-observations started
+                        (run-body test-case case-fn))
         (finally (run-native-cleanups! test-case))))
     (finally (hffi/test-case-free! ctx handle))))
 
+
+
+#?(:cljs
+   (defn- execute-case-async!
+     "execute-case!, awaiting the case function. Returns a promise."
+     [ctx handle verbosity case-fn run-observations render-opts]
+     (-> (js/Promise.resolve nil)
+         (then! (fn [_]
+                  (let [started (start-case ctx handle verbosity run-observations render-opts)
+                        test-case (:test-case started)]
+                    (-> (js/Promise.resolve nil)
+                        (then! (fn [_]
+                                 (describe-case! ctx handle started)
+                                 (run-body-async test-case case-fn)))
+                        (then! (fn [outcome]
+                                 (complete-case! ctx handle verbosity run-observations started outcome)))
+                        (promise-finally #(run-native-cleanups! test-case))))))
+         (promise-finally #(hffi/test-case-free! ctx handle)))))
+
+(def ^:private initial-run-state
+  {:counts {:test-cases 0 :valid-test-cases 0 :invalid-test-cases 0
+            :overrun-test-cases 0 :interesting-test-cases 0}
+   :observed [] :captures {} :last-failure nil})
+
+(defn- fold-case [{:keys [counts observed captures last-failure]} [capture? outcome snapshot]]
+  {:counts (count-outcome counts outcome)
+   :observed (record-observed-failure observed outcome)
+   :captures (if (and capture? (= :interesting (:status outcome)))
+               (assoc captures (:origin outcome)
+                      (assoc outcome :counterexample snapshot
+                                     :replay-origin (:origin outcome) :reproduced? true))
+               captures)
+   :last-failure (if (= :interesting (:status outcome))
+                   (assoc outcome :counterexample snapshot) last-failure)})
+
+(defn- run-summary [{:keys [counts observed captures last-failure]}]
+  (assoc counts :observed-failures observed :captures captures
+                :last-failure last-failure))
+
 (defn- drive-run! [ctx run verbosity case-fn run-observations render-opts]
-  (loop [counts {:test-cases 0 :valid-test-cases 0 :invalid-test-cases 0
-                 :overrun-test-cases 0 :interesting-test-cases 0}
-         observed [] captures {} last-failure nil]
+  (loop [state initial-run-state]
     (if-let [handle (hffi/next-test-case! ctx run)]
-      (let [[capture? outcome snapshot]
-            (execute-case! ctx handle verbosity case-fn run-observations render-opts)]
-        (recur (count-outcome counts outcome)
-               (record-observed-failure observed outcome)
-               (if (and capture? (= :interesting (:status outcome)))
-                 (assoc captures (:origin outcome)
-                        (assoc outcome :counterexample snapshot
-                                       :replay-origin (:origin outcome) :reproduced? true))
-                 captures)
-               (if (= :interesting (:status outcome))
-                 (assoc outcome :counterexample snapshot) last-failure)))
-      (assoc counts :observed-failures observed :captures captures
-                    :last-failure last-failure))))
+      (recur (fold-case state (execute-case! ctx handle verbosity case-fn run-observations render-opts)))
+      (run-summary state))))
+
+#?(:cljs
+   (defn- drive-run-async!
+     "drive-run!, awaiting each case before pulling the next. Returns a
+     promise of the run summary."
+     [ctx run verbosity case-fn run-observations render-opts]
+     (letfn [(step [state]
+               (if-let [handle (hffi/next-test-case! ctx run)]
+                 (then! (execute-case-async! ctx handle verbosity case-fn run-observations render-opts)
+                        #(step (fold-case state %)))
+                 (js/Promise.resolve (run-summary state))))]
+       (-> (js/Promise.resolve initial-run-state) (then! step)))))
 
 (defn- snapshot-failure! [ctx result index]
   (let [failure (hffi/run-result-failure! ctx result index)]
@@ -846,18 +963,26 @@
             (finally
               (hffi/context-free! ctx))))))))
 
-(defn- execute-native-run!
-  [ctx settings opts case-fn run-observations render-opts replay-options callback]
-  (let [run (hffi/run-start! ctx settings (not= :debug (:verbosity opts)))]
-    (try
-      (when callback
-        ;; Registration must happen before the first next-test-case call, and
-        ;; callback storage remains live until run-free! returns.
-        (hffi/run-set-observability-callback! ctx run callback))
-      (let [counts (binding [hffi/*stateful-step-count* (get opts :stateful-step-count 50)]
-                     (drive-run! ctx run (or (:verbosity opts) :normal)
-                                 case-fn run-observations render-opts))
-            result (hffi/run-result! ctx run)]
+(defn- new-settings! [ctx overrides]
+  (if-let [profile (:profile overrides)]
+    (hffi/settings-new-for-profile! ctx profile)
+    (hffi/settings-new! ctx)))
+
+(defn- configure-run!
+  "Resolve the effective options and seed and apply them to `settings`.
+  Returns the effective options."
+  [ctx settings overrides]
+  (let [effective (merge (resolved-settings ctx settings) overrides)
+        seed (resolve-seed effective)
+        opts (assoc effective :seed seed
+                              :nondeterminism-strictness (get overrides :nondeterminism-strictness :error))]
+    (configure-settings! ctx settings (assoc overrides :seed seed))
+    opts))
+
+(defn- native-run-result
+  "The result map of a driven run, from its summary and libhegel's result."
+  [ctx run opts counts run-observations replay-options]
+  (let [result (hffi/run-result! ctx run)]
         (try
           (let [status (run-status (hffi/run-result-status! ctx result))
                 run-error (when (= :error status)
@@ -911,7 +1036,21 @@
                      :final (public-final replayed)})
                    opts (when run-observations @run-observations))))))
           (finally
-            (hffi/run-result-free! ctx result))))
+            (hffi/run-result-free! ctx result)))))
+
+(defn- execute-native-run!
+  [ctx settings opts case-fn run-observations render-opts replay-options callback]
+  (let [run (hffi/run-start! ctx settings (not= :debug (:verbosity opts)))]
+    (try
+      (when callback
+        ;; Registration must happen before the first next-test-case call, and
+        ;; callback storage remains live until run-free! returns.
+        (hffi/run-set-observability-callback! ctx run callback))
+      (native-run-result ctx run opts
+                         (binding [hffi/*stateful-step-count* (get opts :stateful-step-count 50)]
+                           (drive-run! ctx run (or (:verbosity opts) :normal)
+                                       case-fn run-observations render-opts))
+                         run-observations replay-options)
       (finally
         (hffi/run-free! ctx run)))))
 
@@ -953,24 +1092,72 @@
     (hffi/ensure-compatible-version!)
     (let [ctx (hffi/context-new!)]
       (try
-        (let [settings (if-let [profile (:profile overrides)]
-                         (hffi/settings-new-for-profile! ctx profile)
-                         (hffi/settings-new! ctx))]
+        (let [settings (new-settings! ctx overrides)]
           (try
-            (let [effective (merge (resolved-settings ctx settings) overrides)
-                  seed (resolve-seed effective)
-                  opts (assoc effective :seed seed
-                                        :nondeterminism-strictness (get overrides :nondeterminism-strictness :error))
-                  replay-options (capture-replay-options opts)]
-              (configure-settings! ctx settings (assoc overrides :seed seed))
+            (let [opts (configure-run! ctx settings overrides)]
               (with-engine-observability
                 (engine-observability-config overrides)
                 #(execute-native-run! ctx settings opts case-fn run-observations
-                                      render-opts replay-options %)))
+                                      render-opts (capture-replay-options opts) %)))
             (finally
               (hffi/settings-free! ctx settings))))
         (finally
           (hffi/context-free! ctx))))))
+
+#?(:cljs
+   (defonce ^:private async-turn
+     ;; Asynchronous runs take turns: draws after an await find their test
+     ;; case through one shared slot, so one run is in flight at a time.
+     (atom (js/Promise.resolve nil))))
+
+#?(:cljs
+   (defn run-test-async!
+     "run-test! for a case function that may return a promise (ClojureScript).
+     Each case is awaited before libhegel pulls the next, and its resolved
+     value or rejection decides the case as a return or throw does in
+     run-test!. Draws and other test-case operations work before and after
+     the case function's awaits. Returns a promise of the same result map;
+     it rejects where run-test! throws.
+
+     Runs take turns: a run started while another is in flight waits for it.
+     :engine-observability with a :record-fn is not supported here, and
+     stateful runs see the default :stateful-step-count after an await."
+     [opts case-fn]
+     (let [run (fn []
+                 (let [overrides (validate-run-options! opts case-fn)
+                       _ (when (:record-fn (engine-observability-config overrides))
+                           (validation/usage-error!
+                            ::invalid-option
+                            "run-test-async! does not support an :engine-observability :record-fn"
+                            {:option :engine-observability}))
+                       render-opts (render/resolve-options (:counterexample overrides))
+                       run-observations (some-> (observation-policy/initial overrides) atom)]
+                   (hffi/ensure-compatible-version!)
+                   (let [ctx (hffi/context-new!)]
+                     (promise-finally
+                      (-> (js/Promise.resolve nil)
+                          (then!
+                           (fn [_]
+                             (let [settings (new-settings! ctx overrides)]
+                               (promise-finally
+                                (-> (js/Promise.resolve nil)
+                                    (then!
+                                     (fn [_]
+                                       (let [opts (configure-run! ctx settings overrides)
+                                             native-run (hffi/run-start! ctx settings (not= :debug (:verbosity opts)))]
+                                         (promise-finally
+                                          (-> (binding [hffi/*stateful-step-count* (get opts :stateful-step-count 50)]
+                                                (drive-run-async! ctx native-run (or (:verbosity opts) :normal)
+                                                                  case-fn run-observations render-opts))
+                                              (then! (fn [counts]
+                                                       (native-run-result ctx native-run opts counts run-observations
+                                                                          (capture-replay-options opts)))))
+                                          #(hffi/run-free! ctx native-run))))))
+                                #(hffi/settings-free! ctx settings))))))
+                      #(hffi/context-free! ctx)))))
+           turn (then! @async-turn (fn [_] (run)))]
+       (reset! async-turn (.catch turn (fn [_] nil)))
+       turn)))
 
 (def test-fn!
   "Compatibility name for run-test!."

@@ -6,6 +6,10 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+- Add `hegel.core/run-test-async!` on ClojureScript: case functions may return
+  promises, each case is awaited before the next is pulled, and draws work
+  after an await. See [nbb](docs/NBB.md#asynchronous-properties).
+
 - Run on nbb (experimental). A koffi backend loads libhegel from the npm
   package Hegel publishes for its TypeScript frontend, and the shared
   implementation gains ClojureScript branches. JavaScript numbers limit exact

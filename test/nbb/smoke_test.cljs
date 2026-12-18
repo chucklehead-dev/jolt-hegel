@@ -1,7 +1,7 @@
 (ns smoke-test
   "jolt-hegel on nbb: libhegel through koffi, driven by the shared Clojure
   implementation. Run from this directory with `npm ci && npm test`."
-  (:require [clojure.test :refer [deftest is testing run-tests]]
+  (:require [clojure.test :as t :refer [deftest is testing run-tests]]
             [hegel.check :as check]
             [hegel.check.clojure-test :refer [defspec]]
             [hegel.check.generators :as tgen]
@@ -144,6 +144,57 @@
   (testing "defspec is callable and returns a compatibility result"
     (is (true? (:pass? (addition-spec 10 :seed 1))))))
 
-(let [{:keys [fail error]} (run-tests 'smoke-test)]
+(defn- later [value]
+  (js/Promise. (fn [resolve] (js/setTimeout #(resolve value) 0))))
+
+(def ^:private async-opts (merge quiet {:test-cases 100 :seed 3}))
+
+(deftest run-test-async-awaits-each-case
+  (t/async done
+    (-> (h/run-test-async! async-opts
+                           (fn [_]
+                             (let [x (h/draw! (g/integer 0 1000))]
+                               (.then (later x)
+                                      (fn [x]
+                                        ;; Draws work after an await.
+                                        (let [y (h/draw! (g/integer 0 10))]
+                                          (when (>= (+ x y) 500)
+                                            (throw (ex-info "too big" {:x x :y y})))
+                                          true))))))
+        (.then (fn [result]
+                 (testing "a rejection fails the case and shrinks"
+                   (is (= :failed (:status result)))
+                   (is (= {:x 490 :y 10} (minimal result))))
+                 (h/run-test-async! async-opts
+                                    (fn [_]
+                                      (.then (later (h/draw! (g/integer 0 9)))
+                                             (fn [x] (h/assume! (even? x)) true))))))
+        (.then (fn [result]
+                 (testing "assume! after an await rejects the case"
+                   (is (= :passed (:status result)))
+                   (is (= 100 (:valid-test-cases result)))
+                   (is (pos? (:invalid-test-cases result))))
+                 (h/run-test-async! async-opts (fn [_] (< (h/draw! (g/integer 0 10)) 11)))))
+        (.then (fn [result]
+                 (testing "a case function that returns a plain value runs as in run-test!"
+                   (is (= :passed (:status result))))
+                 (testing "runs take turns"
+                   (js/Promise.all
+                    #js [(h/run-test-async! async-opts (fn [_] (later (h/draw! (g/integer 0 3)))))
+                         (h/run-test-async! async-opts (fn [_] (later (h/draw! (g/integer 0 3)))))]))))
+        (.then (fn [results]
+                 (is (= [:passed :passed] (mapv :status results)))
+                 (h/run-test-async! (assoc async-opts :engine-observability {:record-fn identity})
+                                    (fn [_] true))))
+        (.then (fn [_] (is false "an observability record-fn is refused"))
+               (fn [e] (is (= ::h/invalid-option (:type (ex-data e))))))
+        (.catch (fn [e] (is (nil? e))))
+        (.then done))))
+
+;; Async tests finish after run-tests returns, so take the verdict from the
+;; summary cljs.test reports at the end of the whole run.
+(defmethod t/report [::t/default :end-run-tests] [{:keys [fail error]}]
   (when (pos? (+ fail error))
     (set! (.-exitCode js/process) 1)))
+
+(run-tests 'smoke-test)
