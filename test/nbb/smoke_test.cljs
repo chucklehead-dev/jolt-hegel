@@ -69,6 +69,16 @@
     (is (every? vector? values))
     (is (some seq values))))
 
+(deftest fprn-prints-during-diagnostic-passes
+  ;; Compiled ClojureScript has no *err*: there fprn's expansion must not name
+  ;; it (test/shadow fails the build on the warning that would give).
+  (let [result (run {:test-cases 50}
+                    #(let [x (h/draw! (g/integer 0 100))]
+                       (h/fprn :x x)
+                       (when (> x 10) (throw (ex-info "big" {:x x})))))]
+    (is (false? (:passed? result)))
+    (is (= {:x 11} (minimal result)))))
+
 (deftest passing-properties-pass
   (is (:passed? (run {} #(let [v (h/draw! (g/vector {:max-size 20} (g/integer -5 5)))]
                            (when-not (= v (vec (reverse (reverse v))))

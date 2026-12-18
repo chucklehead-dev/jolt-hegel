@@ -228,9 +228,15 @@
 (defmacro fprn
   "Print values to stderr during diagnostic capture passes."
   [& values]
-  `(when-final
-     (binding [*out* *err*]
-       (prn ~@values))))
+  ;; Compiled ClojureScript expands this on the JVM (&env has :ns there) and
+  ;; has no *err*: it prints to stderr through *print-err-fn*.
+  (if (:ns &env)
+    `(when-final
+       (binding [cljs.core/*print-fn* cljs.core/*print-err-fn*]
+         (prn ~@values)))
+    `(when-final
+       (binding [*out* *err*]
+         (prn ~@values)))))
 
 (defn note!
   "Record a diagnostic into the active render state (emitted once on final
