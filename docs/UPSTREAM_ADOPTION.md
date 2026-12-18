@@ -17,6 +17,14 @@ fixtures rather than relabeling old blobs.
 
 [Jolt 0.8.35 changelog](https://github.com/jolt-lang/jolt/blob/v0.8.35/CHANGELOG.md) · [libhegel 0.53.7 changelog](https://github.com/hegeldev/hegel/blob/libhegel/0.53.7/libhegel/CHANGELOG.md)
 
+The scheduled and manually dispatchable `Jolt nightly qualification` workflow
+is an advisory early-warning lane. It verifies the rolling asset against the
+digest GitHub records for that exact asset, records its source commit, and then
+builds relocated executables. One runs a real Hegel property; the other targets
+record-field rewrites, dynamic function bindings, absent vector elements and
+nilable arithmetic that have exposed whole-program inference defects. Nightly
+failures do not weaken the stable 0.8.35 compatibility gate or block a release.
+
 ## Historical Jolt 0.8.32 qualification
 
 - **Native packages.** Use normal dependency resolution for first-use native
