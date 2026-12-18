@@ -7,6 +7,10 @@
  :linters
  {:redefined-var
   {:level :off}
+  ;; .cljc files are linted for :clj only (see :cljc above), so a var that
+  ;; exists only on ClojureScript is unknown to the nbb tests that call it.
+  :unresolved-var
+  {:exclude [hegel.core/run-test-async!]}
   :unused-private-var
   {:exclude [hegel.host/join-path]}}
  :config-in-ns
