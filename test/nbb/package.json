@@ -4,7 +4,7 @@
   "description": "jolt-hegel on nbb (Node), loading libhegel through koffi",
   "type": "module",
   "scripts": {
-    "test": "nbb --classpath ../../src:. -m test-runner/main"
+    "test": "nbb --classpath ../../src run.cljs"
   },
   "devDependencies": {
     "koffi": "3.5.1",

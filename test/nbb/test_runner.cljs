@@ -1,6 +1,6 @@
 (ns test-runner
   "Runs the JavaScript smoke tests and sets the process exit code: `main` is
-  called by nbb (`nbb -m test-runner/main`) and by shadow-cljs builds."
+  called by nbb (through run.cljs) and by shadow-cljs builds."
   (:require [clojure.test :as t]
             [smoke-test]))
 
@@ -8,9 +8,12 @@
 ;; summary cljs.test reports at the end of the whole run.
 (defonce ^:private finished? (atom false))
 
-(defmethod t/report [::t/default :end-run-tests] [{:keys [fail error]}]
+(defmethod t/report [::t/default :end-run-tests] [{:keys [test fail error]}]
   (reset! finished? true)
-  (when (pos? (+ fail error))
+  (when (zero? test)
+    ;; A build that dropped its tests must not pass.
+    (println "FAIL: no tests ran"))
+  (when (or (zero? test) (pos? (+ fail error)))
     (set! (.-exitCode js/process) 1)))
 
 (defn main [& _]

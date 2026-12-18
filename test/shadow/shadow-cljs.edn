@@ -8,4 +8,6 @@
           :main test-runner/main
           :output-to "out/smoke.js"
           :compiler-options {:infer-externs :auto
-                             :warnings {:single-segment-namespace false}}}}}
+                             :warnings {:single-segment-namespace false}}
+          ;; Release builds drop deftests unless told to keep them.
+          :release {:compiler-options {:load-tests true}}}}}
