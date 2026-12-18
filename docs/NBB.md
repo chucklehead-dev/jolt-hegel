@@ -1,0 +1,71 @@
+# Experimental nbb host
+
+jolt-hegel runs on [nbb](https://github.com/babashka/nbb), the ClojureScript
+scripting runtime for Node. The shared Clojure implementation drives libhegel
+through [koffi](https://koffi.dev/), the FFI library that Hegel's own
+[TypeScript frontend](https://github.com/hegeldev/hegel/tree/main/frontends/typescript)
+uses. This is another host for the same libhegel 0.53.7 C ABI, not another
+property-testing implementation.
+
+CI runs `test/nbb` on Linux x86_64, macOS arm64 and Windows x86_64 for every
+relevant pull request and `main` push.
+
+## Set up a project
+
+nbb resolves npm packages relative to the script it runs, and jolt-hegel
+looks up libhegel from the `package.json` in the launch directory. Put both
+next to your test script:
+
+```json
+{
+  "type": "module",
+  "devDependencies": {
+    "koffi": "3.5.1",
+    "nbb": "1.6.215"
+  },
+  "optionalDependencies": {
+    "@hegeldev/hegel-darwin-arm64": "0.6.7",
+    "@hegeldev/hegel-linux-arm64": "0.6.7",
+    "@hegeldev/hegel-linux-x64": "0.6.7",
+    "@hegeldev/hegel-win32-arm64": "0.6.7",
+    "@hegeldev/hegel-win32-x64": "0.6.7"
+  }
+}
+```
+
+The `@hegeldev/hegel-<platform>-<arch>` packages are the native libraries that
+Hegel publishes for its TypeScript frontend. Version 0.6.7 carries libhegel
+0.53.7, the version this source pins. npm installs only the package for the
+current platform. `HEGEL_LIBHEGEL_LIBRARY` still overrides the lookup, and
+`hegel.install` is not used on this host.
+
+Put jolt-hegel's `src` directory on nbb's classpath. `resources/hegel/abi.edn`
+is found beside it:
+
+```bash
+npx nbb --classpath path/to/jolt-hegel/src my_test.cljs
+```
+
+Write properties with the same `hegel.core` and `hegel.generator` API as on
+the other hosts. `cljs.test` (or `clojure.test`) works as usual, and so does
+the test.check-compatible facade (`hegel.check`, `hegel.check.generators`,
+`hegel.check.properties` and `hegel.check.clojure-test/defspec`).
+
+## Limits
+
+- **Numbers.** JavaScript numbers are exact only up to 2^53. 64-bit and
+  big-integer draws beyond that arrive as the nearest double. Bounds are still
+  exact at the edges: `INT64_MAX` and `UINT64_MAX`, which round up to the next
+  power of two as doubles, cross the ABI as themselves, so default and
+  one-sided integer ranges keep their full span. Run seeds are
+  chosen below 2^53, so a JavaScript run replays exactly; a replay bundle
+  recorded on another host with a larger seed does not.
+- **nbb only.** Compiled ClojureScript (shadow-cljs, cherry) is not supported
+  yet: resources are read from nbb's classpath at run time, and macros rely on
+  nbb's interpreter.
+- **Synchronous properties.** A property that returns a promise is not awaited.
+- **Not yet covered by CI:** stateful machines, engine observability callbacks
+  and the `hegel.malli` and Writ integrations. They use the same native boundary
+  but have not been run on nbb.
+- **Browsers** are not supported. libhegel's WebAssembly build has a different
+  calling convention and no callbacks.

@@ -1,0 +1,20 @@
+{
+  "name": "jolt-hegel-nbb-smoke",
+  "private": true,
+  "description": "jolt-hegel on nbb (Node), loading libhegel through koffi",
+  "type": "module",
+  "scripts": {
+    "test": "nbb --classpath ../../src smoke_test.cljs"
+  },
+  "devDependencies": {
+    "koffi": "3.5.1",
+    "nbb": "1.6.215"
+  },
+  "optionalDependencies": {
+    "@hegeldev/hegel-darwin-arm64": "0.6.7",
+    "@hegeldev/hegel-linux-arm64": "0.6.7",
+    "@hegeldev/hegel-linux-x64": "0.6.7",
+    "@hegeldev/hegel-win32-arm64": "0.6.7",
+    "@hegeldev/hegel-win32-x64": "0.6.7"
+  }
+}

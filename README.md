@@ -28,6 +28,7 @@ to enumerate.
 | JVM Clojure on JDK 25+ | Supported on the same platform matrix. |
 | jank | Experimental on Linux x86_64 and macOS arm64. |
 | ClojureCLR 1.12.6 on .NET 8 | Experimental on Linux, Windows, and macOS. |
+| nbb 1.6.215 on Node 22 | Experimental on Linux, Windows, and macOS. See [nbb](docs/NBB.md). |
 
 Current source and the published v0.11.0 pin below call the libhegel 0.53.7 C
 ABI through `jolt.ffi` or `babashka.ffi`. Use the matching installer from

@@ -1,0 +1,49 @@
+name: Experimental nbb
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/nbb.yml'
+      - 'resources/hegel/abi.edn'
+      - 'src/hegel/**'
+      - 'test/nbb/**'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nbb-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: nbb / ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64
+            runner: ubuntu-24.04
+          - name: macOS arm64
+            runner: macos-15
+          - name: Windows x86_64
+            runner: windows-2025
+    defaults:
+      run:
+        working-directory: test/nbb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # libhegel comes from the npm package that Hegel's TypeScript frontend
+      # publishes for each platform, pinned in package-lock.json.
+      - run: npm ci
+      - run: npm test

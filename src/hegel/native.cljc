@@ -2,7 +2,8 @@
   "Shared target and path resolution for libhegel."
   (:require [clojure.string :as str]
             [hegel.host :as host]
-            #?(:jolt [jolt.host :as jolt-host])))
+            #?(:jolt [jolt.host :as jolt-host])
+            #?(:cljs ["module" :as node-module])))
 
 (defn nonblank-env
   "Return an environment value only when it contains non-whitespace text."
@@ -28,6 +29,7 @@
       (not (str/blank? launch-dir)) (join-path launch-dir path)
       :else #?(:cljr (System.IO.Path/GetFullPath path)
                :jank (join-path (host/current-directory) path)
+               :cljs (join-path (host/current-directory) path)
                :default (.getAbsolutePath (java.io.File. path))))))
 
 #?(:jolt
@@ -83,8 +85,22 @@
     (resolve-from-launch-directory override)
     (join-path project-root-path ".hegel-lib")))
 
+#?(:cljs
+   (defn npm-library-path
+     "Resolve libhegel from the @hegeldev/hegel-<platform>-<arch> npm package
+     that Hegel's TypeScript frontend publishes, starting from the launch
+     directory's package.json. Returns nil when it is not installed."
+     []
+     (let [package (str "@hegeldev/hegel-" (.-platform js/process) "-" (.-arch js/process))
+           require-from (.createRequire node-module
+                                        (join-path (host/current-directory) "package.json"))]
+       (try
+         (.resolve require-from (str package "/binary"))
+         (catch :default _ nil)))))
+
 (def library-path
   "The libhegel shared library selected for this process."
   (or (some-> (nonblank-env "HEGEL_LIBHEGEL_LIBRARY")
               resolve-from-launch-directory)
+      #?(:cljs (npm-library-path))
       (join-path cache-directory-path (:library-name (platform)))))

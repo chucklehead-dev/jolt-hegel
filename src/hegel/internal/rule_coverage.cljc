@@ -96,6 +96,7 @@
         (cond-> (assoc check :selection-ratio (when ratio (double ratio)))
           (or (nil? ratio)
               #?(:jank (< (double ratio) minimum)
+                 :cljs (< ratio minimum)
                  :default (< ratio (rationalize minimum))))
           (assoc :passed? false :valid-counts (or counts {}))))
       check)))

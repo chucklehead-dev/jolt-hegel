@@ -7,6 +7,12 @@
   integer. Native adapters normalize byte-array reads before calling `decode`."
   (:require [hegel.validation :as validation]))
 
+;; ClojureScript has no auto-promoting arithmetic. JavaScript numbers are exact
+;; only to 2^53, so results beyond that are approximate on JavaScript hosts.
+#?(:cljs (def ^:private +' +))
+#?(:cljs (def ^:private -' -))
+#?(:cljs (def ^:private *' *))
+
 (defn- invalid-integer! [value]
   (validation/usage-error! ::invalid-integer
                            "signed-byte encoding requires an integer"

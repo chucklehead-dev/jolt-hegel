@@ -131,16 +131,20 @@
   (let [key (str (or (:database-key opts) (:name opts) "jolt-hegel"))
         high (bit-and 0xffffffff (hash key))
         low (bit-and 0xffffffff (hash (str key "\u0000seed")))]
-    (bit-and max-int64
-             (bit-or (bit-shift-left high 32) low))))
+    ;; JavaScript bit operations are 32-bit and its numbers are exact only to
+    ;; 2^53, so the JavaScript seed keeps 53 bits.
+    #?(:cljs (+ (* (bit-and high 0x1fffff) 4294967296) (unsigned-bit-shift-right low 0))
+       :default (bit-and max-int64
+                         (bit-or (bit-shift-left high 32) low)))))
 
 (defn- fresh-seed []
   ;; Jolt does not currently provide java.util.Random, but its core rand source,
   ;; monotonic clock, and wall clock together give us a fresh, replayable seed.
-  (bit-and max-int64
-           (bit-xor (host/nano-time)
-                    (host/current-time-millis)
-                    (rand-int 2147483647))))
+  #?(:cljs (js/Math.floor (* (js/Math.random) 9007199254740992))
+     :default (bit-and max-int64
+                       (bit-xor (host/nano-time)
+                                (host/current-time-millis)
+                                (rand-int 2147483647)))))
 
 (defn- resolve-seed [opts]
   (if (some? (:seed opts))
@@ -270,6 +274,9 @@
 
 (defn- exception-type-name [error]
   #?(:jank (str (or (:type (ex-data error)) :jank/error))
+     :cljs (if (instance? ExceptionInfo error)
+             "ExceptionInfo"
+             (str (or (some-> error .-name) "js/Error")))
      :default (str (class error))))
 
 (defn- exception-origin [error]
@@ -481,6 +488,7 @@
   ;; Only stamped/debug failures need the stack. Leave arbitrary exception
   ;; data out of the native text; callers already hold the original exception.
   #?(:jank message
+     :cljs message
      :default
      (host/try-catch-all
       (let [frames (:trace (Throwable->map error))]
@@ -805,7 +813,9 @@
                  :source :native-binding
                  :expected (:libhegel-version expected-provenance)
                  :actual version/libhegel-version}))
-        opts (assoc (:options bundle) :seed (bigint (:seed bundle)) :database "")]
+        opts (assoc (:options bundle)
+                    :seed #?(:cljs (js/Number (:seed bundle)) :default (bigint (:seed bundle)))
+                    :database "")]
     (validate-run-options! opts case-fn)
     (if (seq mismatches)
       {:status :incompatible :reproduced? false :mismatches mismatches}

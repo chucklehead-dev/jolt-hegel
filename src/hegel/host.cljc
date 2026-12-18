@@ -5,13 +5,18 @@
             #?(:jolt [jolt.host :as jolt-host]
                :bb [clojure.java.io :as io]
                :jank [hegel.host.jank-host :as jank-host]
-               :clj [clojure.java.io :as io])))
+               :clj [clojure.java.io :as io]
+               :org.babashka/nbb [nbb.classpath :as nbb-classpath])
+            #?(:cljs ["fs" :as fs])
+            #?(:cljs ["path" :as node-path])))
 
 (defn runtime []
   #?(:cljr :clr
      :jolt :jolt
      :bb :bb
      :jank :jank
+     :org.babashka/nbb :nbb
+     :cljs :cljs
      :clj :jvm))
 
 (defmacro try-catch-all
@@ -27,6 +32,7 @@
         (list* 'catch
                #?(:cljr 'System.Exception
                   :jank 'cpp/jank.runtime.object_ref
+                  :cljs :default
                   :default 'Throwable)
                binding
                catch-forms)))
@@ -39,16 +45,19 @@
   [value]
   #?(:cljr (instance? System.Exception value)
      :jank (some? (ex-data value))
+     :cljs (instance? js/Error value)
      :default (instance? Throwable value)))
 
 (defn getenv [name]
   #?(:cljr (System.Environment/GetEnvironmentVariable name)
      :jank (jank-host/getenv name)
+     :cljs (aget (.-env js/process) name)
      :default (System/getenv name)))
 
 (defn current-directory []
   #?(:cljr (System.IO.Directory/GetCurrentDirectory)
      :jank (jank-host/current-directory)
+     :cljs (js/process.cwd)
      :default (System/getProperty "user.dir")))
 
 (defn absolute-path?
@@ -109,16 +118,23 @@
              (System.OperatingSystem/IsMacOS) "macOS"
              :else (System.Runtime.InteropServices.RuntimeInformation/OSDescription))
      :jank (jank-host/os-name)
+     :cljs (case (.-platform js/process)
+             "win32" "Windows"
+             "linux" "Linux"
+             "darwin" "Mac OS X"
+             (.-platform js/process))
      :default (System/getProperty "os.name")))
 
 (defn nano-time []
   #?(:cljr (* 1000000 (System.Environment/TickCount64))
      :jank (jank-host/nano-time)
+     :cljs (js/Number (js/process.hrtime.bigint))
      :default (System/nanoTime)))
 
 (defn current-time-millis []
   #?(:cljr (.ToUnixTimeMilliseconds (System.DateTimeOffset/UtcNow))
      :jank (jank-host/current-time-millis)
+     :cljs (js/Date.now)
      :default (System/currentTimeMillis)))
 
 #?(:jolt
@@ -148,11 +164,39 @@
          (or (jolt-resource-path resource-name false) resource)
          resource))))
 
+#?(:org.babashka/nbb
+   (defn- js-source-roots []
+     (remove str/blank? (str/split (or (nbb-classpath/get-classpath) "")
+                                  (re-pattern (.-delimiter node-path)))))
+   :cljs
+   (defn- js-source-roots [] []))
+
+#?(:cljs
+   (defn- js-resource-path
+     "Find a resource under a source root, or under the `resources` directory
+     beside one, on nbb's classpath. Other JavaScript builds would need to
+     embed resources at compile time, which jolt-hegel does not do yet."
+     [resource-name]
+     (let [roots (js-source-roots)]
+       (some (fn [root]
+               (let [direct (join-path root resource-name)
+                     nested (join-path (join-path (or (parent-path root) ".") "resources")
+                                       resource-name)]
+                 (cond
+                   (.existsSync fs direct) direct
+                   (.existsSync fs nested) nested
+                   :else nil)))
+             roots))))
+
+(defn- read-text [source]
+  #?(:cljs (.readFileSync fs source "utf8")
+     :default (slurp source)))
+
 (defn- resource-text* [resource-name resolver fallback]
   (if-let [resource (resolver resource-name)]
-    (slurp resource)
+    (read-text resource)
     (if-let [path (and fallback (fallback resource-name))]
-      (slurp path)
+      (read-text path)
       (throw (ex-info (str "resource not found: " resource-name)
                       {:type ::resource-not-found
                        :resource resource-name})))))
@@ -173,6 +217,9 @@
 
      :bb
      (resource-text* resource-name io/resource nil)
+
+     :cljs
+     (resource-text* resource-name js-resource-path nil)
 
      :jank
      (throw (ex-info (str "resource lookup is not available on jank: " resource-name)

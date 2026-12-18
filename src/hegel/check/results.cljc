@@ -6,7 +6,8 @@
   (result-data [result] "Structured diagnostic data for the trial, or nil."))
 
 (extend-protocol Result
-  Object
+  ;; ClojureScript's catch-all also covers JavaScript booleans and numbers.
+  #?(:cljs default :default Object)
   (pass? [value] (boolean value))
   (result-data [_] nil)
 

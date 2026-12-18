@@ -1,6 +1,12 @@
 (ns hegel.internal.binary32
   "Exact binary32 lattice checks without relying on host float narrowing.")
 
+;; ClojureScript has no auto-promoting arithmetic. JavaScript numbers are exact
+;; only to 2^53, so results beyond that are approximate on JavaScript hosts.
+#?(:cljs (def ^:private +' +))
+#?(:cljs (def ^:private -' -))
+#?(:cljs (def ^:private *' *))
+
 (def min-positive 1.401298464324817E-45)
 (def min-normal 1.1754943508222875E-38)
 (def max-finite 3.4028234663852886E38)
