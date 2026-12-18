@@ -1,0 +1,72 @@
+name: Jolt nightly qualification
+
+on:
+  schedule:
+    - cron: '23 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jolt-nightly-qualification
+  cancel-in-progress: true
+
+jobs:
+  standalone:
+    name: Standalone build / rolling Jolt nightly
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HEGEL_CACHE_DIR: ${{ github.workspace }}/.hegel-lib
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/cache-maven
+        with:
+          lane: jolt-nightly
+      - uses: ./.github/actions/cache-libhegel
+
+      - name: Install the checksum-verified rolling nightly
+        shell: bash
+        run: |
+          set -euo pipefail
+          asset=jolt-vnightly-x86_64-linux.tar.gz
+          release="$(gh api repos/jolt-lang/jolt/releases/tags/vnightly)"
+          asset_id="$(jq -r --arg name "$asset" '.assets[] | select(.name == $name) | .id' <<<"$release")"
+          digest="$(jq -r --arg name "$asset" '.assets[] | select(.name == $name) | .digest' <<<"$release")"
+          commit="$(sed -n 's/.*Built from \([0-9a-f]\{40\}\).*/\1/p' <<<"$(jq -r .body <<<"$release")")"
+          if [[ ! "$asset_id" =~ ^[0-9]+$ || ! "$digest" =~ ^sha256:[0-9a-f]{64}$ || ! "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Nightly release metadata is incomplete" >&2
+            exit 1
+          fi
+          archive="$RUNNER_TEMP/$asset"
+          install_dir="$RUNNER_TEMP/jolt-nightly"
+          gh api -H 'Accept: application/octet-stream' \
+            "repos/jolt-lang/jolt/releases/assets/$asset_id" >"$archive"
+          echo "${digest#sha256:}  $archive" | sha256sum -c -
+          mkdir -p "$install_dir"
+          tar -xzf "$archive" -C "$install_dir" --strip-components=1
+          echo "$install_dir" >> "$GITHUB_PATH"
+          echo "JOLT_NIGHTLY_COMMIT=$commit" >> "$GITHUB_ENV"
+
+      - name: Verify nightly provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(jolt --version)"
+          short="${JOLT_NIGHTLY_COMMIT:0:9}"
+          [[ "$version" == *"-g$short" ]]
+          echo "Qualified $version ($JOLT_NIGHTLY_COMMIT)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install pinned libhegel
+        run: jolt -m hegel.install fetch-libhegel
+
+      - name: Check standalone compiler inference contracts
+        run: bash script/check-jolt-standalone-inference.sh
+
+      - name: Build and relocate the real standalone Hegel consumer
+        run: bash script/check-standalone-resources.sh
