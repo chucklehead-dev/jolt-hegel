@@ -8,6 +8,7 @@
             [hegel.check.properties :as prop]
             [hegel.check.results :as results]
             [hegel.core :as h]
+            [hegel.ffi :as hffi]
             [hegel.generator :as g]
             [hegel.host :as host]))
 
@@ -190,6 +191,19 @@
                (fn [e] (is (= ::h/invalid-option (:type (ex-data e))))))
         (.catch (fn [e] (is (nil? e))))
         (.then done))))
+
+(deftest run-test-async-binds-the-stateful-step-count-before-the-first-await
+  (t/async done
+    (let [seen (atom #{})]
+      (-> (h/run-test-async! (assoc async-opts :test-cases 5 :stateful-step-count 7)
+                             (fn [_]
+                               (swap! seen conj hffi/*stateful-step-count*)
+                               (later true)))
+          (.then (fn [result]
+                   (is (= :passed (:status result)))
+                   (is (= #{7} @seen))))
+          (.catch (fn [e] (is (nil? e))))
+          (.then done)))))
 
 ;; Async tests finish after run-tests returns, so take the verdict from the
 ;; summary cljs.test reports at the end of the whole run.

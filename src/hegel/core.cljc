@@ -518,13 +518,17 @@
 #?(:cljs
    (defn- run-body-async
      "Like run-body, but awaits a case function that returns a promise.
-     Returns a promise of the outcome; it rejects where run-body throws."
-     [test-case case-fn]
+     Returns a promise of the outcome; it rejects where run-body throws.
+     The case function's synchronous part runs with `step-count` bound as
+     hffi/*stateful-step-count*; the binding ends at its first await."
+     [test-case case-fn step-count]
      (reset! async-test-case test-case)
      (-> (js/Promise.
           (fn [resolve reject]
             (try
-              (let [value (binding [*test-case* test-case] (case-fn test-case))]
+              (let [value (binding [*test-case* test-case
+                                     hffi/*stateful-step-count* step-count]
+                            (case-fn test-case))]
                 (if (and (some? value) (fn? (.-then value)))
                   (.then value resolve reject)
                   (resolve value)))
@@ -744,7 +748,7 @@
 #?(:cljs
    (defn- execute-case-async!
      "execute-case!, awaiting the case function. Returns a promise."
-     [ctx handle verbosity case-fn run-observations render-opts]
+     [ctx handle verbosity case-fn run-observations render-opts step-count]
      (-> (js/Promise.resolve nil)
          (then! (fn [_]
                   (let [started (start-case ctx handle verbosity run-observations render-opts)
@@ -752,7 +756,7 @@
                     (-> (js/Promise.resolve nil)
                         (then! (fn [_]
                                  (describe-case! ctx handle started)
-                                 (run-body-async test-case case-fn)))
+                                 (run-body-async test-case case-fn step-count)))
                         (then! (fn [outcome]
                                  (complete-case! ctx handle verbosity run-observations started outcome)))
                         (promise-finally #(run-native-cleanups! test-case))))))
@@ -787,11 +791,12 @@
 #?(:cljs
    (defn- drive-run-async!
      "drive-run!, awaiting each case before pulling the next. Returns a
-     promise of the run summary."
-     [ctx run verbosity case-fn run-observations render-opts]
+     promise of the run summary. Each case runs with `step-count` bound as
+     hffi/*stateful-step-count* until its first await."
+     [ctx run verbosity case-fn run-observations render-opts step-count]
      (letfn [(step [state]
                (if-let [handle (hffi/next-test-case! ctx run)]
-                 (then! (execute-case-async! ctx handle verbosity case-fn run-observations render-opts)
+                 (then! (execute-case-async! ctx handle verbosity case-fn run-observations render-opts step-count)
                         #(step (fold-case state %)))
                  (js/Promise.resolve (run-summary state))))]
        (-> (js/Promise.resolve initial-run-state) (then! step)))))
@@ -1146,9 +1151,9 @@
                                        (let [opts (configure-run! ctx settings overrides)
                                              native-run (hffi/run-start! ctx settings (not= :debug (:verbosity opts)))]
                                          (promise-finally
-                                          (-> (binding [hffi/*stateful-step-count* (get opts :stateful-step-count 50)]
-                                                (drive-run-async! ctx native-run (or (:verbosity opts) :normal)
-                                                                  case-fn run-observations render-opts))
+                                          (-> (drive-run-async! ctx native-run (or (:verbosity opts) :normal)
+                                                                case-fn run-observations render-opts
+                                                                (get opts :stateful-step-count 50))
                                               (then! (fn [counts]
                                                        (native-run-result ctx native-run opts counts run-observations
                                                                           (capture-replay-options opts)))))
