@@ -71,8 +71,9 @@ It returns a promise of the same result map.
 Each case runs in its own async context (Node's `AsyncLocalStorage`, which
 nbb, Bun and Deno also have), so draws after an await find their test case,
 and code the case did not start cannot: an unrelated timer that calls `draw!`
-while a case awaits gets `:hegel.core/no-test-case`. Runs may overlap, and a
-case may start and await a run of its own.
+while a case awaits gets `:hegel.core/no-test-case`, and so does work the case
+leaves running after it settles. Runs may overlap, and a case may start and
+await a run of its own.
 
 A JavaScript host without `AsyncLocalStorage` (a browser) falls back to one
 shared slot. There, only one asynchronous run may be in flight: starting

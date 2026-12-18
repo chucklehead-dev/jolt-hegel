@@ -9,7 +9,8 @@
             [hegel.internal.rule-coverage :as rule-coverage]
             [hegel.replay-bundle :as replay-bundle]
             [hegel.validation :as validation]
-            [hegel.version :as version]))
+            [hegel.version :as version]
+            #?(:cljs ["async_hooks" :as async-hooks])))
 
 (def ^:dynamic *test-case*
   "The test case currently being executed by run-test!."
@@ -18,13 +19,15 @@
 #?(:cljs
    (defonce ^:private async-local
      ;; A binding of *test-case* ends at an async case function's first await.
-     ;; Where the host has AsyncLocalStorage (Node, and so nbb, Bun and Deno),
-     ;; run-test-async! runs each case in its own async context, so draws after
-     ;; an await find their test case and nothing outside the case does.
-     (when-let [get-module (some-> js/globalThis .-process .-getBuiltinModule)]
-       (when-let [hooks (.call get-module js/process "node:async_hooks")]
-         (when-let [ctor (.-AsyncLocalStorage hooks)]
-           (new ctor))))))
+     ;; With AsyncLocalStorage (Node, and so nbb, Bun and Deno; koffi already
+     ;; ties jolt-hegel's ClojureScript to them), run-test-async! runs each
+     ;; case in its own async context, so draws after an await find their test
+     ;; case and nothing outside the case does. The store is
+     ;; {:test-case tc :live? (atom true)}; :live? turns false when the case
+     ;; settles, before its native handle is freed, so work the case left
+     ;; running cannot reach a freed test case.
+     (when-let [ctor (some-> async-hooks .-AsyncLocalStorage)]
+       (new ctor))))
 
 #?(:cljs
    (defonce ^:private async-test-case
@@ -39,7 +42,10 @@
 
 #?(:cljs
    (defn- async-test-case-now []
-     (if async-local (.getStore async-local) @async-test-case)))
+     (if async-local
+       (when-let [{:keys [test-case live?]} (.getStore async-local)]
+         (when @live? test-case))
+       @async-test-case)))
 
 #?(:jank
    ;; jank does not implement records yet. Test cases are intentionally used
@@ -544,12 +550,15 @@
                   (binding [*test-case* test-case
                             hffi/*stateful-step-count* step-count]
                     (case-fn test-case)))
-           clear! #(when-not async-local (reset! async-test-case nil))]
+           store {:test-case test-case :live? (atom true)}
+           clear! #(if async-local
+                     (reset! (:live? store) false)
+                     (reset! async-test-case nil))]
        (when-not async-local (reset! async-test-case test-case))
        (-> (js/Promise.
             (fn [resolve reject]
               (try
-                (let [value (if async-local (.run async-local test-case call) (call))]
+                (let [value (if async-local (.run async-local store call) (call))]
                   (if (and (some? value) (fn? (.-then value)))
                     (.then value resolve reject)
                     (resolve value)))

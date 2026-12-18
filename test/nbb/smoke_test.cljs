@@ -241,6 +241,26 @@
 
 ;; Async tests finish after run-tests returns, so take the verdict from the
 ;; summary cljs.test reports at the end of the whole run.
+(deftest work-a-case-leaves-behind-cannot-reach-its-test-case
+  (t/async done
+    (let [late (atom nil)
+          pause (fn [ms] (js/Promise. (fn [resolve] (js/setTimeout resolve ms))))]
+      (-> (h/run-test-async!
+           (assoc async-opts :test-cases 1)
+           (fn [_]
+             ;; Started by the case, but fires after the case has settled and
+             ;; its handle has been freed.
+             (js/setTimeout #(reset! late (try (h/draw! (g/integer 0 3)) :drew
+                                               (catch :default e (:type (ex-data e)))))
+                            10)
+             true))
+          (.then (fn [result]
+                   (is (= :passed (:status result)))
+                   (pause 30)))
+          (.then (fn [_] (is (= ::h/no-test-case @late))))
+          (.catch (fn [e] (is (nil? e))))
+          (.then done)))))
+
 (deftest without-async-local-storage-a-second-run-is-refused
   ;; Browsers lack AsyncLocalStorage; simulate that host by hiding it.
   (t/async done
