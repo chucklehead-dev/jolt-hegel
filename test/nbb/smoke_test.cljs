@@ -1,6 +1,6 @@
 (ns smoke-test
   "jolt-hegel on JavaScript: libhegel through koffi, driven by the shared
-  Clojure implementation. test_runner.cljc runs these tests on nbb (here,
+  Clojure implementation. test_runner.cljs runs these tests on nbb (here,
   `npm ci && npm test`) and compiled by shadow-cljs (see test/shadow)."
   (:require [clojure.test :as t :refer [deftest is testing]]
             [hegel.check :as check]
