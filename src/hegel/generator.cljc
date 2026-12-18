@@ -2,6 +2,7 @@
   "Composable generators backed by libhegel draws and shrinker spans."
   (:refer-clojure :exclude [boolean bytes double filter integer let list map set
                             sorted-map sorted-set string time uuid vector])
+  #?(:cljs (:require-macros [hegel.generator]))
   (:require [clojure.string :as str]
             [hegel.core :as h]
             [hegel.ffi :as hffi]
@@ -59,16 +60,27 @@
           (assoc (meta f) ::generator true)]))
 
 (def ^:private primitive-labels
-  (into {} (clojure.core/map
-            (fn [kind] [kind (hffi/label-from-name! nil (str "jolt-hegel." (name kind)))])
-            [:custom :boolean :integer :big-integer :double :float32 :bytes :string :grammar :sampled-from :just])))
+  (delay
+   (into {} (clojure.core/map
+             (fn [kind] [kind (hffi/label-from-name! nil (str "jolt-hegel." (name kind)))])
+             [:custom :boolean :integer :big-integer :double :float32 :bytes :string :grammar :sampled-from :just]))))
+
+;; Labels come from libhegel, computed as this namespace loads. A
+;; ClojureScript build loads it on the JVM, without libhegel, only to expand
+;; its macros; generators built at load time there carry no label and are
+;; never drawn from.
+(when hffi/native-available? @primitive-labels)
 
 (defn- named-generator [kind f]
-  (with-meta (composite-fn f) {::generator true ::label (get primitive-labels kind)}))
+  (with-meta (composite-fn f)
+    {::generator true
+     ::label (when hffi/native-available? (get @primitive-labels kind))}))
 
 (defn- labelled-composite [kind components body]
-  (clojure.core/let [label (hffi/label-combine!
-               (into [kind] (clojure.core/map #(or (::label (meta %)) (:custom primitive-labels)) components)))]
+  (clojure.core/let [label (when hffi/native-available?
+                             (hffi/label-combine!
+                              (into [kind] (clojure.core/map #(or (::label (meta %)) (:custom @primitive-labels))
+                                                             components))))]
     (with-meta (composite-fn (fn [test-case] (body test-case label)))
       {::generator true ::label label})))
 
@@ -729,9 +741,12 @@
 (defn- native-generator [kind builder release draw]
   ;; Validate immediately, then reuse the immutable compiled generator within
   ;; each test case. A case owns its cache and frees handles before its context.
-  (clojure.core/let [validation-context (hffi/context-new!)]
-    (with-cleanup #(release validation-context (builder validation-context))
-                  #(hffi/context-free! validation-context) (constantly true)))
+  ;; Without native access (a ClojureScript build expanding macros on the
+  ;; JVM) there is nothing to validate with, and nothing will draw.
+  (when hffi/native-available?
+    (clojure.core/let [validation-context (hffi/context-new!)]
+      (with-cleanup #(release validation-context (builder validation-context))
+                    #(hffi/context-free! validation-context) (constantly true))))
   (clojure.core/let [cache-key (gensym "native-generator-")]
     (named-generator
      kind

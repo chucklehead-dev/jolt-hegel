@@ -1,0 +1,20 @@
+{
+  "name": "jolt-hegel-shadow-cljs-smoke",
+  "private": true,
+  "description": "jolt-hegel compiled by shadow-cljs for Node, loading libhegel through koffi",
+  "scripts": {
+    "test": "shadow-cljs compile smoke && node out/smoke.js",
+    "test:release": "shadow-cljs release smoke && node out/smoke.js"
+  },
+  "devDependencies": {
+    "koffi": "3.5.1",
+    "shadow-cljs": "3.6.0"
+  },
+  "optionalDependencies": {
+    "@hegeldev/hegel-darwin-arm64": "0.6.7",
+    "@hegeldev/hegel-linux-arm64": "0.6.7",
+    "@hegeldev/hegel-linux-x64": "0.6.7",
+    "@hegeldev/hegel-win32-arm64": "0.6.7",
+    "@hegeldev/hegel-win32-x64": "0.6.7"
+  }
+}

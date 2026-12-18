@@ -14,6 +14,12 @@
   "The shared object selected for this process."
   native/library-path)
 
+(def native-available?
+  "False when this process cannot call libhegel at all (see
+  hegel.ffi.backend/available?). Loading still succeeds then, so that
+  ClojureScript builds can expand jolt-hegel's macros on the JVM."
+  backend/available?)
+
 (host/try-catch-all
  (backend/load! library-path)
  cause

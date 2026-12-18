@@ -8,6 +8,7 @@
   retry semantics remain Hegel's."
   (:refer-clojure :exclude [boolean char hash-map int keyword let list map
                             not-empty return set string symbol vector])
+  #?(:cljs (:require-macros [hegel.check.generators]))
   (:require [hegel.core :as h]
             [hegel.generator :as g]))
 

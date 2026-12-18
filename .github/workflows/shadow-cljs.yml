@@ -1,0 +1,59 @@
+name: Experimental shadow-cljs
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/shadow-cljs.yml'
+      - 'resources/hegel/abi.edn'
+      - 'src/hegel/**'
+      - 'test/nbb/**'
+      - 'test/shadow/**'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shadow-cljs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: shadow-cljs / ${{ matrix.name }} / ${{ matrix.build }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [Linux x86_64]
+        runner: [ubuntu-24.04]
+        build: [compile, release]
+        include:
+          - name: macOS arm64
+            runner: macos-15
+            build: release
+          - name: Windows x86_64
+            runner: windows-2025
+            build: release
+    defaults:
+      run:
+        working-directory: test/shadow
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      # libhegel comes from the npm package that Hegel's TypeScript frontend
+      # publishes for each platform, pinned in package-lock.json.
+      - run: npm ci
+      # compile: no optimizations. release: :advanced, which checks that
+      # JavaScript interop names survive renaming.
+      - run: npm run ${{ matrix.build == 'release' && 'test:release' || 'test' }}

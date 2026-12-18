@@ -10,6 +10,7 @@
 
 (defonce ^:private descriptor*
   (delay #?(:jank abi-data/descriptor
+            :cljs (edn/read-string (host/embedded-resource-text "hegel/abi.edn"))
             :default (edn/read-string (host/resource-text descriptor-resource)))))
 
 (defonce ^:private selected-backend-report* (atom nil))

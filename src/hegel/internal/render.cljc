@@ -207,8 +207,9 @@
   [snapshot]
   (let [text (:text snapshot)]
     (when (and text (pos? (count text)))
-      (binding [*out* *err*]
-        (print text))))
+      #?(:org.babashka/nbb (binding [*out* *err*] (print text))
+         :cljs (binding [*print-fn* *print-err-fn*] (print text))
+         :default (binding [*out* *err*] (print text)))))
   nil)
 
 (defn- unbalanced-checkpoint! [operation]

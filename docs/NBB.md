@@ -51,6 +51,33 @@ the other hosts. `cljs.test` (or `clojure.test`) works as usual, and so does
 the test.check-compatible facade (`hegel.check`, `hegel.check.generators`,
 `hegel.check.properties` and `hegel.check.clojure-test/defspec`).
 
+## Compiled ClojureScript (shadow-cljs)
+
+The same sources also compile with [shadow-cljs](https://github.com/thheller/shadow-cljs)
+for Node. Add `src` and `resources` to the build's source paths, and koffi and
+the `@hegeldev/hegel-<platform>-<arch>` packages above to the project's
+`package.json`:
+
+```clojure
+;; shadow-cljs.edn
+{:source-paths ["src" "test" "path/to/jolt-hegel/src" "path/to/jolt-hegel/resources"]
+ :builds {:test {:target :node-script :main my.test-runner/main
+                 :output-to "out/test.js"}}}
+```
+
+- **Macros expand on the JVM.** shadow-cljs loads jolt-hegel's macro
+  namespaces in Clojure, which loads `hegel.ffi` there too. That JVM needs
+  neither libhegel nor babashka.ffi: without babashka.ffi on the classpath,
+  jolt-hegel binds a stand-in backend that throws if anything calls libhegel.
+- **`resources/hegel/abi.edn` is embedded** in the compiled output, so it is
+  not needed at run time. libhegel is still found from the launch
+  directory's `package.json`.
+- **Advanced optimizations** (`shadow-cljs release`) are supported.
+- **Node only**, as on nbb.
+
+CI runs `test/shadow`, which compiles the nbb smoke tests, on Linux (with and
+without advanced optimizations), macOS arm64 and Windows x86_64.
+
 ## Asynchronous properties
 
 `hegel.core/run-test-async!` takes the same options as `run-test!`, and its case
@@ -93,14 +120,13 @@ default `:stateful-step-count` after an await.
   one-sided integer ranges keep their full span. Run seeds are
   chosen below 2^53, so a JavaScript run replays exactly; a replay bundle
   recorded on another host with a larger seed does not.
-- **nbb only.** Compiled ClojureScript (shadow-cljs, cherry) is not supported
-  yet: resources are read from nbb's classpath at run time, and macros rely on
-  nbb's interpreter.
+- **nbb and shadow-cljs only.** Other ClojureScript compilers and dialects
+  (cherry, squint) are not tested.
 - **Asynchronous properties** need `run-test-async!`; `run-test!` and the
   test.check-compatible facade do not await a returned promise. Replay bundles
   are replayed synchronously.
 - **Not yet covered by CI:** stateful machines, engine observability callbacks
   and the `hegel.malli` and Writ integrations. They use the same native boundary
-  but have not been run on nbb.
+  but have not been run on nbb or compiled.
 - **Browsers** are not supported. libhegel's WebAssembly build has a different
   calling convention and no callbacks.
