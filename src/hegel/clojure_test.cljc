@@ -1,6 +1,7 @@
 (ns hegel.clojure-test
   "Shrinking property tests embedded in clojure.test deftests."
   (:refer-clojure :exclude [with])
+  #?(:cljs (:require-macros [hegel.clojure-test]))
   (:require [clojure.string :as str]
             [clojure.test :as ct]
             [hegel.core :as h]

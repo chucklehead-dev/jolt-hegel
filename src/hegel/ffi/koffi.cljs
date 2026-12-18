@@ -14,6 +14,10 @@
   (:require [hegel.abi :as abi]
             ["koffi$default" :as koffi]))
 
+;; Called as methods of a ^js-tagged value so that advanced compilation keeps
+;; their names under any ClojureScript compiler, not only shadow-cljs.
+(def ^:private ^js koffi-js koffi)
+
 (def ^:private two-64 (js/Math.pow 2 64))
 
 (defn- scalar-type [type-id]
@@ -47,7 +51,7 @@
                                    (native-type field-type descriptor))))
                          #js {}
                          fields)
-            t (koffi/struct spec)]
+            t (.struct koffi-js spec)]
         (swap! struct-types* assoc type-id t)
         t)))
 
@@ -131,9 +135,9 @@
   (let [return (:return function)]
     (and (vector? return) (= :by-value (first return)))))
 
-(defn- make-binding [library function descriptor]
+(defn- make-binding [^js library function descriptor]
   (let [args (:args function)
-        raw (.func library (:symbol function)
+        ^js raw (.func library (:symbol function)
                    (native-type (:return function) descriptor)
                    (into-array (map #(native-type % descriptor) args)))
         expected (count args)
@@ -149,7 +153,7 @@
       (let [return-type (native-type (:return function) descriptor)]
         ;; By-value returns write into a caller-provided destination first.
         (fn [destination & values]
-          (koffi/encode destination return-type
+          (.encode koffi-js destination return-type
                         (.apply raw nil (into-array (map coerce-argument args values))))))
       (fn [& values] (call (vec values))))))
 
@@ -160,7 +164,7 @@
         (when-not (:supported? coverage)
           (throw (ex-info "koffi cannot express the canonical libhegel ABI"
                           coverage)))
-        (let [library (koffi/load library-path)
+        (let [library (.load koffi-js library-path)
               bindings (into {}
                              (map (fn [[function-id function]]
                                     [function-id (make-binding library function descriptor)]))
@@ -181,33 +185,33 @@
 (defn with-native-scope [call] (call))
 
 (def ^:private output-proto
-  (delay (koffi/proto "void hegel_output_callback(void *, void *, size_t)")))
+  (delay (.proto koffi-js "void hegel_output_callback(void *, void *, size_t)")))
 
 (defn with-output-callback
   "Keep a synchronous output callback registered for the full lexical call."
   [callback call]
-  (let [registered (koffi/register (fn [_user-data data length]
+  (let [registered (.register koffi-js (fn [_user-data data length]
                                      (callback data (from-native length)))
-                                   (koffi/pointer @output-proto))]
+                                   (.pointer koffi-js @output-proto))]
     (try
       (call registered)
-      (finally (koffi/unregister registered)))))
+      (finally (.unregister koffi-js registered)))))
 
-(defn alloc [size] (koffi/alloc "uint8_t" (max 1 size)))
-(defn free [pointer] (when-not (null? pointer) (koffi/free pointer)))
+(defn alloc [size] (.alloc koffi-js "uint8_t" (max 1 size)))
+(defn free [pointer] (when-not (null? pointer) (.free koffi-js pointer)))
 
 (defn- type-name [type]
   (if (string? type) type (or (scalar-type type) (throw (ex-info "unknown native type" {:type type})))))
 
-(defn sizeof [type] (koffi/sizeof (type-name type)))
+(defn sizeof [type] (.sizeof koffi-js (type-name type)))
 
 (defn read-value
   ([pointer type] (read-value pointer type 0))
   ([pointer type offset]
-   (from-native (koffi/decode pointer offset (type-name type)))))
+   (from-native (.decode koffi-js pointer offset (type-name type)))))
 
 (defn write-value [pointer type offset value]
-  (koffi/encode pointer offset (type-name type)
+  (.encode koffi-js pointer offset (type-name type)
                 (case (type-name type)
                   ("uint64_t" "size_t") (to-unsigned-64 value)
                   "int64_t" (to-signed-64 value)
@@ -218,18 +222,18 @@
   [pointer length]
   (if (zero? length)
     []
-    (vec (js/Array.from (js/Int8Array. (koffi/view pointer length))))))
+    (vec (js/Array.from (js/Int8Array. (.view koffi-js pointer length))))))
 
 (defn write-array [pointer value]
   (let [n (count value)]
     (when (pos? n)
-      (.set (js/Uint8Array. (koffi/view pointer n))
+      (.set (js/Uint8Array. (.view koffi-js pointer n))
             (js/Uint8Array.from (into-array value))))))
 
 (defn read-utf8 [pointer length]
   (if (zero? length)
     ""
-    (.decode (js/TextDecoder. "utf-8") (js/Uint8Array. (koffi/view pointer length)))))
+    (.decode (js/TextDecoder. "utf-8") (js/Uint8Array. (.view koffi-js pointer length)))))
 
 (defn alloc-utf8
   "Return [pointer byte-count] for one UTF-8 copy. The caller frees the pointer."
@@ -238,21 +242,21 @@
         n (.-length bytes)
         pointer (alloc (max 1 n))]
     (when (pos? n)
-      (.set (js/Uint8Array. (koffi/view pointer n)) bytes))
+      (.set (js/Uint8Array. (.view koffi-js pointer n)) bytes))
     [pointer n]))
 
-(defn native->string [pointer] (koffi/decode pointer "char *"))
+(defn native->string [pointer] (.decode koffi-js pointer "char *"))
 
 ;; A layout is the koffi struct type for a descriptor type.
 (defn layout [type-id] (native-type type-id (abi/descriptor)))
-(defn layout-size [layout] (koffi/sizeof layout))
+(defn layout-size [layout] (.sizeof koffi-js layout))
 
 (defn- field-place
   "Return [offset koffi-type] for a field path within a struct layout."
   [layout path]
   (reduce (fn [[offset t] field]
-            (let [members (.-members (koffi/type t))
-                  member (aget members (name field))]
+            (let [members (.-members (.type koffi-js t))
+                  ^js member (aget members (name field))]
               (when-not member
                 (throw (ex-info "unknown struct field" {:field field :path path})))
               [(+ offset (.-offset member)) (.-type member)]))
@@ -261,12 +265,12 @@
 
 (defn read-field [pointer layout path]
   (let [[offset t] (field-place layout path)]
-    (from-native (koffi/decode pointer offset t))))
+    (from-native (.decode koffi-js pointer offset t))))
 
 (defn write-field [pointer layout path value]
   (let [[offset t] (field-place layout path)
-        tname (.-name (koffi/type t))]
-    (koffi/encode pointer offset t
+        tname (.-name (.type koffi-js t))]
+    (.encode koffi-js pointer offset t
                   (case tname
                     ("uint64_t" "size_t" "unsigned long" "ulong" "uint64") (to-unsigned-64 value)
                     ("int64_t" "long" "int64") (to-signed-64 value)
@@ -276,4 +280,4 @@
   "Copy a descriptor-derived aggregate from native memory to the JS object
   koffi passes by value."
   [pointer layout]
-  (koffi/decode pointer layout))
+  (.decode koffi-js pointer layout))

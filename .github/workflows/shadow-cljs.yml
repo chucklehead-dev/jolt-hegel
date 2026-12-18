@@ -1,0 +1,75 @@
+name: Experimental shadow-cljs
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/shadow-cljs.yml'
+      - 'resources/hegel/abi.edn'
+      - 'src/hegel/**'
+      - 'test/nbb/**'
+      - 'test/shadow/**'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shadow-cljs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: shadow-cljs / ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux runs both builds after one dependency setup. compile: no
+          # optimizations. release: :advanced, which checks that JavaScript
+          # interop names survive renaming.
+          - name: Linux x86_64
+            runner: ubuntu-24.04
+            scripts: test test:release
+          - name: macOS arm64
+            runner: macos-15
+            scripts: test:release
+          - name: Windows x86_64
+            runner: windows-2025
+            scripts: test:release
+    defaults:
+      run:
+        shell: bash
+        working-directory: test/shadow
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: test/shadow/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      # shadow-cljs resolves its own JVM dependencies from Maven Central and
+      # Clojars into ~/.m2.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: shadow-cljs-m2-${{ runner.os }}-${{ hashFiles('test/shadow/package-lock.json', 'test/shadow/shadow-cljs.edn') }}
+      # libhegel comes from the npm package that Hegel's TypeScript frontend
+      # publishes for each platform, pinned in package-lock.json.
+      - run: npm ci
+      # Resolve JVM dependencies on their own, so that a stalled download
+      # fails here in minutes instead of using up the job.
+      - name: Resolve shadow-cljs dependencies
+        timeout-minutes: 10
+        run: npx shadow-cljs classpath > /dev/null
+      - name: Run ${{ matrix.scripts }}
+        run: for script in ${{ matrix.scripts }}; do npm run "$script"; done

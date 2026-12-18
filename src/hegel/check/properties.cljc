@@ -1,6 +1,7 @@
 (ns hegel.check.properties
   "A small source-compatible property-authoring subset of
   `clojure.test.check.properties`, backed by Hegel draws and verdicts."
+  #?(:cljs (:require-macros [hegel.check.properties]))
   (:require [hegel.core :as h]
             [hegel.generator :as g]
             [hegel.host :as host]

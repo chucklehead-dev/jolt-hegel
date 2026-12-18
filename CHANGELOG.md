@@ -6,6 +6,14 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+- Compile with shadow-cljs for Node (experimental), including advanced
+  optimizations. Macro namespaces now declare their own macros for
+  ClojureScript; `hegel.host/try-catch-all` picks the catch type from the
+  compiler; `resources/hegel/abi.edn` is embedded in compiled output; and JVM
+  Clojure without babashka.ffi (as when a ClojureScript build expands macros)
+  loads jolt-hegel with a stand-in backend that throws when called. See
+  [nbb](docs/NBB.md#compiled-clojurescript-shadow-cljs).
+
 - Add `hegel.core/run-test-async!` on ClojureScript: case functions may return
   promises, each case is awaited before the next is pulled, and draws work
   after an await. Cases run in their own `AsyncLocalStorage` context, so

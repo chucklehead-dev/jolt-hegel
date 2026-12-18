@@ -1,5 +1,6 @@
 (ns hegel.core
   "The property-test run loop and dynamic test-case API."
+  #?(:cljs (:require-macros [hegel.core]))
   (:require [clojure.string :as str]
             [hegel.ffi :as hffi]
             [hegel.host :as host]
@@ -10,14 +11,14 @@
             [hegel.replay-bundle :as replay-bundle]
             [hegel.validation :as validation]
             [hegel.version :as version]
-            #?(:cljs ["async_hooks" :as async-hooks])))
+            #?(:cljs ["module" :as node-module])))
 
 (def ^:dynamic *test-case*
   "The test case currently being executed by run-test!."
   nil)
 
 #?(:cljs
-   (defonce ^:private async-local
+   (defonce ^:private ^js async-local
      ;; A binding of *test-case* ends at an async case function's first await.
      ;; With AsyncLocalStorage (Node, and so nbb, Bun and Deno; koffi already
      ;; ties jolt-hegel's ClojureScript to them), run-test-async! runs each
@@ -26,8 +27,14 @@
      ;; {:test-case tc :live? (atom true)}; :live? turns false when the case
      ;; settles, before its native handle is freed, so work the case left
      ;; running cannot reach a freed test case.
-     (when-let [ctor (some-> async-hooks .-AsyncLocalStorage)]
-       (new ctor))))
+     ;; Loaded through createRequire rather than an ns require, which not
+     ;; every ClojureScript compiler resolves for async_hooks.
+     (when-let [^js hooks (try ((.createRequire node-module
+                                                (str (host/current-directory) "/"))
+                                "async_hooks")
+                               (catch :default _ nil))]
+       (when-let [ctor (.-AsyncLocalStorage hooks)]
+         (new ctor)))))
 
 #?(:cljs
    (defonce ^:private async-test-case
@@ -221,9 +228,15 @@
 (defmacro fprn
   "Print values to stderr during diagnostic capture passes."
   [& values]
-  `(when-final
-     (binding [*out* *err*]
-       (prn ~@values))))
+  ;; Compiled ClojureScript expands this on the JVM (&env has :ns there) and
+  ;; has no *err*: it prints to stderr through *print-err-fn*.
+  (if (:ns &env)
+    `(when-final
+       (binding [cljs.core/*print-fn* cljs.core/*print-err-fn*]
+         (prn ~@values)))
+    `(when-final
+       (binding [*out* *err*]
+         (prn ~@values)))))
 
 (defn note!
   "Record a diagnostic into the active render state (emitted once on final
@@ -309,7 +322,7 @@
   #?(:jank (str (or (:type (ex-data error)) :jank/error))
      :cljs (if (instance? ExceptionInfo error)
              "ExceptionInfo"
-             (str (or (some-> error .-name) "js/Error")))
+             (str (or (some-> ^js error .-name) "js/Error")))
      :default (str (class error))))
 
 (defn- exception-origin [error]
@@ -527,8 +540,8 @@
 #?(:cljs
    (defn- then!
      "(.then p f g) with both callbacks guarded."
-     ([p f] (.then p (guard f)))
-     ([p f g] (.then p (guard f) (guard g)))))
+     ([^js p f] (.then p (guard f)))
+     ([^js p f g] (.then p (guard f) (guard g)))))
 
 #?(:cljs
    (defn- promise-finally
@@ -558,7 +571,7 @@
        (-> (js/Promise.
             (fn [resolve reject]
               (try
-                (let [value (if async-local (.run async-local store call) (call))]
+                (let [^js value (if async-local (.run async-local store call) (call))]
                   (if (and (some? value) (fn? (.-then value)))
                     (.then value resolve reject)
                     ;; A synchronous return ends the case now: anything it
@@ -1160,7 +1173,7 @@
 
      :engine-observability with a :record-fn is not supported here, and
      stateful runs see the default :stateful-step-count after an await."
-     [opts case-fn]
+     ^js [opts case-fn]
      (let [run (fn []
                  (let [overrides (validate-run-options! opts case-fn)
                        _ (when (:record-fn (engine-observability-config overrides))

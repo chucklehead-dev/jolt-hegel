@@ -15,3 +15,7 @@ refs/
 *.log
 .DS_Store
 test/nbb/node_modules/
+test/shadow/node_modules/
+test/shadow/out/
+test/shadow/.shadow-cljs/
+test/nbb/.cljs-*/

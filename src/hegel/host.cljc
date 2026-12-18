@@ -1,5 +1,6 @@
 (ns hegel.host
   "Small host seam for resources and process identity."
+  #?(:cljs (:require-macros [hegel.host]))
   (:require [clojure.string :as str]
             #?(:jolt [clojure.java.io :as io])
             #?(:jolt [jolt.host :as jolt-host]
@@ -30,12 +31,32 @@
   (list 'try
         try-form
         (list* 'catch
-               #?(:cljr 'System.Exception
-                  :jank 'cpp/jank.runtime.object_ref
-                  :cljs :default
-                  :default 'Throwable)
+               ;; Compiled ClojureScript expands macros in Clojure on the JVM,
+               ;; so the target comes from the compiler's environment, which
+               ;; carries :ns only when compiling ClojureScript.
+               (if (:ns &env)
+                 :default
+                 #?(:cljr 'System.Exception
+                    :jank 'cpp/jank.runtime.object_ref
+                    :cljs :default
+                    :default 'Throwable))
                binding
                catch-forms)))
+
+(defmacro embedded-resource-text
+  "The text of a resource. Compiled ClojureScript has no classpath at run
+  time, so there the resource is read when the form is compiled and embedded
+  in the output; other hosts, nbb included, read it when the form runs.
+  `resource-name` must be a literal string."
+  [resource-name]
+  (if (:ns &env)
+    #?(:org.babashka/nbb `(resource-text ~resource-name)
+       :clj (if-let [resource (io/resource resource-name)]
+              (slurp resource)
+              (throw (ex-info (str "resource not found: " resource-name)
+                              {:type ::resource-not-found :resource resource-name})))
+       :default `(resource-text ~resource-name))
+    `(resource-text ~resource-name)))
 
 (defn throwable?
   "True when `value` is a throwable value on the active host.

@@ -1,0 +1,16 @@
+;; jolt-hegel compiled by shadow-cljs for Node. The tests are the nbb smoke
+;; tests (test/nbb), run through the same runner; macros expand on the JVM,
+;; which needs neither libhegel nor babashka.ffi there.
+{:source-paths ["../../src" "../../resources" "../nbb"]
+ :dependencies []
+ :builds
+ {:smoke {:target :node-script
+          :main test-runner/main
+          :output-to "out/smoke.js"
+          ;; Warnings fail the build: an expansion that names something
+          ;; compiled ClojureScript lacks (such as *err*) only warns.
+          :compiler-options {:infer-externs :auto
+                             :warnings-as-errors true
+                             :warnings {:single-segment-namespace false}}
+          ;; Release builds drop deftests unless told to keep them.
+          :release {:compiler-options {:load-tests true}}}}}

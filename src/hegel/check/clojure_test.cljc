@@ -1,5 +1,6 @@
 (ns hegel.check.clojure-test
   "Callable `defspec` integration for the portable Hegel test.check façade."
+  #?(:cljs (:require-macros [hegel.check.clojure-test]))
   (:require [clojure.test :as ct]
             [hegel.check :as check]))
 

@@ -1,12 +1,37 @@
 (ns hegel.ffi.backend
   "Selected runtime implementation of the small native boundary."
+  ;; On JVM Clojure, impl is aliased after the ns form (see below).
+  {:clj-kondo/config '{:linters {:unresolved-namespace {:exclude [impl]}}}}
   (:require [hegel.host :as host]
+            #?(:clj [clojure.java.io :as io])
             #?(:cljr [hegel.ffi.clr :as impl]
                :jolt [hegel.ffi.jolt :as impl]
                :bb [hegel.ffi.babashka :as impl]
                :jank [hegel.ffi.jank-backend :as impl]
-               :clj [hegel.ffi.babashka :as impl]
                :cljs [hegel.ffi.koffi :as impl])))
+
+#?(:bb nil
+   :jolt nil
+   :clj
+   ;; JVM Clojure uses babashka.ffi when it is on the classpath. A
+   ;; ClojureScript build loads this namespace on the JVM only to expand
+   ;; jolt-hegel's macros, so without babashka.ffi it gets a backend whose
+   ;; native operations throw. Aliased here, after the ns form, because the
+   ;; choice depends on the classpath.
+   (def ^:private babashka-ffi?
+     (boolean (some io/resource ["babashka/ffi.clj" "babashka/ffi.cljc"
+                                 "babashka/ffi__init.class"]))))
+
+#?(:bb nil
+   :jolt nil
+   :clj (if babashka-ffi?
+          (require '[hegel.ffi.babashka :as impl])
+          (require '[hegel.ffi.unavailable :as impl])))
+
+(def available?
+  "False when native calls cannot work in this process at all: JVM Clojure
+  without babashka.ffi, as when a ClojureScript build expands macros."
+  #?(:bb true :jolt true :clj babashka-ffi? :default true))
 
 (defn load! [library-path] (impl/load! library-path))
 (defn function

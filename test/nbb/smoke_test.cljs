@@ -1,7 +1,8 @@
 (ns smoke-test
-  "jolt-hegel on nbb: libhegel through koffi, driven by the shared Clojure
-  implementation. Run from this directory with `npm ci && npm test`."
-  (:require [clojure.test :as t :refer [deftest is testing run-tests]]
+  "jolt-hegel on JavaScript: libhegel through koffi, driven by the shared
+  Clojure implementation. test_runner.cljs runs these tests on nbb (here,
+  `npm ci && npm test`) and compiled by shadow-cljs (see test/shadow)."
+  (:require [clojure.test :as t :refer [deftest is testing]]
             [hegel.check :as check]
             [hegel.check.clojure-test :refer [defspec]]
             [hegel.check.generators :as tgen]
@@ -20,8 +21,9 @@
 (defn- minimal [result]
   (-> result :final first :exception ex-data))
 
-(deftest runs-on-nbb
-  (is (= :nbb (host/runtime))))
+(deftest runs-on-a-javascript-host
+  ;; :nbb when interpreted, :cljs when compiled.
+  (is (contains? #{:nbb :cljs} (host/runtime))))
 
 (deftest integers-shrink-to-the-boundary
   (let [result (run {} #(let [n (h/draw! (g/integer 0 1000))]
@@ -67,6 +69,16 @@
     (is (every? vector? values))
     (is (some seq values))))
 
+(deftest fprn-prints-during-diagnostic-passes
+  ;; Compiled ClojureScript has no *err*: there fprn's expansion must not name
+  ;; it (test/shadow fails the build on the warning that would give).
+  (let [result (run {:test-cases 50}
+                    #(let [x (h/draw! (g/integer 0 100))]
+                       (h/fprn :x x)
+                       (when (> x 10) (throw (ex-info "big" {:x x})))))]
+    (is (false? (:passed? result)))
+    (is (= {:x 11} (minimal result)))))
+
 (deftest passing-properties-pass
   (is (:passed? (run {} #(let [v (h/draw! (g/vector {:max-size 20} (g/integer -5 5)))]
                            (when-not (= v (vec (reverse (reverse v))))
@@ -79,7 +91,7 @@
   (testing "a non-ASCII counterexample shrinks"
     (let [result (run {:test-cases 500}
                       #(let [s (h/draw! (g/string {:max-size 10}))]
-                         (when (some (fn [c] (> (.charCodeAt c 0) 127)) s)
+                         (when (some (fn [^string c] (> (.charCodeAt c 0) 127)) s)
                            (throw (ex-info "non-ascii" {:s s})))))]
       (is (false? (:passed? result)))
       (is (= 1 (count (:s (minimal result))))))))
@@ -145,7 +157,7 @@
   (testing "defspec is callable and returns a compatibility result"
     (is (true? (:pass? (addition-spec 10 :seed 1))))))
 
-(defn- later [value]
+(defn- later ^js [value]
   (js/Promise. (fn [resolve] (js/setTimeout #(resolve value) 0))))
 
 (def ^:private async-opts (merge quiet {:test-cases 100 :seed 3}))
@@ -284,10 +296,12 @@
   ;; Browsers lack AsyncLocalStorage; simulate that host by hiding it.
   (t/async done
     (let [als @#'h/async-local
-          restore (fn [] #_:clj-kondo/ignore (alter-var-root #'h/async-local (constantly als)))
+          ;; set! a private var: nbb and compiled ClojureScript both allow it.
+          hide! (fn [v] (set! h/async-local v))
+          restore (fn [] (hide! als))
           o (assoc async-opts :test-cases 3)
           refused (atom [])]
-      #_:clj-kondo/ignore (alter-var-root #'h/async-local (constantly nil))
+      (hide! nil)
       (-> (h/run-test-async!
            o
            (fn [_]
@@ -316,20 +330,3 @@
                      (is (= :passed (:status result))))))
           (.catch (fn [e] (is (nil? e))))
           (.then (fn [_] (restore) (done)))))))
-
-(defonce ^:private finished? (atom false))
-
-(defmethod t/report [::t/default :end-run-tests] [{:keys [fail error]}]
-  (reset! finished? true)
-  (when (pos? (+ fail error))
-    (set! (.-exitCode js/process) 1)))
-
-;; A test whose promise never settles leaves nothing for Node to wait on, so
-;; the process would exit quietly with status 0.
-(.on js/process "exit"
-     (fn [_]
-       (when-not @finished?
-         (println "FAIL: the test run never finished; an async test did not settle")
-         (set! (.-exitCode js/process) 1))))
-
-(run-tests 'smoke-test)
