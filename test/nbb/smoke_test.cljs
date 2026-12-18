@@ -179,7 +179,7 @@
         (.then (fn [result]
                  (testing "a case function that returns a plain value runs as in run-test!"
                    (is (= :passed (:status result))))
-                 (testing "runs take turns"
+                 (testing "runs may overlap: each case sees only its own test case"
                    (js/Promise.all
                     #js [(h/run-test-async! async-opts (fn [_] (later (h/draw! (g/integer 0 3)))))
                          (h/run-test-async! async-opts (fn [_] (later (h/draw! (g/integer 0 3)))))]))))
@@ -205,10 +205,92 @@
           (.catch (fn [e] (is (nil? e))))
           (.then done)))))
 
+(deftest run-test-async-nests-and-isolates-its-test-case
+  (t/async done
+    (let [ambient (atom [])
+          probe (fn []
+                  (swap! ambient conj
+                         (try (h/draw! (g/integer 0 3)) :drew
+                              (catch :default e (:type (ex-data e))))))
+          pause (fn [ms] (js/Promise. (fn [resolve] (js/setTimeout resolve ms))))]
+      ;; A timer that no case started fires while the first case awaits.
+      (js/setTimeout probe 5)
+      (-> (h/run-test-async!
+           (assoc async-opts :test-cases 3)
+           (fn [_]
+             (let [outer (h/draw! (g/integer 0 3))]
+               (-> (pause 20)
+                   (.then (fn [_]
+                            (h/run-test-async! (assoc async-opts :test-cases 2)
+                                               (fn [_] (later (h/draw! (g/integer 0 3)))))))
+                   (.then (fn [inner]
+                            (when-not (= :passed (:status inner))
+                              (throw (ex-info "inner run did not pass" {:inner (:status inner)})))
+                            ;; The outer case's test case is still current.
+                            (<= 0 (+ outer (h/draw! (g/integer 0 3))))))))))
+          (.then (fn [result]
+                   (testing "a run nested in a case completes instead of deadlocking"
+                     (is (= :passed (:status result))))
+                   (later nil)))
+          (.then (fn [_]
+                   (testing "code outside every case cannot draw from a run in flight"
+                     (is (seq @ambient))
+                     (is (every? #{::h/no-test-case} @ambient)))))
+          (.catch (fn [e] (is (nil? e))))
+          (.then done)))))
+
 ;; Async tests finish after run-tests returns, so take the verdict from the
 ;; summary cljs.test reports at the end of the whole run.
+(deftest without-async-local-storage-a-second-run-is-refused
+  ;; Browsers lack AsyncLocalStorage; simulate that host by hiding it.
+  (t/async done
+    (let [als @#'h/async-local
+          restore (fn [] #_:clj-kondo/ignore (alter-var-root #'h/async-local (constantly als)))
+          o (assoc async-opts :test-cases 3)
+          refused (atom [])]
+      #_:clj-kondo/ignore (alter-var-root #'h/async-local (constantly nil))
+      (-> (h/run-test-async!
+           o
+           (fn [_]
+             (h/draw! (g/integer 0 3))
+             (.then (h/run-test-async! o (fn [_] true))
+                    (fn [_] (throw (ex-info "a nested run ran" {})))
+                    (fn [e]
+                      (swap! refused conj (:type (ex-data e)))
+                      ;; The case still has its test case after the refusal.
+                      (h/draw! (g/integer 0 3))))))
+          (.then (fn [result]
+                   (testing "a nested run is refused at once instead of deadlocking"
+                     (is (= :passed (:status result)))
+                     (is (seq @refused))
+                     (is (every? #{::h/concurrent-async-run} @refused)))
+                   (js/Promise.all
+                    #js [(h/run-test-async! o (fn [_] true))
+                         (.catch (h/run-test-async! o (fn [_] true)) (fn [e] (:type (ex-data e))))])))
+          (.then (fn [results]
+                   (testing "so is an overlapping run"
+                     (is (= :passed (:status (aget results 0))))
+                     (is (= ::h/concurrent-async-run (aget results 1))))
+                   (h/run-test-async! o (fn [_] true))))
+          (.then (fn [result]
+                   (testing "a run after the others settle proceeds"
+                     (is (= :passed (:status result))))))
+          (.catch (fn [e] (is (nil? e))))
+          (.then (fn [_] (restore) (done)))))))
+
+(defonce ^:private finished? (atom false))
+
 (defmethod t/report [::t/default :end-run-tests] [{:keys [fail error]}]
+  (reset! finished? true)
   (when (pos? (+ fail error))
     (set! (.-exitCode js/process) 1)))
+
+;; A test whose promise never settles leaves nothing for Node to wait on, so
+;; the process would exit quietly with status 0.
+(.on js/process "exit"
+     (fn [_]
+       (when-not @finished?
+         (println "FAIL: the test run never finished; an async test did not settle")
+         (set! (.-exitCode js/process) 1))))
 
 (run-tests 'smoke-test)

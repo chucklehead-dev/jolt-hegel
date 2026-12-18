@@ -16,12 +16,30 @@
   nil)
 
 #?(:cljs
+   (defonce ^:private async-local
+     ;; A binding of *test-case* ends at an async case function's first await.
+     ;; Where the host has AsyncLocalStorage (Node, and so nbb, Bun and Deno),
+     ;; run-test-async! runs each case in its own async context, so draws after
+     ;; an await find their test case and nothing outside the case does.
+     (when-let [get-module (some-> js/globalThis .-process .-getBuiltinModule)]
+       (when-let [hooks (.call get-module js/process "node:async_hooks")]
+         (when-let [ctor (.-AsyncLocalStorage hooks)]
+           (new ctor))))))
+
+#?(:cljs
    (defonce ^:private async-test-case
-     ;; The test case of the asynchronous run in flight (run-test-async!). A
-     ;; binding of *test-case* ends at the case function's first await, so
-     ;; draws after it find their test case here. One asynchronous run may be
-     ;; in flight at a time.
+     ;; Without AsyncLocalStorage: the test case of the one asynchronous run
+     ;; allowed in flight. Any code that runs while it awaits can see it.
      (atom nil)))
+
+#?(:cljs
+   (defonce ^:private async-run-active?
+     ;; Without AsyncLocalStorage: whether an asynchronous run is in flight.
+     (atom false)))
+
+#?(:cljs
+   (defn- async-test-case-now []
+     (if async-local (.getStore async-local) @async-test-case)))
 
 #?(:jank
    ;; jank does not implement records yet. Test cases are intentionally used
@@ -176,7 +194,7 @@
   "Return the active TestCase, or throw when called outside run-test!."
   []
   (or *test-case*
-      #?(:cljs @async-test-case)
+      #?(:cljs (async-test-case-now))
       (throw
        (ex-info "no Hegel test case is currently bound"
                 {:type ::no-test-case}))))
@@ -522,23 +540,26 @@
      The case function's synchronous part runs with `step-count` bound as
      hffi/*stateful-step-count*; the binding ends at its first await."
      [test-case case-fn step-count]
-     (reset! async-test-case test-case)
-     (-> (js/Promise.
-          (fn [resolve reject]
-            (try
-              (let [value (binding [*test-case* test-case
-                                     hffi/*stateful-step-count* step-count]
-                            (case-fn test-case))]
-                (if (and (some? value) (fn? (.-then value)))
-                  (.then value resolve reject)
-                  (resolve value)))
-              (catch :default error (reject error)))))
-         (then! (fn [value]
-                  (reset! async-test-case nil)
-                  {:status :valid :value value})
-                (fn [error]
-                  (reset! async-test-case nil)
-                  (error-outcome (host/unwrap-error error)))))))
+     (let [call (fn []
+                  (binding [*test-case* test-case
+                            hffi/*stateful-step-count* step-count]
+                    (case-fn test-case)))
+           clear! #(when-not async-local (reset! async-test-case nil))]
+       (when-not async-local (reset! async-test-case test-case))
+       (-> (js/Promise.
+            (fn [resolve reject]
+              (try
+                (let [value (if async-local (.run async-local test-case call) (call))]
+                  (if (and (some? value) (fn? (.-then value)))
+                    (.then value resolve reject)
+                    (resolve value)))
+                (catch :default error (reject error)))))
+           (then! (fn [value]
+                    (clear!)
+                    {:status :valid :value value})
+                  (fn [error]
+                    (clear!)
+                    (error-outcome (host/unwrap-error error))))))))
 
 (defn- native-status [status]
   (case status
@@ -1109,11 +1130,6 @@
         (finally
           (hffi/context-free! ctx))))))
 
-#?(:cljs
-   (defonce ^:private async-turn
-     ;; Asynchronous runs take turns: draws after an await find their test
-     ;; case through one shared slot, so one run is in flight at a time.
-     (atom (js/Promise.resolve nil))))
 
 #?(:cljs
    (defn run-test-async!
@@ -1124,7 +1140,13 @@
      the case function's awaits. Returns a promise of the same result map;
      it rejects where run-test! throws.
 
-     Runs take turns: a run started while another is in flight waits for it.
+     Where the host has AsyncLocalStorage (Node, and so nbb, Bun and Deno),
+     each case runs in its own async context: only code the case function
+     starts sees its test case, and runs may overlap or nest. Elsewhere one
+     asynchronous run may be in flight; starting another, nested or not,
+     rejects with a usage error, and any code that runs while a case awaits
+     can reach its test case.
+
      :engine-observability with a :record-fn is not supported here, and
      stateful runs see the default :stateful-step-count after an await."
      [opts case-fn]
@@ -1160,9 +1182,19 @@
                                           #(hffi/run-free! ctx native-run))))))
                                 #(hffi/settings-free! ctx settings))))))
                       #(hffi/context-free! ctx)))))
-           turn (then! @async-turn (fn [_] (run)))]
-       (reset! async-turn (.catch turn (fn [_] nil)))
-       turn)))
+           start (fn [_]
+                   (cond
+                     async-local (run)
+                     @async-run-active?
+                     (validation/usage-error!
+                      ::concurrent-async-run
+                      "another run-test-async! is in flight; without AsyncLocalStorage only one may run at a time"
+                      {})
+                     :else
+                     (do (reset! async-run-active? true)
+                         (promise-finally (then! (js/Promise.resolve nil) (fn [_] (run)))
+                                          #(reset! async-run-active? false)))))]
+       (then! (js/Promise.resolve nil) start))))
 
 (def test-fn!
   "Compatibility name for run-test!."

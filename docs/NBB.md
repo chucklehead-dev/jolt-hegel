@@ -68,9 +68,19 @@ It returns a promise of the same result map.
     (.then (fn [result] (println (:status result)))))
 ```
 
-Draws after an await find their test case through one shared slot, so runs
-take turns: a run started while another is in flight waits for it. An
-`:engine-observability` `:record-fn` is refused, and stateful runs see the
+Each case runs in its own async context (Node's `AsyncLocalStorage`, which
+nbb, Bun and Deno also have), so draws after an await find their test case,
+and code the case did not start cannot: an unrelated timer that calls `draw!`
+while a case awaits gets `:hegel.core/no-test-case`. Runs may overlap, and a
+case may start and await a run of its own.
+
+A JavaScript host without `AsyncLocalStorage` (a browser) falls back to one
+shared slot. There, only one asynchronous run may be in flight: starting
+another, nested or not, rejects at once with `:hegel.core/concurrent-async-run`
+instead of waiting, and any code that runs while a case awaits can reach its
+test case. Browsers are not supported yet in any case (see below).
+
+An `:engine-observability` `:record-fn` is refused, and stateful runs see the
 default `:stateful-step-count` after an await.
 
 ## Limits
