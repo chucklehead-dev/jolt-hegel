@@ -561,8 +561,10 @@
                 (let [value (if async-local (.run async-local store call) (call))]
                   (if (and (some? value) (fn? (.-then value)))
                     (.then value resolve reject)
-                    (resolve value)))
-                (catch :default error (reject error)))))
+                    ;; A synchronous return ends the case now: anything it
+                    ;; queued (microtasks included) must not see it as live.
+                    (do (clear!) (resolve value))))
+                (catch :default error (clear!) (reject error)))))
            (then! (fn [value]
                     (clear!)
                     {:status :valid :value value})

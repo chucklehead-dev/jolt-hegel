@@ -261,6 +261,25 @@
           (.catch (fn [e] (is (nil? e))))
           (.then done)))))
 
+(deftest a-microtask-queued-by-a-synchronous-case-cannot-draw
+  ;; A case that returns a plain value has ended when it returns, even though
+  ;; the run only learns that through a promise.
+  (t/async done
+    (let [late (atom [])]
+      (-> (h/run-test-async!
+           (assoc async-opts :test-cases 3)
+           (fn [_]
+             (js/queueMicrotask
+              #(swap! late conj (try (h/draw! (g/integer 0 3)) :drew
+                                     (catch :default e (:type (ex-data e))))))
+             true))
+          (.then (fn [result]
+                   (is (= :passed (:status result)))
+                   (is (seq @late))
+                   (is (every? #{::h/no-test-case} @late))))
+          (.catch (fn [e] (is (nil? e))))
+          (.then done)))))
+
 (deftest without-async-local-storage-a-second-run-is-refused
   ;; Browsers lack AsyncLocalStorage; simulate that host by hiding it.
   (t/async done
