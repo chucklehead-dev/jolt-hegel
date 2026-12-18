@@ -1,13 +1,14 @@
 (ns smoke-test
   "jolt-hegel on nbb: libhegel through koffi, driven by the shared Clojure
   implementation. Run from this directory with `npm ci && npm test`."
-  (:require [clojure.test :refer [deftest is testing run-tests]]
+  (:require [clojure.test :as t :refer [deftest is testing run-tests]]
             [hegel.check :as check]
             [hegel.check.clojure-test :refer [defspec]]
             [hegel.check.generators :as tgen]
             [hegel.check.properties :as prop]
             [hegel.check.results :as results]
             [hegel.core :as h]
+            [hegel.ffi :as hffi]
             [hegel.generator :as g]
             [hegel.host :as host]))
 
@@ -144,6 +145,191 @@
   (testing "defspec is callable and returns a compatibility result"
     (is (true? (:pass? (addition-spec 10 :seed 1))))))
 
-(let [{:keys [fail error]} (run-tests 'smoke-test)]
+(defn- later [value]
+  (js/Promise. (fn [resolve] (js/setTimeout #(resolve value) 0))))
+
+(def ^:private async-opts (merge quiet {:test-cases 100 :seed 3}))
+
+(deftest run-test-async-awaits-each-case
+  (t/async done
+    (-> (h/run-test-async! async-opts
+                           (fn [_]
+                             (let [x (h/draw! (g/integer 0 1000))]
+                               (.then (later x)
+                                      (fn [x]
+                                        ;; Draws work after an await.
+                                        (let [y (h/draw! (g/integer 0 10))]
+                                          (when (>= (+ x y) 500)
+                                            (throw (ex-info "too big" {:x x :y y})))
+                                          true))))))
+        (.then (fn [result]
+                 (testing "a rejection fails the case and shrinks"
+                   (is (= :failed (:status result)))
+                   (is (= {:x 490 :y 10} (minimal result))))
+                 (h/run-test-async! async-opts
+                                    (fn [_]
+                                      (.then (later (h/draw! (g/integer 0 9)))
+                                             (fn [x] (h/assume! (even? x)) true))))))
+        (.then (fn [result]
+                 (testing "assume! after an await rejects the case"
+                   (is (= :passed (:status result)))
+                   (is (= 100 (:valid-test-cases result)))
+                   (is (pos? (:invalid-test-cases result))))
+                 (h/run-test-async! async-opts (fn [_] (< (h/draw! (g/integer 0 10)) 11)))))
+        (.then (fn [result]
+                 (testing "a case function that returns a plain value runs as in run-test!"
+                   (is (= :passed (:status result))))
+                 (testing "runs may overlap: each case sees only its own test case"
+                   (js/Promise.all
+                    #js [(h/run-test-async! async-opts (fn [_] (later (h/draw! (g/integer 0 3)))))
+                         (h/run-test-async! async-opts (fn [_] (later (h/draw! (g/integer 0 3)))))]))))
+        (.then (fn [results]
+                 (is (= [:passed :passed] (mapv :status results)))
+                 (h/run-test-async! (assoc async-opts :engine-observability {:record-fn identity})
+                                    (fn [_] true))))
+        (.then (fn [_] (is false "an observability record-fn is refused"))
+               (fn [e] (is (= ::h/invalid-option (:type (ex-data e))))))
+        (.catch (fn [e] (is (nil? e))))
+        (.then done))))
+
+(deftest run-test-async-binds-the-stateful-step-count-before-the-first-await
+  (t/async done
+    (let [seen (atom #{})]
+      (-> (h/run-test-async! (assoc async-opts :test-cases 5 :stateful-step-count 7)
+                             (fn [_]
+                               (swap! seen conj hffi/*stateful-step-count*)
+                               (later true)))
+          (.then (fn [result]
+                   (is (= :passed (:status result)))
+                   (is (= #{7} @seen))))
+          (.catch (fn [e] (is (nil? e))))
+          (.then done)))))
+
+(deftest run-test-async-nests-and-isolates-its-test-case
+  (t/async done
+    (let [ambient (atom [])
+          probe (fn []
+                  (swap! ambient conj
+                         (try (h/draw! (g/integer 0 3)) :drew
+                              (catch :default e (:type (ex-data e))))))
+          pause (fn [ms] (js/Promise. (fn [resolve] (js/setTimeout resolve ms))))]
+      ;; A timer that no case started fires while the first case awaits.
+      (js/setTimeout probe 5)
+      (-> (h/run-test-async!
+           (assoc async-opts :test-cases 3)
+           (fn [_]
+             (let [outer (h/draw! (g/integer 0 3))]
+               (-> (pause 20)
+                   (.then (fn [_]
+                            (h/run-test-async! (assoc async-opts :test-cases 2)
+                                               (fn [_] (later (h/draw! (g/integer 0 3)))))))
+                   (.then (fn [inner]
+                            (when-not (= :passed (:status inner))
+                              (throw (ex-info "inner run did not pass" {:inner (:status inner)})))
+                            ;; The outer case's test case is still current.
+                            (<= 0 (+ outer (h/draw! (g/integer 0 3))))))))))
+          (.then (fn [result]
+                   (testing "a run nested in a case completes instead of deadlocking"
+                     (is (= :passed (:status result))))
+                   (later nil)))
+          (.then (fn [_]
+                   (testing "code outside every case cannot draw from a run in flight"
+                     (is (seq @ambient))
+                     (is (every? #{::h/no-test-case} @ambient)))))
+          (.catch (fn [e] (is (nil? e))))
+          (.then done)))))
+
+;; Async tests finish after run-tests returns, so take the verdict from the
+;; summary cljs.test reports at the end of the whole run.
+(deftest work-a-case-leaves-behind-cannot-reach-its-test-case
+  (t/async done
+    (let [late (atom nil)
+          pause (fn [ms] (js/Promise. (fn [resolve] (js/setTimeout resolve ms))))]
+      (-> (h/run-test-async!
+           (assoc async-opts :test-cases 1)
+           (fn [_]
+             ;; Started by the case, but fires after the case has settled and
+             ;; its handle has been freed.
+             (js/setTimeout #(reset! late (try (h/draw! (g/integer 0 3)) :drew
+                                               (catch :default e (:type (ex-data e)))))
+                            10)
+             true))
+          (.then (fn [result]
+                   (is (= :passed (:status result)))
+                   (pause 30)))
+          (.then (fn [_] (is (= ::h/no-test-case @late))))
+          (.catch (fn [e] (is (nil? e))))
+          (.then done)))))
+
+(deftest a-microtask-queued-by-a-synchronous-case-cannot-draw
+  ;; A case that returns a plain value has ended when it returns, even though
+  ;; the run only learns that through a promise.
+  (t/async done
+    (let [late (atom [])]
+      (-> (h/run-test-async!
+           (assoc async-opts :test-cases 3)
+           (fn [_]
+             (js/queueMicrotask
+              #(swap! late conj (try (h/draw! (g/integer 0 3)) :drew
+                                     (catch :default e (:type (ex-data e))))))
+             true))
+          (.then (fn [result]
+                   (is (= :passed (:status result)))
+                   (is (seq @late))
+                   (is (every? #{::h/no-test-case} @late))))
+          (.catch (fn [e] (is (nil? e))))
+          (.then done)))))
+
+(deftest without-async-local-storage-a-second-run-is-refused
+  ;; Browsers lack AsyncLocalStorage; simulate that host by hiding it.
+  (t/async done
+    (let [als @#'h/async-local
+          restore (fn [] #_:clj-kondo/ignore (alter-var-root #'h/async-local (constantly als)))
+          o (assoc async-opts :test-cases 3)
+          refused (atom [])]
+      #_:clj-kondo/ignore (alter-var-root #'h/async-local (constantly nil))
+      (-> (h/run-test-async!
+           o
+           (fn [_]
+             (h/draw! (g/integer 0 3))
+             (.then (h/run-test-async! o (fn [_] true))
+                    (fn [_] (throw (ex-info "a nested run ran" {})))
+                    (fn [e]
+                      (swap! refused conj (:type (ex-data e)))
+                      ;; The case still has its test case after the refusal.
+                      (h/draw! (g/integer 0 3))))))
+          (.then (fn [result]
+                   (testing "a nested run is refused at once instead of deadlocking"
+                     (is (= :passed (:status result)))
+                     (is (seq @refused))
+                     (is (every? #{::h/concurrent-async-run} @refused)))
+                   (js/Promise.all
+                    #js [(h/run-test-async! o (fn [_] true))
+                         (.catch (h/run-test-async! o (fn [_] true)) (fn [e] (:type (ex-data e))))])))
+          (.then (fn [results]
+                   (testing "so is an overlapping run"
+                     (is (= :passed (:status (aget results 0))))
+                     (is (= ::h/concurrent-async-run (aget results 1))))
+                   (h/run-test-async! o (fn [_] true))))
+          (.then (fn [result]
+                   (testing "a run after the others settle proceeds"
+                     (is (= :passed (:status result))))))
+          (.catch (fn [e] (is (nil? e))))
+          (.then (fn [_] (restore) (done)))))))
+
+(defonce ^:private finished? (atom false))
+
+(defmethod t/report [::t/default :end-run-tests] [{:keys [fail error]}]
+  (reset! finished? true)
   (when (pos? (+ fail error))
     (set! (.-exitCode js/process) 1)))
+
+;; A test whose promise never settles leaves nothing for Node to wait on, so
+;; the process would exit quietly with status 0.
+(.on js/process "exit"
+     (fn [_]
+       (when-not @finished?
+         (println "FAIL: the test run never finished; an async test did not settle")
+         (set! (.-exitCode js/process) 1))))
+
+(run-tests 'smoke-test)

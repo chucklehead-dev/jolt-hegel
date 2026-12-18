@@ -51,6 +51,39 @@ the other hosts. `cljs.test` (or `clojure.test`) works as usual, and so does
 the test.check-compatible facade (`hegel.check`, `hegel.check.generators`,
 `hegel.check.properties` and `hegel.check.clojure-test/defspec`).
 
+## Asynchronous properties
+
+`hegel.core/run-test-async!` takes the same options as `run-test!`, and its case
+function may return a promise. Each case is awaited before libhegel pulls the
+next, so a rejection fails the case and shrinks as a throw does, and `draw!`,
+`assume!` and the other test-case operations work before and after an await.
+It returns a promise of the same result map.
+
+```clojure
+(-> (h/run-test-async! {:test-cases 100}
+                       (fn [_]
+                         (let [id (h/draw! (g/integer 1 99))]
+                           (.then (fetch-user id)
+                                  (fn [user] (assert (= id (:id user))))))))
+    (.then (fn [result] (println (:status result)))))
+```
+
+Each case runs in its own async context (Node's `AsyncLocalStorage`, which
+nbb, Bun and Deno also have), so draws after an await find their test case,
+and code the case did not start cannot: an unrelated timer that calls `draw!`
+while a case awaits gets `:hegel.core/no-test-case`, and so does work the case
+leaves running after it settles. Runs may overlap, and a case may start and
+await a run of its own.
+
+A JavaScript host without `AsyncLocalStorage` (a browser) falls back to one
+shared slot. There, only one asynchronous run may be in flight: starting
+another, nested or not, rejects at once with `:hegel.core/concurrent-async-run`
+instead of waiting, and any code that runs while a case awaits can reach its
+test case. Browsers are not supported yet in any case (see below).
+
+An `:engine-observability` `:record-fn` is refused, and stateful runs see the
+default `:stateful-step-count` after an await.
+
 ## Limits
 
 - **Numbers.** JavaScript numbers are exact only up to 2^53. 64-bit and
@@ -63,7 +96,9 @@ the test.check-compatible facade (`hegel.check`, `hegel.check.generators`,
 - **nbb only.** Compiled ClojureScript (shadow-cljs, cherry) is not supported
   yet: resources are read from nbb's classpath at run time, and macros rely on
   nbb's interpreter.
-- **Synchronous properties.** A property that returns a promise is not awaited.
+- **Asynchronous properties** need `run-test-async!`; `run-test!` and the
+  test.check-compatible facade do not await a returned promise. Replay bundles
+  are replayed synchronously.
 - **Not yet covered by CI:** stateful machines, engine observability callbacks
   and the `hegel.malli` and Writ integrations. They use the same native boundary
   but have not been run on nbb.
