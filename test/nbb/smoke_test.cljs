@@ -2,6 +2,11 @@
   "jolt-hegel on nbb: libhegel through koffi, driven by the shared Clojure
   implementation. Run from this directory with `npm ci && npm test`."
   (:require [clojure.test :refer [deftest is testing run-tests]]
+            [hegel.check :as check]
+            [hegel.check.clojure-test :refer [defspec]]
+            [hegel.check.generators :as tgen]
+            [hegel.check.properties :as prop]
+            [hegel.check.results :as results]
             [hegel.core :as h]
             [hegel.generator :as g]
             [hegel.host :as host]))
@@ -22,6 +27,44 @@
                           (when (>= n 10) (throw (ex-info "too big" {:n n})))))]
     (is (false? (:passed? result)))
     (is (= {:n 10} (minimal result)))))
+
+(def ^:private int64-min -9223372036854775808)
+(def ^:private int64-max 9223372036854775807)
+
+(deftest default-and-one-sided-integer-ranges
+  ;; INT64_MAX has no exact double. It must still cross the ABI as INT64_MAX,
+  ;; never wrap to INT64_MIN, or default ranges collapse to one value.
+  (testing "the default range spans both signs"
+    (let [values (h/sample 100 (g/integer))]
+      (is (< 10 (count (distinct values))))
+      (is (some neg? values))
+      (is (some pos? values))))
+  (testing "a minimum alone keeps the upper bound at INT64_MAX"
+    (let [values (h/sample 100 (g/integer {:min 0}))]
+      (is (every? #(<= 0 %) values))
+      (is (< 10 (count (distinct values))))))
+  (testing "a maximum alone keeps the lower bound at INT64_MIN"
+    (let [values (h/sample 100 (g/integer {:max 0}))]
+      (is (every? #(<= % 0) values))
+      (is (< 10 (count (distinct values))))))
+  (testing "explicit full bounds"
+    (is (< 10 (count (distinct (h/sample 100 (g/integer int64-min int64-max)))))))
+  (testing "a property over the default range is falsified, not vacuous"
+    (let [result (run {} #(let [n (h/draw! (g/integer))]
+                            (when (> n 1000) (throw (ex-info "big" {:n n})))))]
+      (is (false? (:passed? result)))
+      (is (= {:n 1001} (minimal result)))))
+  (testing "one-sided ranges shrink toward their bound"
+    (is (= {:n 5} (minimal (run {} #(let [n (h/draw! (g/integer {:min 5}))]
+                                      (throw (ex-info "any" {:n n})))))))
+    (is (= {:n -5} (minimal (run {} #(let [n (h/draw! (g/integer {:max -5}))]
+                                       (throw (ex-info "any" {:n n})))))))))
+
+(deftest unbounded-collection-sizes
+  ;; UINT64_MAX ("no maximum") also has no exact double.
+  (let [values (h/sample 50 (g/vector (g/boolean)))]
+    (is (every? vector? values))
+    (is (some seq values))))
 
 (deftest passing-properties-pass
   (is (:passed? (run {} #(let [v (h/draw! (g/vector {:max-size 20} (g/integer -5 5)))]
@@ -75,6 +118,31 @@
   (let [values (h/sample 5 (g/integer 0 9))]
     (is (= 5 (count values)))
     (is (every? #(<= 0 % 9) values))))
+
+(def addition-commutes
+  (prop/for-all [a tgen/small-integer
+                 b tgen/small-integer]
+    (= (+ a b) (+ b a))))
+
+(defspec addition-spec 50 addition-commutes)
+
+(deftest test-check-facade
+  (testing "quick-check passes a law"
+    (let [result (check/quick-check 50 addition-commutes :seed 42)]
+      (is (true? (:pass? result)))
+      (is (= 42 (:seed result)))))
+  (testing "quick-check shrinks a counterexample"
+    (let [result (check/quick-check 200 (prop/for-all [n (tgen/choose 0 1000)] (< n 10))
+                                    :seed 7)]
+      (is (false? (:pass? result)))
+      (is (= [10] (get-in result [:shrunk :smallest])))))
+  (testing "JavaScript primitives are results"
+    (is (true? (results/pass? true)))
+    (is (false? (results/pass? false)))
+    (is (true? (results/pass? 1)))
+    (is (false? (results/pass? nil))))
+  (testing "defspec is callable and returns a compatibility result"
+    (is (true? (:pass? (addition-spec 10 :seed 1))))))
 
 (let [{:keys [fail error]} (run-tests 'smoke-test)]
   (when (pos? (+ fail error))

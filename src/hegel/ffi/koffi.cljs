@@ -77,18 +77,30 @@
 (defn- from-native [value]
   (if (bigint? value) (js/Number value) value))
 
+(def ^:private two-63 (js/Math.pow 2 63))
+(def ^:private uint64-max (js/BigInt "18446744073709551615"))
+(def ^:private int64-max (js/BigInt "9223372036854775807"))
+(def ^:private int64-min (js/BigInt "-9223372036854775808"))
+
+;; A double cannot hold INT64_MAX or UINT64_MAX: both round up to the next
+;; power of two, which is outside the C type and would wrap to its minimum.
+;; Every double at or past that power can only be such a rounded maximum, so
+;; it is passed as the exact maximum. Other doubles are exact integers already.
 (defn- to-unsigned-64 [value]
   (cond
     (bigint? value) value
-    (and (number? value) (>= value two-64)) (js/BigInt "18446744073709551615")
+    (and (number? value) (>= value two-64)) uint64-max
     (and (number? value) (> value 9007199254740991)) (js/BigInt value)
     :else value))
 
 (defn- to-signed-64 [value]
-  (if (and (number? value)
-           (or (> value 9007199254740991) (< value -9007199254740991)))
-    (js/BigInt value)
-    value))
+  (cond
+    (bigint? value) value
+    (not (number? value)) value
+    (>= value two-63) int64-max
+    (< value (- two-63)) int64-min
+    (or (> value 9007199254740991) (< value -9007199254740991)) (js/BigInt value)
+    :else value))
 
 (defn- coerce-argument [type value]
   (cond
