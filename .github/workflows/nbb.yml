@@ -43,6 +43,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: test/nbb/package-lock.json
       # libhegel comes from the npm package that Hegel's TypeScript frontend
       # publishes for each platform, pinned in package-lock.json.
       - run: npm ci
