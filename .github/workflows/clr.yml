@@ -74,13 +74,24 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      # Keep the pinned package from nuget.org between runs; its SHA-256 is
+      # still checked before it is used.
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/clojureclr-package
+          key: clojureclr-${{ runner.os }}-${{ env.CLOJURECLR_VERSION }}-${{ env.CLOJURECLR_NUPKG_SHA256 }}
+
       - name: Install pinned ClojureCLR runtime
         shell: pwsh
         run: |
-          $package = Join-Path $env:RUNNER_TEMP "clojure.main.$env:CLOJURECLR_VERSION.nupkg"
+          $packageDir = Join-Path $env:RUNNER_TEMP 'clojureclr-package'
+          $package = Join-Path $packageDir "clojure.main.$env:CLOJURECLR_VERSION.nupkg"
           $install = Join-Path $env:RUNNER_TEMP 'clojureclr'
           $url = "https://api.nuget.org/v3-flatcontainer/clojure.main/$env:CLOJURECLR_VERSION/clojure.main.$env:CLOJURECLR_VERSION.nupkg"
-          Invoke-WebRequest -Uri $url -OutFile $package
+          if (-not (Test-Path -LiteralPath $package)) {
+            New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
+            Invoke-WebRequest -Uri $url -OutFile $package
+          }
           $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $package).Hash.ToLowerInvariant()
           if ($actual -ne $env:CLOJURECLR_NUPKG_SHA256) {
             throw "ClojureCLR package checksum mismatch: expected $env:CLOJURECLR_NUPKG_SHA256, got $actual"

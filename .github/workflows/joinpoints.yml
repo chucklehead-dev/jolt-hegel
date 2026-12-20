@@ -66,9 +66,10 @@ jobs:
           version: 1.13.230
           asset: babashka-1.13.230-linux-amd64.tar.gz
           sha256: 590a131ec3456c2313ebcb5ae2ee6836ca1f01f481da08320cd8c8f46d3644f9
+      - uses: ./.github/actions/cache-libhegel
       - name: Install verified libhegel
         env:
-          HEGEL_CACHE_DIR: ${{ runner.temp }}/hegel-native
+          HEGEL_CACHE_DIR: ${{ github.workspace }}/.hegel-lib
         run: |
           bb -m hegel.install
           native="$HEGEL_CACHE_DIR/libhegel_c.so"

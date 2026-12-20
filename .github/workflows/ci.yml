@@ -19,12 +19,22 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # The release assets are immutable and checked below, so keep them
+      # between runs instead of downloading them for every job.
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/libhegel-release/0.53.7
+          key: libhegel-release-0.53.7-linux-amd64-4ddd44a5-765bdc34
       - name: Check the pinned libhegel temporal and reporting contracts
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download libhegel/0.53.7 --repo hegeldev/hegel \
-            --pattern hegel.h --pattern libhegel-linux-amd64.so --dir "$RUNNER_TEMP"
+          release="$HOME/.cache/libhegel-release/0.53.7"
+          if [ ! -f "$release/hegel.h" ] || [ ! -f "$release/libhegel-linux-amd64.so" ]; then
+            gh release download libhegel/0.53.7 --repo hegeldev/hegel --clobber \
+              --pattern hegel.h --pattern libhegel-linux-amd64.so --dir "$release"
+          fi
+          cp "$release/hegel.h" "$release/libhegel-linux-amd64.so" "$RUNNER_TEMP/"
           cd "$RUNNER_TEMP"
           echo '4ddd44a5dea2b1770e35869b75af0dd5faa5341eb6f6fd06fa71141234f1118e  hegel.h' | sha256sum -c -
           echo '765bdc34e5155bf09ccd73dd66c984c126d5a46a336a76e9d5f0f0deedb4d770  libhegel-linux-amd64.so' | sha256sum -c -
