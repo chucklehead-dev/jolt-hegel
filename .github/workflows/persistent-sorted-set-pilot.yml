@@ -50,7 +50,7 @@ jobs:
         run: python3 script/check-persistent-sorted-set-pilot.py
       - name: Preserve report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: persistent-sorted-set-pilot
           path: target/external-pilot/persistent-sorted-set.edn
