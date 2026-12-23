@@ -9,10 +9,19 @@
 (defn text-size
   "Count UTF-16 code units consistently, including on codepoint-indexed Jolt."
   [text]
-  (reduce (fn [size c] (+ size (if (> (int c) 65535) 2 1))) 0 text))
+  (reduce (fn [size c]
+            (+ size (if (> #?(:cljs (.charCodeAt c 0)
+                              :default (int c))
+                           65535)
+                      2
+                      1)))
+          0
+          text))
 
 (def ^:private min-int64 -9223372036854775808N)
 (def ^:private max-uint64 18446744073709551615N)
+#?(:cljs
+   (def ^:private max-uint64-exact (js/BigInt "18446744073709551615")))
 
 (defn- record-value? [value]
   ;; The experimental jank runtime has neither records nor record?.
@@ -31,7 +40,12 @@
       (false? value)
       (string? value)
       (keyword? value)
-      (and (integer? value) (<= min-int64 value max-uint64))
+      (and (integer? value)
+           #?(:cljs (and (<= min-int64 value)
+                         (if (js/Number.isFinite value)
+                           (<= (js/BigInt value) max-uint64-exact)
+                           false))
+              :default (<= min-int64 value max-uint64)))
       (finite-floating? value)))
 
 (defn- consume-node! [path depth nodes limits invalid!]

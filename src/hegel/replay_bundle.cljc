@@ -23,6 +23,10 @@
 
 (def ^:private max-int64 9223372036854775807N)
 (def ^:private max-uint64 18446744073709551615N)
+;; On ClojureScript, 18446744073709551615N reads as the rounded JS Number 2^64.
+(def ^:private max-uint64-exact
+  #?(:cljs (js/BigInt "18446744073709551615")
+     :default max-uint64))
 
 (def ^:private runtime-hosts #{:jolt :bb :jvm :jank :clr :nbb :cljs})
 (def ^:private backend-values #{:auto :default :urandom})
@@ -121,7 +125,7 @@
                  (<= (count value) 20))
     (invalid! path :canonical-unsigned64-seed-required))
   (let [seed #?(:cljs (js/BigInt value) :default (bigint value))]
-    (when (> seed max-uint64)
+    (when (> seed max-uint64-exact)
       (invalid! path :canonical-unsigned64-seed-required)))
   value)
 

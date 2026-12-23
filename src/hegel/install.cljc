@@ -163,6 +163,12 @@
               {:type ::delete-failed
                :path path}))))
 
+(defn- cleanup-on-error! [path]
+  (host/try-catch-all
+   (do (delete-if-present! path) nil)
+   cleanup-error
+   cleanup-error))
+
 (defn- download! [url path]
   (println "native: downloading" url)
   (delete-if-present! path)
@@ -171,14 +177,15 @@
      (install-backend/download! (:os (native/platform)) url path)
      (require-file! "download" path))
    cause
-   (delete-if-present! path)
-   (throw
-    (ex-info (str "failed to download " url
-                  (when-let [hint (:hegel.install/download-hint (ex-data cause))] (str ". " hint)))
-             {:type ::download-failed
-              :url url
-              :path path
-              :cause cause}))))
+   (let [cleanup-error (cleanup-on-error! path)]
+     (throw
+      (ex-info (str "failed to download " url
+                    (when-let [hint (:hegel.install/download-hint (ex-data cause))] (str ". " hint)))
+               (cond-> {:type ::download-failed
+                        :url url
+                        :path path
+                        :cause cause}
+                 cleanup-error (assoc :cleanup-error cleanup-error)))))))
 
 (defn- file-sha256 [path]
   (when (regular-file? path)
@@ -229,8 +236,13 @@
        ;; winner. Its own staging file still belongs to this invocation.
        (delete-if-present! staged))
      cause
-     (delete-if-present! staged)
-     (throw cause))
+     (let [cleanup-error (cleanup-on-error! staged)]
+       (when cleanup-error
+         (throw (ex-info (ex-message cause)
+                         (assoc (or (ex-data cause) {})
+                                :cleanup-error cleanup-error)
+                         cause)))
+       (throw cause)))
     (println "native: verified" target "(sha256" expected ")")
     target))
 

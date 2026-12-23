@@ -177,6 +177,23 @@
         (t/is (not (contains? @files @staged)))
         (t/is (not (contains? @files target)))))))
 
+(t/deftest cleanup-failure-preserves-original-error
+  (let [target "cache/libhegel"
+        files (atom {})]
+    (with-redefs [backend/path-exists? #(contains? @files %)
+                  backend/directory? (constantly false)
+                  backend/delete-file! (constantly false)
+                  backend/download! (fn [_os _url path]
+                                      (swap! files assoc path "corrupt-bytes")
+                                      true)
+                  backend/sha256 (fn [_os path] (get @files path))
+                  backend/rename-file! (constantly false)]
+      (let [error (publication-error
+                   #(invoke-download-verified! "release" target expected))
+            data (ex-data error)]
+        (t/is (= ::install/checksum-mismatch (:type data)))
+        (t/is (= ::install/delete-failed (:type (ex-data (:cleanup-error data)))))))))
+
 (t/deftest explicit-library-override-never-enters-publication
   (let [override "already-installed-library"
         downloads (atom 0)]

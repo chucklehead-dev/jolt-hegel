@@ -10,8 +10,11 @@
             [hegel.check.results :as results]
             [hegel.core :as h]
             [hegel.ffi :as hffi]
+            [hegel.ffi.koffi :as koffi-backend]
             [hegel.generator :as g]
-            [hegel.host :as host]))
+            [hegel.host :as host]
+            [hegel.internal.portable-data :as portable-data]
+            [hegel.replay-bundle :as replay-bundle]))
 
 (def quiet {:database "" :verbosity :quiet})
 
@@ -330,3 +333,46 @@
                      (is (= :passed (:status result))))))
           (.catch (fn [e] (is (nil? e))))
           (.then (fn [_] (restore) (done)))))))
+
+(deftest portable-data-and-replay-bundle-uint64-bounds
+  (is (= 4 (portable-data/text-size "a😀b")))
+  (is (= 3 (portable-data/text-size "aλb")))
+  (let [invalid-called (atom nil)
+        invalid! (fn [_path reason]
+                   (reset! invalid-called reason)
+                   (throw (ex-info "invalid" {:reason reason})))
+        bundle {:format :hegel/replay-bundle
+                :schema-version 1
+                :provenance {:hegel-sha "0123456789abcdef0123456789abcdef01234567"
+                             :libhegel-version "0.53.7"
+                             :runtime {:host :nbb :version "1.6.215" :os "linux" :arch "amd64"}
+                             :property-id "test/uint64"
+                             :generator-revision "1"
+                             :model-revision nil}
+                :seed "18446744073709551615"
+                :options {}
+                :failures [{:origin "o" :reproduction-blob "blob"}]}]
+    (is (some? (replay-bundle/validate! bundle)))
+    (is (= :canonical-unsigned64-seed-required
+           (try (replay-bundle/validate! (assoc bundle :seed "18446744073709551616"))
+                nil
+                (catch :default e (:reason (ex-data e))))))
+    (is (= 42 (portable-data/validate! 42 replay-bundle/limits invalid!)))
+    ;; Finite JS Numbers >= 2^64 remain valid finite doubles in EDN, while BigInt
+    ;; values outside the portable scalar set are rejected.
+    (is (= 1e20 (portable-data/validate! 1e20 replay-bundle/limits invalid!)))
+    (is (= :opaque-value
+           (try (portable-data/validate! (js/BigInt "18446744073709551616")
+                                         replay-bundle/limits invalid!)
+                nil
+                (catch :default e (:reason (ex-data e))))))
+    (is (= :opaque-value @invalid-called))
+    ;; Non-finite floats must not silently clamp to INT64/UINT64 bounds in koffi.
+    (is (= :hegel.ffi.koffi/invalid-integer
+           (try (#'koffi-backend/to-unsigned-64 ##Inf)
+                nil
+                (catch :default e (:type (ex-data e))))))
+    (is (= :hegel.ffi.koffi/invalid-integer
+           (try (#'koffi-backend/to-signed-64 ##-Inf)
+                nil
+                (catch :default e (:type (ex-data e))))))))

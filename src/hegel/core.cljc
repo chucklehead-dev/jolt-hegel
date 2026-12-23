@@ -979,14 +979,19 @@
           (conj {:path [:libhegel-version]
                  :source :native-binding
                  :expected (:libhegel-version expected-provenance)
-                 :actual version/libhegel-version}))
-        opts (assoc (:options bundle)
-                    :seed #?(:cljs (js/Number (:seed bundle)) :default (bigint (:seed bundle)))
-                    :database "")]
-    (validate-run-options! opts case-fn)
+                 :actual version/libhegel-version}))]
     (if (seq mismatches)
       {:status :incompatible :reproduced? false :mismatches mismatches}
-      (do
+      (let [seed #?(:cljs (let [n (js/Number (:seed bundle))]
+                            (when-not (js/Number.isSafeInteger n)
+                              (validation/usage-error!
+                               ::invalid-option
+                               "replay-bundle! seed exceeds JavaScript's exact safe integer range"
+                               {:option :seed :seed (:seed bundle)}))
+                            n)
+                    :default (bigint (:seed bundle)))
+            opts (assoc (:options bundle) :seed seed :database "")]
+        (validate-run-options! opts case-fn)
         (hffi/ensure-compatible-version!)
         (let [ctx (hffi/context-new!)
               render-opts (render/resolve-options (:counterexample opts))]
