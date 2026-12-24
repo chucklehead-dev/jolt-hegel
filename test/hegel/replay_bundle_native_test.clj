@@ -123,12 +123,18 @@
         (is (= [{:path [:libhegel-version] :source :native-binding
                  :expected "0.33.3" :actual version/libhegel-version}]
                (:mismatches (h/replay-bundle! wrong (assoc step-bundle :provenance wrong) property)))))
-      ;; Incompatible provenance returns :incompatible before option validation
-      ;; even if the bundle carries an option not recognised by this runtime.
+      ;; Mismatched provenance returns :incompatible before execution validation
+      ;; (including case-fn validation), while strict v1 schema validation still
+      ;; rejects unknown options first.
       (let [other-sha "ffffffffffffffffffffffffffffffffffffffff"
             mismatched (assoc-in step-bundle [:provenance :hegel-sha] other-sha)]
         (is (= :incompatible
-               (:status (h/replay-bundle! provenance mismatched :not-a-fn)))))
+               (:status (h/replay-bundle! provenance mismatched :not-a-fn))))
+        (is (= :hegel.replay-bundle/invalid-bundle
+               (:type (ex-data (caught #(h/replay-bundle!
+                                         provenance
+                                         (assoc-in mismatched [:options :future-option] true)
+                                         property)))))))
       (is (empty? @calls)))))
 
 (deftest missed-replays-explain-the-observed-outcome

@@ -23,7 +23,11 @@
 
 (def ^:private max-int64 9223372036854775807N)
 (def ^:private max-uint64 18446744073709551615N)
-;; On ClojureScript, 18446744073709551615N reads as the rounded JS Number 2^64.
+;; On ClojureScript, 9223372036854775807N and 18446744073709551615N read as
+;; rounded JS Numbers (2^63 and 2^64). Use exact BigInt bounds there.
+(def ^:private max-int64-exact
+  #?(:cljs (js/BigInt "9223372036854775807")
+     :default max-int64))
 (def ^:private max-uint64-exact
   #?(:cljs (js/BigInt "18446744073709551615")
      :default max-uint64))
@@ -79,7 +83,10 @@
   value)
 
 (defn- require-integer-range! [path value minimum maximum]
-  (when-not (and (integer? value) (<= minimum value maximum))
+  (when-not (and (integer? value)
+                 #?(:cljs (and (js/Number.isFinite value)
+                               (<= (js/BigInt minimum) (js/BigInt value) (js/BigInt maximum)))
+                    :default (<= minimum value maximum)))
     (invalid! path :integer-out-of-range))
   value)
 
@@ -167,13 +174,13 @@
     (require-one-of! (conj path :backend) (:backend options) backend-values))
   (when (contains? options :test-cases)
     (require-integer-range! (conj path :test-cases) (:test-cases options)
-                            1 max-uint64))
+                            1 max-uint64-exact))
   (when (contains? options :nondeterminism-strictness)
     (require-one-of! (conj path :nondeterminism-strictness)
                      (:nondeterminism-strictness options) #{:quiet :warn :error}))
   (when (contains? options :stateful-step-count)
     (require-integer-range! (conj path :stateful-step-count)
-                            (:stateful-step-count options) 1 max-int64))
+                            (:stateful-step-count options) 1 max-int64-exact))
   (when (contains? options :verbosity)
     (require-one-of! (conj path :verbosity) (:verbosity options)
                      verbosity-values))
@@ -336,7 +343,12 @@
   (reduce get value path))
 
 (defn compatibility
-  "Compare validated provenance exactly, reporting mismatches in stable order."
+  "Compare validated provenance exactly, reporting mismatches in stable order.
+
+  Uses strict schema-first validation: both `expected-provenance` and `bundle`
+  must conform to the supported v1 schema before provenance mismatches are
+  reported, so an untrusted bundle carrying unknown fields or options throws
+  ::invalid-bundle instead of returning :mismatches."
   [expected-provenance bundle]
   (validate-provenance! expected-provenance)
   (validate! bundle)

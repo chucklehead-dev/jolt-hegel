@@ -20,8 +20,6 @@
 
 (def ^:private min-int64 -9223372036854775808N)
 (def ^:private max-uint64 18446744073709551615N)
-#?(:cljs
-   (def ^:private max-uint64-exact (js/BigInt "18446744073709551615")))
 
 (defn- record-value? [value]
   ;; The experimental jank runtime has neither records nor record?.
@@ -35,17 +33,16 @@
        (not= value ##-Inf)))
 
 (defn- portable-scalar? [value]
+  ;; Generic portable data allows finite floating-point numbers (which on
+  ;; ClojureScript includes all finite JS Numbers). Schema-specific integer
+  ;; validators (e.g. replay-bundle, core option validation) enforce exact
+  ;; int64/uint64 integer bounds.
   (or (nil? value)
       (true? value)
       (false? value)
       (string? value)
       (keyword? value)
-      (and (integer? value)
-           #?(:cljs (and (<= min-int64 value)
-                         (if (js/Number.isFinite value)
-                           (<= (js/BigInt value) max-uint64-exact)
-                           false))
-              :default (<= min-int64 value max-uint64)))
+      (and (integer? value) (<= min-int64 value max-uint64))
       (finite-floating? value)))
 
 (defn- consume-node! [path depth nodes limits invalid!]

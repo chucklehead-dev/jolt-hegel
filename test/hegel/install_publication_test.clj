@@ -178,21 +178,50 @@
         (t/is (not (contains? @files target)))))))
 
 (t/deftest cleanup-failure-preserves-original-error
-  (let [target "cache/libhegel"
-        files (atom {})]
-    (with-redefs [backend/path-exists? #(contains? @files %)
-                  backend/directory? (constantly false)
-                  backend/delete-file! (constantly false)
-                  backend/download! (fn [_os _url path]
-                                      (swap! files assoc path "corrupt-bytes")
-                                      true)
-                  backend/sha256 (fn [_os path] (get @files path))
-                  backend/rename-file! (constantly false)]
-      (let [error (publication-error
-                   #(invoke-download-verified! "release" target expected))
-            data (ex-data error)]
-        (t/is (= ::install/checksum-mismatch (:type data)))
-        (t/is (= ::install/delete-failed (:type (ex-data (:cleanup-error data)))))))))
+  (let [target "cache/libhegel"]
+    (t/testing "checksum mismatch"
+      (let [files (atom {})]
+        (with-redefs [backend/path-exists? #(contains? @files %)
+                      backend/directory? (constantly false)
+                      backend/delete-file! (constantly false)
+                      backend/download! (fn [_os _url path]
+                                          (swap! files assoc path "corrupt-bytes")
+                                          true)
+                      backend/sha256 (fn [_os path] (get @files path))
+                      backend/rename-file! (constantly false)]
+          (let [data (ex-data (publication-error
+                               #(invoke-download-verified! "release" target expected)))]
+            (t/is (= ::install/checksum-mismatch (:type data)))
+            (t/is (= ::install/delete-failed (:type (ex-data (:cleanup-error data)))))))))
+    (t/testing "download failure"
+      (let [files (atom {})]
+        (with-redefs [backend/path-exists? #(contains? @files %)
+                      backend/directory? (constantly false)
+                      backend/delete-file! (constantly false)
+                      backend/download! (fn [_os _url path]
+                                          (swap! files assoc path "partial-bytes")
+                                          (throw (ex-info "network reset" {:kind :io})))
+                      backend/sha256 (fn [_os path] (get @files path))
+                      backend/rename-file! (constantly false)]
+          (let [data (ex-data (publication-error
+                               #(invoke-download-verified! "release" target expected)))]
+            (t/is (= ::install/download-failed (:type data)))
+            (t/is (= ::install/delete-failed (:type (ex-data (:cleanup-error data)))))))))
+    (t/testing "replace failure"
+      (let [files (atom {target "old-bytes"})]
+        (with-redefs [backend/path-exists? #(contains? @files %)
+                      backend/directory? (constantly false)
+                      backend/delete-file! (constantly false)
+                      backend/download! (fn [_os _url path]
+                                          (swap! files assoc path expected)
+                                          true)
+                      backend/sha256 (fn [_os path] (get @files path))
+                      backend/rename-file! (constantly false)]
+          (let [data (ex-data (publication-error
+                               #(invoke-download-verified! "release" target expected)))]
+            (t/is (= ::install/replace-failed (:type data)))
+            (t/is (= "old-bytes" (get @files target)))
+            (t/is (= ::install/delete-failed (:type (ex-data (:cleanup-error data)))))))))))
 
 (t/deftest explicit-library-override-never-enters-publication
   (let [override "already-installed-library"
