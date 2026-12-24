@@ -374,6 +374,15 @@
     (enum-value! (if (= option :phases) :phase :health-check) allowed value))
   values)
 
+(defn- validate-seed! [seed]
+  #?(:cljs (when-not (and (js/Number.isSafeInteger seed) (not (neg? seed)))
+             (validation/usage-error!
+              ::invalid-option
+              "seed on a JavaScript host must be a non-negative safe integer (0 to 2^53-1)"
+              {:option :seed :value seed}))
+     :default (validation/require-integer-range! ::invalid-option :seed seed
+                                                 0 max-uint64)))
+
 (defn- validate-run-options! [opts case-fn]
   (validation/reject-unknown-keys! ::invalid-option "run-test! options"
                                    run-option-keys opts)
@@ -425,14 +434,7 @@
        :default (validation/require-integer-range! ::invalid-option :stateful-step-count
                                                    (:stateful-step-count opts) 1 max-int64)))
   (when (contains? opts :seed)
-    #?(:cljs (let [v (:seed opts)]
-               (when-not (and (js/Number.isSafeInteger v) (not (neg? v)))
-                 (validation/usage-error!
-                  ::invalid-option
-                  "seed on a JavaScript host must be a non-negative safe integer (0 to 2^53-1)"
-                  {:option :seed :value v})))
-       :default (validation/require-integer-range! ::invalid-option :seed (:seed opts)
-                                                   0 max-uint64)))
+    (validate-seed! (:seed opts)))
   (doseq [option [:print-blob? :unbounded-choices? :derandomize? :report-multiple-failures? :stop-on-first-failure?
                   :show-statistics? :observations?]
           :when (contains? opts option)]
@@ -1063,6 +1065,7 @@
   [ctx settings overrides]
   (let [effective (merge (resolved-settings ctx settings) overrides)
         seed (resolve-seed effective)
+        _ (validate-seed! seed)
         opts (assoc effective :seed seed
                               :nondeterminism-strictness (get overrides :nondeterminism-strictness :error))]
     (configure-settings! ctx settings (assoc overrides :seed seed))

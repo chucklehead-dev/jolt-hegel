@@ -472,3 +472,80 @@
                (fn [e] (is (= ::h/invalid-option (:type (ex-data e))))))
         (.catch (fn [e] (is (nil? e))))
         (.then done))))
+
+(defn- with-hegel-seed [value f]
+  (let [env (.-env js/process)
+        had? (js/Object.prototype.hasOwnProperty.call env "HEGEL_SEED")
+        orig (aget env "HEGEL_SEED")]
+    (if (some? value)
+      (aset env "HEGEL_SEED" value)
+      (js-delete env "HEGEL_SEED"))
+    (try (f)
+         (finally
+           (if had?
+             (aset env "HEGEL_SEED" orig)
+             (js-delete env "HEGEL_SEED"))))))
+
+(deftest inherited-seed-bounds-from-env-and-settings
+  (let [provenance {:hegel-sha "0123456789abcdef0123456789abcdef01234567"
+                    :libhegel-version version/libhegel-version
+                    :runtime {:host (host/runtime) :version "node" :os "linux" :arch "amd64"}
+                    :property-id "smoke/inherited-seed-bounds"
+                    :generator-revision "1"
+                    :model-revision nil}
+        failing (fn [_]
+                  (let [x (h/draw! (g/integer 0 100))]
+                    (when (>= x 10) (throw (ex-info "big" {:x x})))))]
+    (testing "HEGEL_SEED=2^53-1 executes and replays identically"
+      (with-hegel-seed "9007199254740991"
+        (fn []
+          (let [result (h/run-test! (merge quiet {:test-cases 200}) failing)
+                bundle (replay-bundle/from-result provenance result)
+                replayed (h/replay-bundle! provenance bundle failing)]
+            (is (= :failed (:status result)))
+            (is (= "9007199254740991" (:seed result)))
+            (is (= :reproduced (:status replayed)))))))
+    (testing "HEGEL_SEED=2^53+1 throws before property execution"
+      (let [calls (atom 0)]
+        (with-hegel-seed "9007199254740993"
+          (fn []
+            (is (= ::h/invalid-option
+                   (try (h/run-test! (merge quiet {:test-cases 1})
+                                     (fn [_] (swap! calls inc) true))
+                        nil
+                        (catch :default e (:type (ex-data e))))))
+            (is (zero? @calls))))))
+    (testing "explicit safe :seed overrides unsafe HEGEL_SEED"
+      (with-hegel-seed "9007199254740993"
+        (fn []
+          (let [result (h/run-test! (merge quiet {:test-cases 1 :seed 42}) (fn [_] true))]
+            (is (= :passed (:status result)))
+            (is (= "42" (:seed result)))))))
+    (testing "unsafe seed returned by native settings is rejected unless overridden"
+      (let [calls (atom 0)]
+        (with-redefs [hffi/settings-seed! (constantly 9007199254740992)]
+          (is (= ::h/invalid-option
+                 (try (h/run-test! (merge quiet {:test-cases 1})
+                                   (fn [_] (swap! calls inc) true))
+                      nil
+                      (catch :default e (:type (ex-data e))))))
+          (is (zero? @calls))
+          (is (= "42" (:seed (h/run-test! (merge quiet {:test-cases 1 :seed 42})
+                                          (fn [_] true)))))))))
+  (let [env (.-env js/process)
+        had? (js/Object.prototype.hasOwnProperty.call env "HEGEL_SEED")
+        orig (aget env "HEGEL_SEED")
+        restore! (fn []
+                   (if had?
+                     (aset env "HEGEL_SEED" orig)
+                     (js-delete env "HEGEL_SEED")))
+        calls (atom 0)]
+    (aset env "HEGEL_SEED" "9007199254740993")
+    (t/async done
+      (-> (h/run-test-async! (merge quiet {:test-cases 1}) (fn [_] (swap! calls inc) true))
+          (.then (fn [_] (is false "run-test-async! must reject unsafe HEGEL_SEED"))
+                 (fn [e]
+                   (is (= ::h/invalid-option (:type (ex-data e))))
+                   (is (zero? @calls))))
+          (.catch (fn [e] (is (nil? e))))
+          (.then (fn [_] (restore!) (done)))))))
