@@ -93,6 +93,9 @@
 (defn- to-unsigned-64 [value]
   (cond
     (bigint? value) value
+    (and (number? value) (not (js/Number.isFinite value)))
+    (throw (ex-info "unsigned 64-bit integer argument must be finite"
+                    {:type ::invalid-integer :value value}))
     (and (number? value) (>= value two-64)) uint64-max
     (and (number? value) (> value 9007199254740991)) (js/BigInt value)
     :else value))
@@ -101,6 +104,9 @@
   (cond
     (bigint? value) value
     (not (number? value)) value
+    (not (js/Number.isFinite value))
+    (throw (ex-info "signed 64-bit integer argument must be finite"
+                    {:type ::invalid-integer :value value}))
     (>= value two-63) int64-max
     (< value (- two-63)) int64-min
     (or (> value 9007199254740991) (< value -9007199254740991)) (js/BigInt value)
@@ -141,21 +147,22 @@
                    (native-type (:return function) descriptor)
                    (into-array (map #(native-type % descriptor) args)))
         expected (count args)
-        call (fn [values]
-               (when-not (= expected (count values))
-                 (throw (ex-info (str "libhegel function " (:symbol function)
-                                      " expects " expected " args, got "
-                                      (count values))
-                                 {:type ::wrong-arity
-                                  :symbol (:symbol function)})))
-               (from-native (.apply raw nil (into-array (map coerce-argument args values)))))]
+        check-arity! (fn [values]
+                       (when-not (= expected (count values))
+                         (throw (ex-info (str "libhegel function " (:symbol function)
+                                              " expects " expected " args, got "
+                                              (count values))
+                                         {:type ::wrong-arity
+                                          :symbol (:symbol function)}))))
+        invoke-raw (fn [values]
+                     (check-arity! values)
+                     (.apply raw nil (into-array (map coerce-argument args values))))]
     (if (by-value-return? function)
       (let [return-type (native-type (:return function) descriptor)]
         ;; By-value returns write into a caller-provided destination first.
         (fn [destination & values]
-          (.encode koffi-js destination return-type
-                        (.apply raw nil (into-array (map coerce-argument args values))))))
-      (fn [& values] (call (vec values))))))
+          (.encode koffi-js destination return-type (invoke-raw (vec values)))))
+      (fn [& values] (from-native (invoke-raw (vec values)))))))
 
 (defn load! [library-path]
   (or @functions*

@@ -10,8 +10,12 @@
             [hegel.check.results :as results]
             [hegel.core :as h]
             [hegel.ffi :as hffi]
+            [hegel.ffi.koffi :as koffi-backend]
             [hegel.generator :as g]
-            [hegel.host :as host]))
+            [hegel.host :as host]
+            [hegel.internal.portable-data :as portable-data]
+            [hegel.replay-bundle :as replay-bundle]
+            [hegel.version :as version]))
 
 (def quiet {:database "" :verbosity :quiet})
 
@@ -330,3 +334,218 @@
                      (is (= :passed (:status result))))))
           (.catch (fn [e] (is (nil? e))))
           (.then (fn [_] (restore) (done)))))))
+
+(deftest portable-data-and-replay-bundle-uint64-bounds
+  (is (= 4 (portable-data/text-size "a😀b")))
+  (is (= 3 (portable-data/text-size "aλb")))
+  (let [invalid-called (atom nil)
+        invalid! (fn [_path reason]
+                   (reset! invalid-called reason)
+                   (throw (ex-info "invalid" {:reason reason})))
+        bundle {:format :hegel/replay-bundle
+                :schema-version 1
+                :provenance {:hegel-sha "0123456789abcdef0123456789abcdef01234567"
+                             :libhegel-version "0.53.7"
+                             :runtime {:host :nbb :version "1.6.215" :os "linux" :arch "amd64"}
+                             :property-id "test/uint64"
+                             :generator-revision "1"
+                             :model-revision nil}
+                :seed "18446744073709551615"
+                :options {}
+                :failures [{:origin "o" :reproduction-blob "blob"}]}]
+    (is (some? (replay-bundle/validate! bundle)))
+    (is (= :canonical-unsigned64-seed-required
+           (try (replay-bundle/validate! (assoc bundle :seed "18446744073709551616"))
+                nil
+                (catch :default e (:reason (ex-data e))))))
+    (is (= 42 (portable-data/validate! 42 replay-bundle/limits invalid!)))
+    ;; Finite JS Numbers >= 2^64 remain valid finite doubles in EDN, while BigInt
+    ;; values outside the portable scalar set are rejected.
+    (is (= 1e20 (portable-data/validate! 1e20 replay-bundle/limits invalid!)))
+    (is (= :opaque-value
+           (try (portable-data/validate! (js/BigInt "18446744073709551616")
+                                         replay-bundle/limits invalid!)
+                nil
+                (catch :default e (:reason (ex-data e))))))
+    (is (= :opaque-value @invalid-called))
+    ;; Non-finite floats must not silently clamp to INT64/UINT64 bounds in koffi.
+    (is (= :hegel.ffi.koffi/invalid-integer
+           (try (#'koffi-backend/to-unsigned-64 ##Inf)
+                nil
+                (catch :default e (:type (ex-data e))))))
+    (is (= :hegel.ffi.koffi/invalid-integer
+           (try (#'koffi-backend/to-unsigned-64 ##-Inf)
+                nil
+                (catch :default e (:type (ex-data e))))))
+    (is (= :hegel.ffi.koffi/invalid-integer
+           (try (#'koffi-backend/to-unsigned-64 ##NaN)
+                nil
+                (catch :default e (:type (ex-data e))))))
+    (is (= :hegel.ffi.koffi/invalid-integer
+           (try (#'koffi-backend/to-signed-64 ##Inf)
+                nil
+                (catch :default e (:type (ex-data e))))))
+    (is (= :hegel.ffi.koffi/invalid-integer
+           (try (#'koffi-backend/to-signed-64 ##-Inf)
+                nil
+                (catch :default e (:type (ex-data e))))))
+    (is (= :hegel.ffi.koffi/invalid-integer
+           (try (#'koffi-backend/to-signed-64 ##NaN)
+                nil
+                (catch :default e (:type (ex-data e))))))
+    ;; Replay option integer domains reject rounded 2^64 and 2^63 bounds.
+    (is (= :integer-out-of-range
+           (try (replay-bundle/validate! (assoc-in bundle [:options :test-cases] (js/Math.pow 2 64)))
+                nil
+                (catch :default e (:reason (ex-data e))))))
+    (is (= :integer-out-of-range
+           (try (replay-bundle/validate! (assoc-in bundle [:options :stateful-step-count] (js/Math.pow 2 63)))
+                nil
+                (catch :default e (:reason (ex-data e))))))
+    (is (= ::h/invalid-option
+           (try (h/run-test! (assoc quiet :test-cases (js/Math.pow 2 64)) (fn [_] true))
+                nil
+                (catch :default e (:type (ex-data e))))))
+    (is (= ::h/invalid-option
+           (try (h/run-test! (assoc quiet :stateful-step-count (js/Math.pow 2 63)) (fn [_] true))
+                nil
+                (catch :default e (:type (ex-data e))))))))
+
+(deftest koffi-by-value-return-checks-arity-before-calling-native
+  (let [calls (atom 0)
+        fake-lib #js {:func (fn [_sym _ret _args]
+                              (fn [& _] (swap! calls inc) :native-result))}
+        descriptor {:types {:pair {:kind :struct :fields [{:name :a :type :c/int32}]}}}
+        function {:symbol "fake_by_val"
+                  :args [:c/int32 :c/int32]
+                  :return [:by-value :pair]}
+        binding-fn (#'koffi-backend/make-binding fake-lib function descriptor)]
+    (is (= ::koffi-backend/wrong-arity
+           (try (binding-fn #js {} 1)
+                nil
+                (catch :default e (:type (ex-data e))))))
+    (is (= ::koffi-backend/wrong-arity
+           (try (binding-fn #js {} 1 2 3)
+                nil
+                (catch :default e (:type (ex-data e))))))
+    (is (zero? @calls))))
+
+(deftest seed-bounds-are-consistent-across-run-async-and-replay
+  (let [max-safe 9007199254740991
+        first-unsafe 9007199254740992
+        provenance {:hegel-sha "0123456789abcdef0123456789abcdef01234567"
+                    :libhegel-version version/libhegel-version
+                    :runtime {:host (host/runtime) :version "node" :os "linux" :arch "amd64"}
+                    :property-id "smoke/seed-bounds"
+                    :generator-revision "1"
+                    :model-revision nil}
+        failing (fn [_]
+                  (let [x (h/draw! (g/integer 0 100))]
+                    (when (>= x 10) (throw (ex-info "big" {:x x})))))]
+    (testing "2^53 - 1 executes and replays identically"
+      (let [result (h/run-test! (merge quiet {:test-cases 200 :seed max-safe}) failing)
+            bundle (replay-bundle/from-result provenance result)
+            replayed (h/replay-bundle! provenance bundle failing)]
+        (is (= :failed (:status result)))
+        (is (= (str max-safe) (:seed result)))
+        (is (= :reproduced (:status replayed)))))
+    (testing "2^53 is rejected by run-test! and run-test-async!"
+      (is (= ::h/invalid-option
+             (try (h/run-test! (merge quiet {:test-cases 1 :seed first-unsafe}) (fn [_] true))
+                  nil
+                  (catch :default e (:type (ex-data e))))))
+      (is (= ::h/invalid-option
+             (try (h/replay-bundle!
+                   provenance
+                   {:format :hegel/replay-bundle
+                    :schema-version 1
+                    :provenance provenance
+                    :seed "9007199254740993"
+                    :options {}
+                    :failures [{:origin "o" :reproduction-blob "blob"}]}
+                   (fn [_] true))
+                  nil
+                  (catch :default e (:type (ex-data e))))))))
+  (t/async done
+    (-> (h/run-test-async! (merge quiet {:test-cases 1 :seed 9007199254740992}) (fn [_] true))
+        (.then (fn [_] (is false "run-test-async! must reject seed 2^53"))
+               (fn [e] (is (= ::h/invalid-option (:type (ex-data e))))))
+        (.catch (fn [e] (is (nil? e))))
+        (.then done))))
+
+(defn- with-hegel-seed [value f]
+  (let [env (.-env js/process)
+        had? (js/Object.prototype.hasOwnProperty.call env "HEGEL_SEED")
+        orig (aget env "HEGEL_SEED")]
+    (if (some? value)
+      (aset env "HEGEL_SEED" value)
+      (js-delete env "HEGEL_SEED"))
+    (try (f)
+         (finally
+           (if had?
+             (aset env "HEGEL_SEED" orig)
+             (js-delete env "HEGEL_SEED"))))))
+
+(deftest inherited-seed-bounds-from-env-and-settings
+  (let [provenance {:hegel-sha "0123456789abcdef0123456789abcdef01234567"
+                    :libhegel-version version/libhegel-version
+                    :runtime {:host (host/runtime) :version "node" :os "linux" :arch "amd64"}
+                    :property-id "smoke/inherited-seed-bounds"
+                    :generator-revision "1"
+                    :model-revision nil}
+        failing (fn [_]
+                  (let [x (h/draw! (g/integer 0 100))]
+                    (when (>= x 10) (throw (ex-info "big" {:x x})))))]
+    (testing "HEGEL_SEED=2^53-1 executes and replays identically"
+      (with-hegel-seed "9007199254740991"
+        (fn []
+          (let [result (h/run-test! (merge quiet {:test-cases 200}) failing)
+                bundle (replay-bundle/from-result provenance result)
+                replayed (h/replay-bundle! provenance bundle failing)]
+            (is (= :failed (:status result)))
+            (is (= "9007199254740991" (:seed result)))
+            (is (= :reproduced (:status replayed)))))))
+    (testing "HEGEL_SEED=2^53+1 throws before property execution"
+      (let [calls (atom 0)]
+        (with-hegel-seed "9007199254740993"
+          (fn []
+            (is (= ::h/invalid-option
+                   (try (h/run-test! (merge quiet {:test-cases 1})
+                                     (fn [_] (swap! calls inc) true))
+                        nil
+                        (catch :default e (:type (ex-data e))))))
+            (is (zero? @calls))))))
+    (testing "explicit safe :seed overrides unsafe HEGEL_SEED"
+      (with-hegel-seed "9007199254740993"
+        (fn []
+          (let [result (h/run-test! (merge quiet {:test-cases 1 :seed 42}) (fn [_] true))]
+            (is (= :passed (:status result)))
+            (is (= "42" (:seed result)))))))
+    (testing "unsafe seed returned by native settings is rejected unless overridden"
+      (let [calls (atom 0)]
+        (with-redefs [hffi/settings-seed! (constantly 9007199254740992)]
+          (is (= ::h/invalid-option
+                 (try (h/run-test! (merge quiet {:test-cases 1})
+                                   (fn [_] (swap! calls inc) true))
+                      nil
+                      (catch :default e (:type (ex-data e))))))
+          (is (zero? @calls))
+          (is (= "42" (:seed (h/run-test! (merge quiet {:test-cases 1 :seed 42})
+                                          (fn [_] true)))))))))
+  (let [env (.-env js/process)
+        had? (js/Object.prototype.hasOwnProperty.call env "HEGEL_SEED")
+        orig (aget env "HEGEL_SEED")
+        restore! (fn []
+                   (if had?
+                     (aset env "HEGEL_SEED" orig)
+                     (js-delete env "HEGEL_SEED")))
+        calls (atom 0)]
+    (aset env "HEGEL_SEED" "9007199254740993")
+    (t/async done
+      (-> (h/run-test-async! (merge quiet {:test-cases 1}) (fn [_] (swap! calls inc) true))
+          (.then (fn [_] (is false "run-test-async! must reject unsafe HEGEL_SEED"))
+                 (fn [e]
+                   (is (= ::h/invalid-option (:type (ex-data e))))
+                   (is (zero? @calls))))
+          (.catch (fn [e] (is (nil? e))))
+          (.then (fn [_] (restore!) (done)))))))

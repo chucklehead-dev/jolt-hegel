@@ -117,9 +117,12 @@ default `:stateful-step-count` after an await.
   big-integer draws beyond that arrive as the nearest double. Bounds are still
   exact at the edges: `INT64_MAX` and `UINT64_MAX`, which round up to the next
   power of two as doubles, cross the ABI as themselves, so default and
-  one-sided integer ranges keep their full span. Run seeds are
-  chosen below 2^53, so a JavaScript run replays exactly; a replay bundle
-  recorded on another host with a larger seed does not.
+  one-sided integer ranges keep their full span. On JavaScript hosts, run
+  seeds must be non-negative safe integers (`0` to `2^53 - 1`): generated
+  seeds stay in that range, and larger seeds—whether passed as `:seed`,
+  inherited from `HEGEL_SEED`, `hegel.toml`, or a profile, or carried in a
+  replay bundle—are rejected with `:hegel.core/invalid-option` instead of
+  being silently rounded.
 - **nbb and shadow-cljs only.** Other ClojureScript compilers and dialects
   (cherry, squint) are not tested.
 - **Asynchronous properties** need `run-test-async!`; `run-test!` and the

@@ -138,6 +138,11 @@
 (def ^:private max-observed-failure-origins 16)
 (def ^:private max-int64 9223372036854775807)
 (def ^:private max-uint64 18446744073709551615N)
+#?(:cljs
+   (do
+     (def ^:private max-int64-exact (js/BigInt "9223372036854775807"))
+     (def ^:private max-uint64-exact (js/BigInt "18446744073709551615"))
+     (def ^:private max-safe-seed-bigint (js/BigInt "9007199254740991"))))
 
 (def ^:private backend-values
   {:auto 1
@@ -369,6 +374,15 @@
     (enum-value! (if (= option :phases) :phase :health-check) allowed value))
   values)
 
+(defn- validate-seed! [seed]
+  #?(:cljs (when-not (and (js/Number.isSafeInteger seed) (not (neg? seed)))
+             (validation/usage-error!
+              ::invalid-option
+              "seed on a JavaScript host must be a non-negative safe integer (0 to 2^53-1)"
+              {:option :seed :value seed}))
+     :default (validation/require-integer-range! ::invalid-option :seed seed
+                                                 0 max-uint64)))
+
 (defn- validate-run-options! [opts case-fn]
   (validation/reject-unknown-keys! ::invalid-option "run-test! options"
                                    run-option-keys opts)
@@ -398,14 +412,29 @@
   (when (contains? opts :nondeterminism-strictness)
     (enum-value! :nondeterminism-strictness {:quiet 0 :warn 1 :error 2} (:nondeterminism-strictness opts)))
   (when (contains? opts :test-cases)
-    (validation/require-integer-range! ::invalid-option :test-cases
-                                       (:test-cases opts) 1 max-uint64))
+    #?(:cljs (let [v (:test-cases opts)]
+               (when-not (and (integer? v)
+                              (js/Number.isFinite v)
+                              (<= (js/BigInt 1) (js/BigInt v) max-uint64-exact))
+                 (validation/usage-error!
+                  ::invalid-option
+                  "test-cases must be an integer between 1 and UINT64_MAX"
+                  {:option :test-cases :value v})))
+       :default (validation/require-integer-range! ::invalid-option :test-cases
+                                                   (:test-cases opts) 1 max-uint64)))
   (when (contains? opts :stateful-step-count)
-    (validation/require-integer-range! ::invalid-option :stateful-step-count
-                                       (:stateful-step-count opts) 1 max-int64))
+    #?(:cljs (let [v (:stateful-step-count opts)]
+               (when-not (and (integer? v)
+                              (js/Number.isFinite v)
+                              (<= (js/BigInt 1) (js/BigInt v) max-int64-exact))
+                 (validation/usage-error!
+                  ::invalid-option
+                  "stateful-step-count must be an integer between 1 and INT64_MAX"
+                  {:option :stateful-step-count :value v})))
+       :default (validation/require-integer-range! ::invalid-option :stateful-step-count
+                                                   (:stateful-step-count opts) 1 max-int64)))
   (when (contains? opts :seed)
-    (validation/require-integer-range! ::invalid-option :seed (:seed opts)
-                                       0 max-uint64))
+    (validate-seed! (:seed opts)))
   (doseq [option [:print-blob? :unbounded-choices? :derandomize? :report-multiple-failures? :stop-on-first-failure?
                   :show-statistics? :observations?]
           :when (contains? opts option)]
@@ -958,9 +987,16 @@
   the ordinary loaded-library version gate before replay allocation.
 
   Returns :status :incompatible with :mismatches without executing a property,
-  or :reproduced/:not-reproduced with per-failure results. A native blob replay
-  run drives capture and confirmation; no seed-based generation is substituted
-  and persistence is disabled.
+  or :reproduced/:not-reproduced with per-failure results. Uses strict
+  schema-first validation via `replay-bundle/compatibility`: a bundle that does
+  not conform to the supported v1 schema (including unknown options) throws
+  ::hegel.replay-bundle/invalid-bundle before provenance mismatches are
+  reported; execution-time validation (`validate-run-options!`, including
+  `case-fn` and JavaScript safe-integer seed bounds) runs only after
+  provenance matches. On JavaScript hosts, seeds must be non-negative safe
+  integers (0 to 2^53-1), matching `run-test!` and `run-test-async!`. A native
+  blob replay run drives capture and confirmation; no seed-based generation is
+  substituted and persistence is disabled.
   Usage, native and inconclusive errors propagate after resource cleanup.
 
   IMPORTANT: use only trusted artifacts. EDN bounds and matching provenance
@@ -979,14 +1015,19 @@
           (conj {:path [:libhegel-version]
                  :source :native-binding
                  :expected (:libhegel-version expected-provenance)
-                 :actual version/libhegel-version}))
-        opts (assoc (:options bundle)
-                    :seed #?(:cljs (js/Number (:seed bundle)) :default (bigint (:seed bundle)))
-                    :database "")]
-    (validate-run-options! opts case-fn)
+                 :actual version/libhegel-version}))]
     (if (seq mismatches)
       {:status :incompatible :reproduced? false :mismatches mismatches}
-      (do
+      (let [seed #?(:cljs (let [big (js/BigInt (:seed bundle))]
+                            (when (> big max-safe-seed-bigint)
+                              (validation/usage-error!
+                               ::invalid-option
+                               "replay-bundle! seed exceeds JavaScript's exact safe integer range (0 to 2^53-1)"
+                               {:option :seed :seed (:seed bundle)}))
+                            (js/Number big))
+                    :default (bigint (:seed bundle)))
+            opts (assoc (:options bundle) :seed seed :database "")]
+        (validate-run-options! opts case-fn)
         (hffi/ensure-compatible-version!)
         (let [ctx (hffi/context-new!)
               render-opts (render/resolve-options (:counterexample opts))]
@@ -1024,6 +1065,7 @@
   [ctx settings overrides]
   (let [effective (merge (resolved-settings ctx settings) overrides)
         seed (resolve-seed effective)
+        _ (validate-seed! seed)
         opts (assoc effective :seed seed
                               :nondeterminism-strictness (get overrides :nondeterminism-strictness :error))]
     (configure-settings! ctx settings (assoc overrides :seed seed))

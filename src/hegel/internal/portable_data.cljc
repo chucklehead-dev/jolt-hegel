@@ -9,7 +9,14 @@
 (defn text-size
   "Count UTF-16 code units consistently, including on codepoint-indexed Jolt."
   [text]
-  (reduce (fn [size c] (+ size (if (> (int c) 65535) 2 1))) 0 text))
+  (reduce (fn [size c]
+            (+ size (if (> #?(:cljs (.charCodeAt c 0)
+                              :default (int c))
+                           65535)
+                      2
+                      1)))
+          0
+          text))
 
 (def ^:private min-int64 -9223372036854775808N)
 (def ^:private max-uint64 18446744073709551615N)
@@ -26,6 +33,10 @@
        (not= value ##-Inf)))
 
 (defn- portable-scalar? [value]
+  ;; Generic portable data allows finite floating-point numbers (which on
+  ;; ClojureScript includes all finite JS Numbers). Schema-specific integer
+  ;; validators (e.g. replay-bundle, core option validation) enforce exact
+  ;; int64/uint64 integer bounds.
   (or (nil? value)
       (true? value)
       (false? value)
