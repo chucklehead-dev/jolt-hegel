@@ -1,6 +1,6 @@
 # Installation and native packaging
 
-jolt-hegel current source uses libhegel 0.53.7. The installer selects the upstream asset for
+jolt-hegel current source uses libhegel 0.53.10. The installer selects the upstream asset for
 the current platform, verifies its pinned SHA-256 digest, and caches it. The
 supported CI matrix covers Linux x86_64, Windows x86_64, and macOS arm64.
 Upstream also publishes Linux arm64 and Windows arm64 libraries, but those are

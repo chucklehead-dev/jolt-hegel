@@ -51,7 +51,8 @@
                                (when (:collect-safe? function) function-id)))
                        functions)))
     (require! "collect-safe alternates do not change the existing always-blocking policy"
-              (= #{:next-test-case :run-free :mark-complete}
+              (= #{:next-test-case :run-free :mark-complete
+                   :antithesis-setup-complete}
                  (into #{}
                        (keep (fn [[function-id function]]
                                (when (:blocking? function) function-id)))

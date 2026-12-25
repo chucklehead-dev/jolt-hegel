@@ -172,8 +172,10 @@
                               functions)]
     (is (= collect-safe-functions declared)
         "only internally synchronized operations receive optional routes")
-    (is (= #{:next-test-case :run-free :mark-complete} always-blocking)
-        "the legacy always-blocking policy is unchanged")
+    (is (= #{:next-test-case :run-free :mark-complete
+             :antithesis-setup-complete}
+           always-blocking)
+        "always-blocking includes rollout-waiting Antithesis setup completion")
     (is (empty? (set/intersection declared always-blocking))
         "an optional collect-safe route is never an alias for always-blocking")
     #?(:jolt

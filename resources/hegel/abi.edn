@@ -1569,7 +1569,8 @@
   :antithesis-setup-complete
   {:symbol "hegel_antithesis_setup_complete",
    :args [[:pointer :hegel/context]],
-   :return :c/int32},
+   :return :c/int32,
+   :blocking? true},
   :printer-begin-group
   {:symbol "hegel_printer_begin_group",
    :args

@@ -14,7 +14,10 @@
    :return :c/int32,
    :symbol "hegel_add_observability_callback"},
   :antithesis-setup-complete
-  {:args [[:pointer :hegel/context]], :return :c/int32, :symbol "hegel_antithesis_setup_complete"},
+  {:args [[:pointer :hegel/context]],
+   :blocking? true,
+   :return :c/int32,
+   :symbol "hegel_antithesis_setup_complete"},
   :collection-free
   {:args [[:pointer :hegel/context] [:pointer :hegel/collection]],
    :return :c/int32,

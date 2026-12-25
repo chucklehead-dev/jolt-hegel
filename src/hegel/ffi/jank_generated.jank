@@ -19,6 +19,7 @@
   :symbol "hegel_add_observability_callback"},
  :antithesis-setup-complete
  {:args [[:pointer :hegel/context]],
+  :blocking? true,
   :cpp-function-type "hegel_jank_fn_antithesis_setup_complete",
   :native-ready? false,
   :return :c/int32,
