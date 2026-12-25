@@ -49,23 +49,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Official jolt-lang/jolt v0.8.35 assets, built from source commit
-          # 5d43e75303f1af5c13b3c08f7488d17af2dfb34c.
+          # Official jolt-lang/jolt v0.8.36 assets, built from source commit
+          # 4deed7b791e7746ea2bf1a5a14ad92d65d5e5aa8.
           - name: Linux x86_64
             runner: ubuntu-24.04
             shell: bash
-            jolt-asset: jolt-v0.8.35-x86_64-linux.tar.gz
-            jolt-sha256: 774b9df94720c9949cd8c3a4587c620b8d18098df4c29ff9a61dbb41f49e620f
+            jolt-asset: jolt-v0.8.36-x86_64-linux.tar.gz
+            jolt-sha256: 5ae885558072d61df2d60ddd657220524473d2cefd760dbe4b0788d7ce58e9fa
           - name: Windows x86_64
             runner: windows-2022
             shell: pwsh
-            jolt-asset: jolt-v0.8.35-x86_64-windows.zip
-            jolt-sha256: 4e638706ff89b4b0fd6c56932ab3654a1907e597a40c1008608505f663703a4a
+            jolt-asset: jolt-v0.8.36-x86_64-windows.zip
+            jolt-sha256: e073612eceaccb776e69b41ddabb609a80d7772a3fb9864b3efb144c8435cfc6
           - name: macOS arm64
             runner: macos-26
             shell: bash
-            jolt-asset: jolt-v0.8.35-aarch64-macos.tar.gz
-            jolt-sha256: d451ed3738211fd3c03f8cf1cdbf20eaa6d5b6779ec39b6adfc023dc04807b41
+            jolt-asset: jolt-v0.8.36-aarch64-macos.tar.gz
+            jolt-sha256: 9ee0c1b37a1ef4cbcfd8149e7e483b3132d8dc9223a768314b10dd10bd49d585
 
     defaults:
       run:
@@ -91,7 +91,7 @@ jobs:
       - uses: ./.github/actions/cache-libhegel
       - uses: ./.github/actions/setup-jolt
         with:
-          version: 0.8.35
+          version: 0.8.36
           asset: ${{ matrix.jolt-asset }}
           sha256: ${{ matrix.jolt-sha256 }}
 

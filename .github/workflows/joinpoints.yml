@@ -63,9 +63,9 @@ jobs:
       - name: Provision pinned Babashka
         uses: ./.github/actions/setup-babashka
         with:
-          version: 1.13.230
-          asset: babashka-1.13.230-linux-amd64.tar.gz
-          sha256: 590a131ec3456c2313ebcb5ae2ee6836ca1f01f481da08320cd8c8f46d3644f9
+          version: 1.13.232
+          asset: babashka-1.13.232-linux-amd64.tar.gz
+          sha256: 89c3472a8349420d5dfe6664f19c346a9257ce54111a6418c2956e229ea5c444
       - uses: ./.github/actions/cache-libhegel
       - name: Install verified libhegel
         env:

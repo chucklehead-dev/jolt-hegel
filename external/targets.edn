@@ -1,6 +1,6 @@
 {:format :hegel/external-pilot
  :version 1
- :runtime {:host :jolt :version "v0.8.35" :platforms [:linux-amd64 :darwin-arm64]}
+ :runtime {:host :jolt :version "v0.8.36" :platforms [:linux-amd64 :darwin-arm64]}
  :libhegel "0.53.7"
  :targets
  {:eql {:url "https://github.com/edn-query-language/eql"

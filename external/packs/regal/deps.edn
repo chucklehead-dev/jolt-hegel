@@ -1,6 +1,6 @@
 {:paths ["target/patched-source" "src" "../../support"]
  :mvn/repos {"central" {:url "https://repo.maven.apache.org/maven2/"}}
- :jolt/min-version "0.8.35"
+ :jolt/min-version "0.8.36"
  :deps {io.github.chucklehead-dev/jolt-hegel {:local/root "../../.."}
         com.lambdaisland/regal
         {:git/url "https://github.com/lambdaisland/regal"

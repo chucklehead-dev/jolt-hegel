@@ -42,7 +42,7 @@
    ;; default :paths, so ordinary consumers never resolve or need the checker.
    :typed-check {:extra-paths ["script" "typed"]
                  :extra-deps {org.typedclojure/typed.clj.checker
-                              {:mvn/version "1.4.0"}}
+                              {:mvn/version "1.4.2"}}
                  :main-opts ["-m" "hegel.typed-check"]}}
 
  :tasks

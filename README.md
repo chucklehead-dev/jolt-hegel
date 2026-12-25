@@ -23,7 +23,7 @@ to enumerate.
 
 | Host | Status |
 | --- | --- |
-| Jolt 0.8.1+ | Supported. Jolt 0.8.35 is the primary CI target on Linux x86_64, Windows x86_64, and macOS arm64. |
+| Jolt 0.8.1+ | Supported. Jolt 0.8.36 is the primary CI target on Linux x86_64, Windows x86_64, and macOS arm64. |
 | FFI-capable Babashka 1.13.220+ | Supported on the same platform matrix. Linux `-static` builds do not include the required FFI support. |
 | JVM Clojure on JDK 25+ | Supported on the same platform matrix. |
 | jank | Experimental on Linux x86_64 and macOS arm64. |
