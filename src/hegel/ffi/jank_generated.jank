@@ -17,6 +17,13 @@
   :return :c/int32,
   :route :jank/generated,
   :symbol "hegel_add_observability_callback"},
+ :antithesis-setup-complete
+ {:args [[:pointer :hegel/context]],
+  :cpp-function-type "hegel_jank_fn_antithesis_setup_complete",
+  :native-ready? false,
+  :return :c/int32,
+  :route :jank/generated,
+  :symbol "hegel_antithesis_setup_complete"},
  :collection-free
  {:args [[:pointer :hegel/context] [:pointer :hegel/collection]],
   :cpp-function-type "hegel_jank_fn_collection_free",
@@ -2317,6 +2324,11 @@
      (cpp/cast cpp/std.uint8_t (nth values 3))
      (cpp/unsafe-cast cpp/hegel_jank_hegel_observability_release (cpp/unbox (:* cpp/void) (nth values 4))))))
 
+(defn invoke-antithesis_setup_complete [& values]
+  (let [native-bindings (cpp/hegel_jank_current_bindings)]
+    (cpp/hegel_jank_call_antithesis_setup_complete native-bindings
+     (cpp/unsafe-cast (:* cpp/hegel_jank_hegel_context) (cpp/unbox (:* cpp/void) (nth values 0))))))
+
 (defn invoke-collection_free [& values]
   (let [native-bindings (cpp/hegel_jank_current_bindings)]
     (cpp/hegel_jank_call_collection_free native-bindings
@@ -4113,6 +4125,7 @@
 
 (def invokers
 {:add-observability-callback invoke-add_observability_callback,
+ :antithesis-setup-complete invoke-antithesis_setup_complete,
  :collection-free invoke-collection_free,
  :collection-more invoke-collection_more,
  :collection-reject invoke-collection_reject,

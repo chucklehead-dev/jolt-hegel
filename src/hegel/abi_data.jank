@@ -13,6 +13,8 @@
     :hegel/observability-release],
    :return :c/int32,
    :symbol "hegel_add_observability_callback"},
+  :antithesis-setup-complete
+  {:args [[:pointer :hegel/context]], :return :c/int32, :symbol "hegel_antithesis_setup_complete"},
   :collection-free
   {:args [[:pointer :hegel/context] [:pointer :hegel/collection]],
    :return :c/int32,
@@ -1398,12 +1400,12 @@
    :symbol "hegel_zoned_spec_validate"}},
  :library
  {:header
-  {:commit "2ad1e55bee02c728ee5619f12bb61673d67e978b",
+  {:commit "8b15d3dab89bf34fb7a78ae2378b0dd56551350f",
    :path "libhegel/include/hegel.h",
    :repository "hegeldev/hegel",
-   :tag "libhegel/0.53.7"},
+   :tag "libhegel/0.53.10"},
   :name "libhegel",
-  :version "0.53.7"},
+  :version "0.53.10"},
  :schema-version 1,
  :types
  {:c/bool {:bits 8, :kind :boolean, :signed? false},

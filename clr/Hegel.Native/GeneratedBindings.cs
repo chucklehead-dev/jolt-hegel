@@ -191,6 +191,10 @@ internal static partial class NativeMethods
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial int AddObservabilityCallback(IntPtr arg0, IntPtr arg1, IntPtr arg2, byte arg3, IntPtr arg4);
 
+    [LibraryImport(LibraryName, EntryPoint = "hegel_antithesis_setup_complete")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int AntithesisSetupComplete(IntPtr arg0);
+
     [LibraryImport(LibraryName, EntryPoint = "hegel_collection_free")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial int CollectionFree(IntPtr arg0, IntPtr arg1);
@@ -1165,6 +1169,7 @@ public static partial class Bridge
     public static IReadOnlyList<string> ExpectedSymbols { get; } = new string[]
     {
         "hegel_add_observability_callback",
+        "hegel_antithesis_setup_complete",
         "hegel_collection_free",
         "hegel_collection_more",
         "hegel_collection_reject",
@@ -1415,6 +1420,7 @@ public static partial class Bridge
         return functionId switch
         {
             "add-observability-callback" => InvokeAddObservabilityCallback(args),
+            "antithesis-setup-complete" => InvokeAntithesisSetupComplete(args),
             "collection-free" => InvokeCollectionFree(args),
             "collection-more" => InvokeCollectionMore(args),
             "collection-reject" => InvokeCollectionReject(args),
@@ -1665,6 +1671,12 @@ public static partial class Bridge
     {
         RequireArity("add-observability-callback", args, 5);
         return NativeMethods.AddObservabilityCallback(ToIntPtr(args[0]), ToIntPtr(args[1]), ToIntPtr(args[2]), ToByte(args[3]), ToIntPtr(args[4]));
+    }
+
+    private static object? InvokeAntithesisSetupComplete(object?[] args)
+    {
+        RequireArity("antithesis-setup-complete", args, 1);
+        return NativeMethods.AntithesisSetupComplete(ToIntPtr(args[0]));
     }
 
     private static object? InvokeCollectionFree(object?[] args)

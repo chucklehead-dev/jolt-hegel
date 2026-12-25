@@ -201,6 +201,12 @@
      (when (> min-value max-value)
        (invalid-option "double generator minimum exceeds maximum"
                        {:min min-value :max max-value}))
+     (when (or (and (= min-value ##Inf) (:exclude-min? opts))
+               (and (= max-value ##-Inf) (:exclude-max? opts))
+               (and (== min-value max-value)
+                    (or (:exclude-min? opts) (:exclude-max? opts))))
+       (invalid-option "double generator bounds exclude all values"
+                       (select-keys opts [:min :max :exclude-min? :exclude-max?])))
      (when (and allow-nan? (or has-min? has-max?))
        (invalid-option "double generator cannot allow NaN with a bound"
                        {:min (:min opts) :max (:max opts)}))
@@ -248,6 +254,12 @@
      (when (> min-value max-value)
        (invalid-option "float32 generator minimum exceeds maximum"
                        {:min min-value :max max-value}))
+     (when (or (and (= min-value ##Inf) (:exclude-min? opts))
+               (and (= max-value ##-Inf) (:exclude-max? opts))
+               (and (== min-value max-value)
+                    (or (:exclude-min? opts) (:exclude-max? opts))))
+       (invalid-option "float32 generator bounds exclude all values"
+                       (select-keys opts [:min :max :exclude-min? :exclude-max?])))
      (when (and allow-nan? (or has-min? has-max?))
        (invalid-option "float32 generator cannot allow NaN with a bound"
                        {:min (:min opts) :max (:max opts)}))

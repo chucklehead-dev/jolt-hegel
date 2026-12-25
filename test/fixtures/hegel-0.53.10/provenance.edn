@@ -1,0 +1,11 @@
+{:repository "hegeldev/hegel"
+ :tag "libhegel/0.53.10"
+ :commit "8b15d3dab89bf34fb7a78ae2378b0dd56551350f"
+ :path "libhegel/include/hegel.h"
+ :git-blob "62daafdaab71cba24a873b20a3ab416e5673c3a8"
+ :sha256 "a36b01c7ab57b312e4399b9cd6650a229f25dd7b4cf938cdc27bacee3d6535f9"
+ :bytes 260695
+ :lines 6100
+ :encoding "UTF-8"
+ :line-endings "LF"
+ :license-preserved? true}

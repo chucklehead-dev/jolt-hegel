@@ -345,7 +345,7 @@
         bundle {:format :hegel/replay-bundle
                 :schema-version 1
                 :provenance {:hegel-sha "0123456789abcdef0123456789abcdef01234567"
-                             :libhegel-version "0.53.7"
+                             :libhegel-version "0.53.10"
                              :runtime {:host :nbb :version "1.6.215" :os "linux" :arch "amd64"}
                              :property-id "test/uint64"
                              :generator-revision "1"

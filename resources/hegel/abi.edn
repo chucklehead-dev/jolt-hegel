@@ -1,11 +1,11 @@
 {:schema-version 1,
  :library
  {:name "libhegel",
-  :version "0.53.7",
+  :version "0.53.10",
   :header
   {:repository "hegeldev/hegel",
-   :tag "libhegel/0.53.7",
-   :commit "2ad1e55bee02c728ee5619f12bb61673d67e978b",
+   :tag "libhegel/0.53.10",
+   :commit "8b15d3dab89bf34fb7a78ae2378b0dd56551350f",
    :path "libhegel/include/hegel.h"}},
  :types
  {:hegel/run-result {:kind :opaque},
@@ -1565,6 +1565,10 @@
   :pause-faults
   {:symbol "hegel_pause_faults",
    :args [[:pointer :hegel/context] [:pointer :hegel/test-case]],
+   :return :c/int32},
+  :antithesis-setup-complete
+  {:symbol "hegel_antithesis_setup_complete",
+   :args [[:pointer :hegel/context]],
    :return :c/int32},
   :printer-begin-group
   {:symbol "hegel_printer_begin_group",

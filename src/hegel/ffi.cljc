@@ -1498,6 +1498,13 @@
 (defn unpause-faults! [ctx]
   (check! ctx :unpause-faults ((backend/function :unpause-faults) ctx)))
 
+(defn antithesis-setup-complete!
+  "Tell Antithesis that setup is complete and wait for the fuzzing campaign to
+  start. Outside Antithesis this is a no-op returning HEGEL_OK."
+  [ctx]
+  (check! ctx :antithesis-setup-complete
+          ((backend/function :antithesis-setup-complete) ctx)))
+
 (defn grammar-new! [ctx source {:keys [start max-size max-depth imports alphabet]}]
   (let [builder (with-string-value source
                   #(call-out! ctx :grammar-builder-new :pointer

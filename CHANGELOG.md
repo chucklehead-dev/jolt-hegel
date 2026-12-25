@@ -6,6 +6,12 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 
 ## Unreleased
 
+- Upgrade to libhegel 0.53.10 and `@hegeldev/hegel-*` 0.6.11 (npm), add the
+  `hegel_antithesis_setup_complete` ABI binding and
+  `hegel.ffi/antithesis-setup-complete!` wrapper, and eagerly reject empty
+  exclusive float bounds and exclusive infinite endpoints in `double` and
+  `float32`.
+
 - Compile with shadow-cljs for Node (experimental), including advanced
   optimizations. Macro namespaces now declare their own macros for
   ClojureScript; `hegel.host/try-catch-all` picks the catch type from the

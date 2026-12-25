@@ -229,6 +229,7 @@ struct hegel_jank_hegel_zoned_datetime
 };
 
 using hegel_jank_fn_add_observability_callback = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_observability_callback, void *, std::uint8_t, hegel_jank_hegel_observability_release); // hegel_add_observability_callback
+using hegel_jank_fn_antithesis_setup_complete = std::int32_t (*) (hegel_jank_hegel_context *); // hegel_antithesis_setup_complete
 using hegel_jank_fn_collection_free = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_collection *); // hegel_collection_free
 using hegel_jank_fn_collection_more = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_test_case *, hegel_jank_hegel_collection *, std::uint8_t *); // hegel_collection_more
 using hegel_jank_fn_collection_reject = std::int32_t (*) (hegel_jank_hegel_context *, hegel_jank_hegel_test_case *, hegel_jank_hegel_collection *, hegel_jank_hegel_string *); // hegel_collection_reject
@@ -477,6 +478,7 @@ struct hegel_jank_bindings
 {
   void *library{};
   hegel_jank_fn_add_observability_callback add_observability_callback{};
+  hegel_jank_fn_antithesis_setup_complete antithesis_setup_complete{};
   hegel_jank_fn_collection_free collection_free{};
   hegel_jank_fn_collection_more collection_more{};
   hegel_jank_fn_collection_reject collection_reject{};
@@ -754,6 +756,7 @@ inline hegel_jank_bindings *hegel_jank_load_bindings(std::string const &path)
   auto *bindings = new hegel_jank_bindings{};
   bindings->library = hegel_jank_open_library(path);
   bindings->add_observability_callback = reinterpret_cast<hegel_jank_fn_add_observability_callback>(hegel_jank_find_symbol(bindings->library, "hegel_add_observability_callback"));
+  bindings->antithesis_setup_complete = reinterpret_cast<hegel_jank_fn_antithesis_setup_complete>(hegel_jank_find_symbol(bindings->library, "hegel_antithesis_setup_complete"));
   bindings->collection_free = reinterpret_cast<hegel_jank_fn_collection_free>(hegel_jank_find_symbol(bindings->library, "hegel_collection_free"));
   bindings->collection_more = reinterpret_cast<hegel_jank_fn_collection_more>(hegel_jank_find_symbol(bindings->library, "hegel_collection_more"));
   bindings->collection_reject = reinterpret_cast<hegel_jank_fn_collection_reject>(hegel_jank_find_symbol(bindings->library, "hegel_collection_reject"));
@@ -1009,6 +1012,11 @@ inline hegel_jank_bindings *hegel_jank_current_bindings()
 inline std::int32_t hegel_jank_call_add_observability_callback(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_observability_callback arg1, void * arg2, std::uint8_t arg3, hegel_jank_hegel_observability_release arg4)
 {
   return bindings->add_observability_callback(arg0, arg1, arg2, arg3, arg4);
+}
+
+inline std::int32_t hegel_jank_call_antithesis_setup_complete(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0)
+{
+  return bindings->antithesis_setup_complete(arg0);
 }
 
 inline std::int32_t hegel_jank_call_collection_free(hegel_jank_bindings *bindings, hegel_jank_hegel_context * arg0, hegel_jank_hegel_collection * arg1)

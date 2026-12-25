@@ -148,7 +148,7 @@
         types (abi/types)
         functions (abi/functions)]
     (is (= 1 (:schema-version descriptor)))
-    (is (= 243 (count functions))
+    (is (= 244 (count functions))
         "the canonical descriptor is the only inventory of libhegel functions")
     (is (= 63 (count types)))
     (is (= {:void 1 :boolean 1 :integer 9 :float 2 :string 1
@@ -209,11 +209,11 @@
                                                  (:args function))
                                        function-id))
                                    functions))]
-    (is (= 831 (count argument-forms)))
-    (is (= {:pointer 625 :scalar 114 :by-value 82 :string 1 :callback 9}
+    (is (= 832 (count argument-forms)))
+    (is (= {:pointer 626 :scalar 114 :by-value 82 :string 1 :callback 9}
            (frequencies (map #(form-class types %) argument-forms))))
-    (is (= 243 (count return-forms)))
-    (is (= {:scalar 240 :pointer 1 :callback 1 :by-value 1}
+    (is (= 244 (count return-forms)))
+    (is (= {:scalar 241 :pointer 1 :callback 1 :by-value 1}
            (frequencies (map #(form-class types %) return-forms))))
     ;; Borrowed UTF-8 diagnostics return a struct by value. Every adapter
     ;; normalizes this to a caller-owned destination as the first argument.
@@ -299,8 +299,8 @@
       (is (= (expected-type types return)
              (adapter/native-type return descriptor))
           (str function-id " return " (pr-str return))))
-    (is (= 1074 @translated)
-        "831 argument forms and 243 return forms were each translated")))
+    (is (= 1076 @translated)
+        "832 argument forms and 244 return forms were each translated")))
 
 (deftest the-adapter-signature-composition-matches-the-public-translation
   (let [descriptor (abi/descriptor)
