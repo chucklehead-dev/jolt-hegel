@@ -42,10 +42,23 @@
                     {:min 1267650600228229401496703205377N}
                     {:min 1 :max 0} {:min 0 :nan? true}
                     {:min 0 :max 1 :infinity? true} {:nan? 1}
+                    {:min ##Inf :exclude-min? true}
+                    {:max ##-Inf :exclude-max? true}
+                    {:min 1.0 :max 1.0 :exclude-min? true}
+                    {:min 1.0 :max 1.0 :exclude-max? true}
                     {:unknown true}]]
         (is (true? (try ((g/float32 opts) {}) false
                         (catch Throwable error
-                          (:hegel/usage-error? (ex-data error))))))))
+                          (:hegel/usage-error? (ex-data error)))))
+            (str "float32 should reject " (pr-str opts))))
+      (doseq [opts [{:min ##Inf :exclude-min? true}
+                    {:max ##-Inf :exclude-max? true}
+                    {:min 1.0 :max 1.0 :exclude-min? true}
+                    {:min 1.0 :max 1.0 :exclude-max? true}]]
+        (is (true? (try ((g/double opts) {}) false
+                        (catch Throwable error
+                          (:hegel/usage-error? (ex-data error)))))
+            (str "double should reject " (pr-str opts)))))
     (is (zero? @calls))))
 
 (def ^:private opts {:test-cases 40 :seed 42 :database "" :verbosity :quiet})
@@ -83,6 +96,27 @@
       (is (= :generate-float (:operation (ex-data error))))
       (is (= -5 (:result (ex-data error))))
       (is (re-find #"min_value.*max_value" (:diagnostic (ex-data error)))))))
+
+(deftest native-exclusive-infinite-bounds-are-an-argument-error
+  ;; libhegel 0.53.10 rejects exclusive infinite endpoints with
+  ;; HEGEL_E_INVALID_ARG instead of returning infinity.
+  (doseq [[width min-val max-val ex-min ex-max min-pos]
+          [[64 ##Inf ##Inf true false 4.9406564584124654E-324]
+           [64 ##-Inf ##-Inf false true 4.9406564584124654E-324]
+           [32 ##Inf ##Inf true false binary32/min-positive]
+           [32 ##-Inf ##-Inf false true binary32/min-positive]]]
+    (let [error (try
+                  (h/run-test! (assoc opts :test-cases 1)
+                               (fn [tc]
+                                 (hffi/generate-float!
+                                  (:context tc) (:handle tc)
+                                  width min-val max-val false true
+                                  ex-min ex-max min-pos)))
+                  nil
+                  (catch Throwable error error))]
+      (is (= :hegel.ffi/error (:type (ex-data error))))
+      (is (= :generate-float (:operation (ex-data error))))
+      (is (= -5 (:result (ex-data error)))))))
 
 (deftest native-exclusive-subnormal-boundary
   (let [result (h/run-test! opts

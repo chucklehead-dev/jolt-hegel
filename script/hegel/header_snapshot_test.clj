@@ -11,7 +11,7 @@
 
 (deftest pinned-header-counts-and-callback
   (let [result (snapshot/snapshot)]
-    (is (= 243 (count (:functions result))))
+    (is (= 244 (count (:functions result))))
     (is (= 19 (count (:structs result))))
     (is (= 23 (count (:opaque-handles result))))
     (is (= 7 (count (:callbacks result))))

@@ -1,5 +1,5 @@
 (ns hegel.libhegel-upgrade-test
-  "Focused libhegel v0.53.7 regression checks. Run only with the verified
+  "Focused libhegel v0.53.10 regression checks. Run only with the verified
   upgrade asset selected by HEGEL_LIBHEGEL_LIBRARY."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
@@ -14,7 +14,7 @@
 ;; Generated independently with the released C library and a one-rule state
 ;; machine. The native choices for this property still encode identically.
 (def ^:private step-51-blob
-  (:reproduction-blob (edn/read-string (host/resource-text "fixtures/hegel-0.53.7/step-51.edn"))))
+  (:reproduction-blob (edn/read-string (host/resource-text "fixtures/hegel-0.53.10/step-51.edn"))))
 
 (defn- step-51-machine []
   {:initial-state {:count 0}
@@ -613,3 +613,9 @@
                                                         (hs/values-consumed pool))))))
                              (is (hs/pool-empty? pool)))))]
     (is (:passed? run))))
+
+(deftest antithesis-setup-complete-succeeds-outside-antithesis
+  (let [context (hffi/context-new!)]
+    (try
+      (is (nil? (hffi/antithesis-setup-complete! context)))
+      (finally (hffi/context-free! context)))))

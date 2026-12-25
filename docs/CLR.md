@@ -3,7 +3,7 @@
 ClojureCLR support is an active portability experiment, separate from the
 supported Jolt, Babashka, and JVM release matrix. Linux x86_64, Windows x86_64,
 and macOS arm64 CI run the shared property API against the official libhegel
-0.53.7 native artifacts. Ordinary Hegel code does not call a CLR-specific API.
+0.53.10 native artifacts. Ordinary Hegel code does not call a CLR-specific API.
 
 The implementation is merged on `main`. Hosted CI pins ClojureCLR 1.12.6 and
 .NET 8, verifies the ClojureCLR NuGet package checksum, and runs both the

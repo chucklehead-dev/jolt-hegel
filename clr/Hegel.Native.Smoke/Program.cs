@@ -14,7 +14,7 @@ internal static class Program
         }
 
         Bridge.Load(args[0]);
-        Require("all descriptor symbols loaded", Bridge.ExpectedSymbols.Count == 243);
+        Require("all descriptor symbols loaded", Bridge.ExpectedSymbols.Count == 244);
         CheckLayouts();
         CheckMemory();
         CheckNativeCalls();
@@ -69,7 +69,7 @@ internal static class Program
             {
                 Ok("version", context, versionOut);
                 var versionPointer = (IntPtr)Bridge.ReadValue("pointer", versionOut);
-                Require("libhegel version", Bridge.ReadUtf8(versionPointer, checked((int)(ulong)Bridge.ReadValue("uint64", IntPtr.Add(versionOut, 8)))) == "0.53.7");
+                Require("libhegel version", Bridge.ReadUtf8(versionPointer, checked((int)(ulong)Bridge.ReadValue("uint64", IntPtr.Add(versionOut, 8)))) == "0.53.10");
             }
             finally
             {

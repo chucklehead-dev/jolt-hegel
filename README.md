@@ -31,8 +31,8 @@ to enumerate.
 | nbb 1.6.215 on Node 22 | Experimental on Linux, Windows, and macOS. See [nbb](docs/NBB.md). |
 | shadow-cljs on Node 22 | Experimental on Linux, Windows, and macOS. See [compiled ClojureScript](docs/NBB.md#compiled-clojurescript-shadow-cljs). |
 
-Current source and the published v0.11.0 pin below call the libhegel 0.53.7 C
-ABI through `jolt.ffi` or `babashka.ffi`. Use the matching installer from
+Current source calls the libhegel 0.53.10 C ABI (published v0.11.0 uses
+0.53.7) through `jolt.ffi` or `babashka.ffi`. Use the matching installer from
 whichever source revision you select. The experimental ports reuse the shared
 implementation, but their focused CI suites are not yet the supported release
 contract.

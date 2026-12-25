@@ -4,7 +4,7 @@ jolt-hegel runs on [nbb](https://github.com/babashka/nbb), the ClojureScript
 scripting runtime for Node. The shared Clojure implementation drives libhegel
 through [koffi](https://koffi.dev/), the FFI library that Hegel's own
 [TypeScript frontend](https://github.com/hegeldev/hegel/tree/main/frontends/typescript)
-uses. This is another host for the same libhegel 0.53.7 C ABI, not another
+uses. This is another host for the same libhegel 0.53.10 C ABI, not another
 property-testing implementation.
 
 CI runs `test/nbb` on Linux x86_64, macOS arm64 and Windows x86_64 for every
@@ -24,18 +24,18 @@ next to your test script:
     "nbb": "1.6.215"
   },
   "optionalDependencies": {
-    "@hegeldev/hegel-darwin-arm64": "0.6.7",
-    "@hegeldev/hegel-linux-arm64": "0.6.7",
-    "@hegeldev/hegel-linux-x64": "0.6.7",
-    "@hegeldev/hegel-win32-arm64": "0.6.7",
-    "@hegeldev/hegel-win32-x64": "0.6.7"
+    "@hegeldev/hegel-darwin-arm64": "0.6.11",
+    "@hegeldev/hegel-linux-arm64": "0.6.11",
+    "@hegeldev/hegel-linux-x64": "0.6.11",
+    "@hegeldev/hegel-win32-arm64": "0.6.11",
+    "@hegeldev/hegel-win32-x64": "0.6.11"
   }
 }
 ```
 
 The `@hegeldev/hegel-<platform>-<arch>` packages are the native libraries that
-Hegel publishes for its TypeScript frontend. Version 0.6.7 carries libhegel
-0.53.7, the version this source pins. npm installs only the package for the
+Hegel publishes for its TypeScript frontend. Version 0.6.11 carries libhegel
+0.53.10, the version this source pins. npm installs only the package for the
 current platform. `HEGEL_LIBHEGEL_LIBRARY` still overrides the lookup, and
 `hegel.install` is not used on this host.
 

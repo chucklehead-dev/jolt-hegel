@@ -11,10 +11,10 @@
     "nbb": "1.6.215"
   },
   "optionalDependencies": {
-    "@hegeldev/hegel-darwin-arm64": "0.6.7",
-    "@hegeldev/hegel-linux-arm64": "0.6.7",
-    "@hegeldev/hegel-linux-x64": "0.6.7",
-    "@hegeldev/hegel-win32-arm64": "0.6.7",
-    "@hegeldev/hegel-win32-x64": "0.6.7"
+    "@hegeldev/hegel-darwin-arm64": "0.6.11",
+    "@hegeldev/hegel-linux-arm64": "0.6.11",
+    "@hegeldev/hegel-linux-x64": "0.6.11",
+    "@hegeldev/hegel-win32-arm64": "0.6.11",
+    "@hegeldev/hegel-win32-x64": "0.6.11"
   }
 }

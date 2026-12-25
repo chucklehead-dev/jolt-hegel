@@ -89,6 +89,6 @@ full Linux x86_64 Jolt 0.8.1 minimum-version lane; the release workflow uses
 The ordinary Linux asset is required; the static Linux asset has neither
 dynamic-library loading nor the libffi route required by libhegel aggregates.
 JVM Clojure uses `org.babashka/ffi` 0.1.3 and requires JDK 25 or later.
-libhegel 0.53.7 release hashes are pinned in `hegel.install`. Experimental CLR
+libhegel 0.53.10 release hashes are pinned in `hegel.install`. Experimental CLR
 CI pins ClojureCLR 1.12.6 and .NET 8. The release workflow also rejects a tag
 that does not match `hegel.version/jolt-hegel-version`.
