@@ -162,16 +162,16 @@ jobs:
         include:
           - name: Linux x86_64
             runner: ubuntu-24.04
-            asset: babashka-1.13.232-linux-amd64.tar.gz
-            sha256: 89c3472a8349420d5dfe6664f19c346a9257ce54111a6418c2956e229ea5c444
+            asset: babashka-1.13.230-linux-amd64.tar.gz
+            sha256: 590a131ec3456c2313ebcb5ae2ee6836ca1f01f481da08320cd8c8f46d3644f9
           - name: Windows x86_64
             runner: windows-2022
-            asset: babashka-1.13.232-windows-amd64.zip
-            sha256: 27ab362e4aeed5bf422458bcc4196d9af468486b0aa2ad85a64d84d5f9394cd4
+            asset: babashka-1.13.230-windows-amd64.zip
+            sha256: e49f1992a3d4e73e46f2245707decb02163ce07a84b48f64bbd3c5a9ba6b5fb8
           - name: macOS arm64
             runner: macos-26
-            asset: babashka-1.13.232-macos-aarch64.tar.gz
-            sha256: 1a8f5ed065410d9209d097613e5b6f33686b4cdf665b2254224d8cfd3995a959
+            asset: babashka-1.13.230-macos-aarch64.tar.gz
+            sha256: 3adcd97eeb3ebe324cf3a0be6d969a5626a14783596d3cad911b2f4b95809cea
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -181,7 +181,7 @@ jobs:
       - name: Verify official FFI-capable Babashka
         uses: ./.github/actions/setup-babashka
         with:
-          version: 1.13.232
+          version: 1.13.230
           asset: ${{ matrix.asset }}
           sha256: ${{ matrix.sha256 }}
 
@@ -241,22 +241,22 @@ jobs:
             name: Linux x86_64
             runner: ubuntu-24.04
             shell: bash
-            bb-asset: babashka-1.13.232-linux-amd64.tar.gz
-            bb-sha256: 89c3472a8349420d5dfe6664f19c346a9257ce54111a6418c2956e229ea5c444
+            bb-asset: babashka-1.13.230-linux-amd64.tar.gz
+            bb-sha256: 590a131ec3456c2313ebcb5ae2ee6836ca1f01f481da08320cd8c8f46d3644f9
           - runtime: Babashka
             host: bb
             name: Windows x86_64
             runner: windows-2022
             shell: pwsh
-            bb-asset: babashka-1.13.232-windows-amd64.zip
-            bb-sha256: 27ab362e4aeed5bf422458bcc4196d9af468486b0aa2ad85a64d84d5f9394cd4
+            bb-asset: babashka-1.13.230-windows-amd64.zip
+            bb-sha256: e49f1992a3d4e73e46f2245707decb02163ce07a84b48f64bbd3c5a9ba6b5fb8
           - runtime: Babashka
             host: bb
             name: macOS arm64
             runner: macos-26
             shell: bash
-            bb-asset: babashka-1.13.232-macos-aarch64.tar.gz
-            bb-sha256: 1a8f5ed065410d9209d097613e5b6f33686b4cdf665b2254224d8cfd3995a959
+            bb-asset: babashka-1.13.230-macos-aarch64.tar.gz
+            bb-sha256: 3adcd97eeb3ebe324cf3a0be6d969a5626a14783596d3cad911b2f4b95809cea
           - runtime: JVM
             host: jvm
             name: Linux x86_64
@@ -329,7 +329,7 @@ jobs:
         if: matrix.host == 'bb'
         uses: ./.github/actions/setup-babashka
         with:
-          version: 1.13.232
+          version: 1.13.230
           asset: ${{ matrix.bb-asset }}
           sha256: ${{ matrix.bb-sha256 }}
 

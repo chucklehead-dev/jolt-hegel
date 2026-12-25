@@ -7,7 +7,7 @@ not publishable until its public pull request and public `main` workflows pass.
 ## Current release
 
 The v0.11.0 release uses libhegel 0.53.7 and JDK 25 for JVM Clojure.
-Jolt 0.8.35 is the primary release runtime with a 0.8.1 minimum lane.
+Jolt 0.8.36 is the primary release runtime with a 0.8.1 minimum lane.
 The annotated tag, source declaration and GitHub release identify v0.11.0;
 do not infer publication from an updated source pin alone.
 
@@ -82,9 +82,9 @@ Review these together for each release:
 - `.github/workflows/release.yml`: release verification target matrix
 - `README.md` and `THIRD_PARTY_NOTICES.md`: documented versions and notices
 
-Development CI uses Jolt 0.8.35 as its primary supported matrix and retains a
+Development CI uses Jolt 0.8.36 as its primary supported matrix and retains a
 full Linux x86_64 Jolt 0.8.1 minimum-version lane; the release workflow uses
-0.8.35. The published v0.5.0 release used Jolt 0.7.23. FFI-capable Babashka
+0.8.36. The published v0.5.0 release used Jolt 0.7.23. FFI-capable Babashka
 1.13.230 assets are checksum-pinned in CI.
 The ordinary Linux asset is required; the static Linux asset has neither
 dynamic-library loading nor the libffi route required by libhegel aggregates.

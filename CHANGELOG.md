@@ -7,9 +7,10 @@ for v0.1.0 through v0.4.0, see the tag and release history in that repository.
 ## Unreleased
 
 - Upgrade primary CI and tooling pins: Jolt `0.8.36` (keeping the `0.8.1`
-  minimum lane), Babashka `1.13.232`, Clojure CLI `1.12.8.1691` (Clojure
-  `1.12.8` / `CLJ-2998`), `DeLaGuardo/setup-clojure` `13.8.0`,
-  `typed.clj.checker` `1.4.2`, and `shadow-cljs` `3.7.1`.
+  minimum lane), Clojure CLI `1.12.8.1691` (Clojure `1.12.8` / `CLJ-2998`),
+  `DeLaGuardo/setup-clojure` `13.8.0`, `typed.clj.checker` `1.4.2`, and
+  `shadow-cljs` `3.7.1`. Babashka remains on `1.13.230` due to an upstream SCI
+  `lazy-seq` regression in `1.13.232`.
 
 - Compile with shadow-cljs for Node (experimental), including advanced
   optimizations. Macro namespaces now declare their own macros for
