@@ -8,7 +8,7 @@
   },
   "devDependencies": {
     "koffi": "3.5.1",
-    "shadow-cljs": "3.6.0"
+    "shadow-cljs": "3.7.1"
   },
   "optionalDependencies": {
     "@hegeldev/hegel-darwin-arm64": "0.6.7",

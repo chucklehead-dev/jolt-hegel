@@ -36,9 +36,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: DeLaGuardo/setup-clojure@13.7.0
+      - uses: DeLaGuardo/setup-clojure@13.8.0
         with:
-          bb: latest
+          bb: 1.13.230
       - name: Verify generated ABI artifacts
         run: bb clr-codegen-check
 

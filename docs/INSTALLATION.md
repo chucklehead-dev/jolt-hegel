@@ -44,7 +44,7 @@ therefore add `org.babashka/ffi` and the native-access option themselves.
 
 ### Jolt
 
-Jolt 0.8.1 or later is supported; 0.8.35 is the primary CI target. Jolt 0.8.35
+Jolt 0.8.1 or later is supported; 0.8.36 is the primary CI target. Jolt 0.8.35
 also fixes a garbage-collector card-marking defect that could surface as an
 intermittent invalid memory reference in long, allocation-heavy property suites.
 

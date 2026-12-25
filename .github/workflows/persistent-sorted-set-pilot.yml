@@ -38,10 +38,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - uses: DeLaGuardo/setup-clojure@13.7.0
+      - uses: DeLaGuardo/setup-clojure@13.8.0
         with:
           clj-kondo: latest
-          cli: 1.12.7.1681
+          cli: 1.12.8.1691
       - name: Lint maintained pilot sources
         run: clj-kondo --fail-level warning --lint external/packs/persistent-sorted-set/src
       - name: Acquire verified Hegel library

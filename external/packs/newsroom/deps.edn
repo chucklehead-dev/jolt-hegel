@@ -1,6 +1,6 @@
 {:paths ["target/source-spec" "src" "../../support"]
  :mvn/repos {"central" {:url "https://repo.maven.apache.org/maven2/"}}
- :jolt/min-version "0.8.35"
+ :jolt/min-version "0.8.36"
  :deps {io.github.chucklehead-dev/jolt-hegel {:local/root "../../.."}
         io.github.casselc/writ
         {:git/url "https://github.com/casselc/writ"

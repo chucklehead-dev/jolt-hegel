@@ -43,9 +43,9 @@ jobs:
           ./candidate-contract
       - uses: ./.github/actions/setup-jolt
         with:
-          version: '0.8.35'
-          asset: jolt-v0.8.35-x86_64-linux.tar.gz
-          sha256: 774b9df94720c9949cd8c3a4587c620b8d18098df4c29ff9a61dbb41f49e620f
+          version: '0.8.36'
+          asset: jolt-v0.8.36-x86_64-linux.tar.gz
+          sha256: 5ae885558072d61df2d60ddd657220524473d2cefd760dbe4b0788d7ce58e9fa
       - name: Drive Hegel output through a Jolt callback and a native callback pointer
         run: |
           cd "$RUNNER_TEMP"
@@ -67,7 +67,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: DeLaGuardo/setup-clojure@13.7.0
+      - uses: DeLaGuardo/setup-clojure@13.8.0
         with:
           clj-kondo: latest
       - name: Lint portable source, scripts, tests, and the typed pilot
@@ -88,9 +88,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - uses: DeLaGuardo/setup-clojure@13.7.0
+      - uses: DeLaGuardo/setup-clojure@13.8.0
         with:
-          cli: 1.12.7.1681
+          cli: 1.12.8.1691
       - name: Check annotations, text-size's body, validate!'s call-site contract, a valid driver, and reject every mutant control
         run: clojure -M:typed-check
 
@@ -109,9 +109,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - uses: DeLaGuardo/setup-clojure@13.7.0
+      - uses: DeLaGuardo/setup-clojure@13.8.0
         with:
-          cli: 1.12.7.1681
+          cli: 1.12.8.1691
       - name: Validate descriptor and JVM coverage without loading libhegel
         run: clojure -J--enable-native-access=ALL-UNNAMED -M:jvm:abi-test
 
@@ -136,9 +136,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - uses: DeLaGuardo/setup-clojure@13.7.0
+      - uses: DeLaGuardo/setup-clojure@13.8.0
         with:
-          cli: 1.12.7.1681
+          cli: 1.12.8.1691
       - name: Use the installed Clojure tools on Windows
         if: runner.os == 'Windows'
         shell: pwsh
@@ -200,31 +200,31 @@ jobs:
             name: Linux x86_64
             runner: ubuntu-24.04
             shell: bash
-            # Official jolt-lang/jolt v0.8.35, source commit
-            # 5d43e75303f1af5c13b3c08f7488d17af2dfb34c.
-            jolt-version: 0.8.35
-            jolt-asset: jolt-v0.8.35-x86_64-linux.tar.gz
-            jolt-sha256: 774b9df94720c9949cd8c3a4587c620b8d18098df4c29ff9a61dbb41f49e620f
+            # Official jolt-lang/jolt v0.8.36, source commit
+            # 4deed7b791e7746ea2bf1a5a14ad92d65d5e5aa8.
+            jolt-version: 0.8.36
+            jolt-asset: jolt-v0.8.36-x86_64-linux.tar.gz
+            jolt-sha256: 5ae885558072d61df2d60ddd657220524473d2cefd760dbe4b0788d7ce58e9fa
           - runtime: Jolt
             host: jolt
             name: Windows x86_64
             runner: windows-2022
             shell: pwsh
-            # Official jolt-lang/jolt v0.8.35, source commit
-            # 5d43e75303f1af5c13b3c08f7488d17af2dfb34c.
-            jolt-version: 0.8.35
-            jolt-asset: jolt-v0.8.35-x86_64-windows.zip
-            jolt-sha256: 4e638706ff89b4b0fd6c56932ab3654a1907e597a40c1008608505f663703a4a
+            # Official jolt-lang/jolt v0.8.36, source commit
+            # 4deed7b791e7746ea2bf1a5a14ad92d65d5e5aa8.
+            jolt-version: 0.8.36
+            jolt-asset: jolt-v0.8.36-x86_64-windows.zip
+            jolt-sha256: e073612eceaccb776e69b41ddabb609a80d7772a3fb9864b3efb144c8435cfc6
           - runtime: Jolt
             host: jolt
             name: macOS arm64
             runner: macos-26
             shell: bash
-            # Official jolt-lang/jolt v0.8.35, source commit
-            # 5d43e75303f1af5c13b3c08f7488d17af2dfb34c.
-            jolt-version: 0.8.35
-            jolt-asset: jolt-v0.8.35-aarch64-macos.tar.gz
-            jolt-sha256: d451ed3738211fd3c03f8cf1cdbf20eaa6d5b6779ec39b6adfc023dc04807b41
+            # Official jolt-lang/jolt v0.8.36, source commit
+            # 4deed7b791e7746ea2bf1a5a14ad92d65d5e5aa8.
+            jolt-version: 0.8.36
+            jolt-asset: jolt-v0.8.36-aarch64-macos.tar.gz
+            jolt-sha256: 9ee0c1b37a1ef4cbcfd8149e7e483b3132d8dc9223a768314b10dd10bd49d585
           # Keep the declared compatibility floor executable without making it
           # the primary cross-platform runtime. This row runs every existing
           # Jolt gate below, including the Linux-only relocated consumer.
@@ -312,9 +312,9 @@ jobs:
 
       - name: Set up Clojure CLI and official Babashka
         if: matrix.host == 'jvm'
-        uses: DeLaGuardo/setup-clojure@13.7.0
+        uses: DeLaGuardo/setup-clojure@13.8.0
         with:
-          cli: 1.12.7.1681
+          cli: 1.12.8.1691
 
       - name: Use the installed Clojure tools on Windows
         if: matrix.host == 'jvm' && runner.os == 'Windows'
@@ -408,7 +408,7 @@ jobs:
           clojure -J--enable-native-access=ALL-UNNAMED -M:published:development -m reference.java-clojure-test
 
       - name: Run shared reference contracts on Jolt
-        if: matrix.jolt-version == '0.8.35' && runner.os == 'Linux'
+        if: matrix.jolt-version == '0.8.36' && runner.os == 'Linux'
         env:
           REFERENCE_HEGEL_SHA: ${{ github.sha }}
         run: jolt -Scp src:resources:test/reference/src -m reference.ffi
@@ -443,14 +443,14 @@ jobs:
 
       - name: Build and relocate standalone resource consumer (Jolt Linux)
         if: matrix.host == 'jolt' && runner.os == 'Linux'
-        run: bash script/check-standalone-resources.sh ${{ matrix.jolt-version == '0.8.35' && '--shared-cache' || '' }}
+        run: bash script/check-standalone-resources.sh ${{ matrix.jolt-version == '0.8.36' && '--shared-cache' || '' }}
 
       - name: Check consumer edits and compiler diagnostics
-        if: matrix.jolt-version == '0.8.35' && runner.os == 'Linux'
+        if: matrix.jolt-version == '0.8.36' && runner.os == 'Linux'
         run: bash script/check-jolt-consumer.sh
 
       - name: Verify Windows Maven cache root from a warm consumer
-        if: matrix.jolt-version == '0.8.35' && runner.os == 'Windows'
+        if: matrix.jolt-version == '0.8.36' && runner.os == 'Windows'
         working-directory: test/consumer
         run: |
           function Test-ConsumerCache($cacheHome) {
@@ -471,7 +471,7 @@ jobs:
           jolt -A:test -m consumer.smoke
 
       - name: Acquire native package and check supported static relocation (current Jolt)
-        if: matrix.host == 'jolt' && matrix.jolt-version == '0.8.35'
+        if: matrix.host == 'jolt' && matrix.jolt-version == '0.8.36'
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash script/check-native-package.sh
@@ -549,9 +549,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '25.0.0'
-      - uses: DeLaGuardo/setup-clojure@13.5
+      - uses: DeLaGuardo/setup-clojure@13.8.0
         with:
-          cli: 1.12.7.1681
+          cli: 1.12.8.1691
       - name: Install libhegel
         run: clojure -J--enable-native-access=ALL-UNNAMED -M:jvm:setup-native
       - name: Run ABI and semantic suites
