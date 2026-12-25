@@ -7,7 +7,7 @@ not publishable until its public pull request and public `main` workflows pass.
 ## Current release
 
 The v0.11.0 release uses libhegel 0.53.7 and JDK 25 for JVM Clojure.
-Jolt 0.8.36 is the primary release runtime with a 0.8.1 minimum lane.
+Jolt 0.8.35 is the primary release runtime with a 0.8.1 minimum lane.
 The annotated tag, source declaration and GitHub release identify v0.11.0;
 do not infer publication from an updated source pin alone.
 

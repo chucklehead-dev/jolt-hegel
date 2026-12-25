@@ -38,7 +38,7 @@ jobs:
           persist-credentials: false
       - uses: DeLaGuardo/setup-clojure@13.8.0
         with:
-          bb: latest
+          bb: 1.13.230
       - name: Verify generated ABI artifacts
         run: bb clr-codegen-check
 
